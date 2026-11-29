@@ -16,6 +16,15 @@ if (sentryDsn) {
     dsn: sentryDsn,
     integrations: [Sentry.browserTracingIntegration()],
     tracesSampleRate: 1.0,
+    // "Error invoking postMessage: Java object is gone" — not our code. This is Facebook's own
+    // Android in-app browser (the mini-browser it opens when someone taps a ClassCade link from
+    // inside the Facebook app) throwing from its own injected tracking script
+    // (iabjs://navigation_performance_logger_android), after the underlying native Android object
+    // it was about to message has already been torn down — happens during that browser's own page
+    // navigation/unload handling, nothing ClassCade's code triggers or can fix. Accounted for the
+    // entire week's error count on 2026-11-29 (29-31 occurrences, one visitor) with nothing else
+    // mixed in — filtered so it stops being counted as a real error going forward.
+    ignoreErrors: [/Error invoking postMessage: Java object is gone/],
   });
 }
 
