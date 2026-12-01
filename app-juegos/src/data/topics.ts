@@ -453,7 +453,7 @@ export const TOPIC_LIBRARY = {
       topic: "Present Perfect",
       instructions: "Combine the subject (top) with the sentence starter (side) to make a full present perfect sentence — add your own details.",
       colLabels: ["I", "She", "They", "We", "He"],
-      rowLabels: ["___ just ___.", "___ already ___.", "___ never ___.", "___ been to ___ for ___.", "___ not ___ yet."],
+      rowLabels: ["___ just ___.", "___ already ___.", "___ never ___.", "___ been to ___.", "___ not ___ yet."],
     },
     hotSeatWords: [
       {word:"skydiving"},
@@ -31619,7 +31619,7 @@ export const TOPIC_LIBRARY = {
       { "prompt": "Complete: I wish I ___ harder for the test. (study, past regret)", "answer": "had studied" },
       { "prompt": "Complete: If only I ___ speak Japanese! (can)", "answer": "could" },
       { "prompt": "Complete: I wish you ___ stop shouting. (will)", "answer": "would" },
-      { "prompt": "Complete: If only she ___ here. (be)", "answer": "were" },
+      { "prompt": "Complete: If only she ___ here. (was/were)", "answer": "were" },
       { "prompt": "Fix: 'I wish I have a car.'", "answer": "I wish I had a car." },
       { "prompt": "Fix: 'I wish I studied medicine.' (meaning: I regret not studying it in the past)", "answer": "I wish I had studied medicine." },
       { "prompt": "Which form follows wish/if only for an unreal present state: was or were?", "answer": "were" },
