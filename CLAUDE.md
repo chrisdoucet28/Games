@@ -252,10 +252,22 @@ handout) with no guarantee they've seen any other specific lesson first.
   fragment just to explain why the order changed. The test: read the fragment's chunks in order,
   then read the answer's chunks in order — do they line up one-for-one, with only conjugation/
   function-word glue added between them? If producing the answer requires relocating a chunk, the
-  answer (not the fragment) is what needs rewriting. **Only `giving_directions` has been swept for
-  this so far — a full pass over the rest of Vault Heist's rewrite-sentences content for the same
-  bug class is still pending** (flagged 2026-11, not yet scheduled); treat any other topic's
-  fragment/answer pair with the same suspicion until it's actually been checked.
+  answer (not the fragment) is what needs rewriting. **`giving_directions` was the confirmed
+  instance; a heuristic-assisted first pass over the rest of Vault Heist's rewrite-sentences
+  content has since been done (2026-12) and came back clean, but a fully exhaustive sweep is still
+  pending.** `scripts/check-vault-fragment-order.js` flags items where the answer's word order
+  looks reordered from the fragment's; every one of its 485 flagged items (out of 6,438 total
+  rewrite-sentences items) was read by hand and turned out to be a false positive — legitimate
+  English (passive voice, reported speech backshift, causative "have/get X done by Y",
+  nominalization, double comparatives, conditional-question fronting, "because"/"despite"/"in
+  spite of"/"instead of" clause-fronting, cleft sentences, inversion, relative clauses,
+  subject/object question formation), not an authoring mistake — `basic_word_order`'s items are
+  even explicitly labeled `(fix the order)`, a deliberate scramble-and-correct exercise the rule
+  was never meant to flag. The heuristic only catches one specific signature (a verbatim content
+  word landing out of its fragment-relative order), so the ~5,950 items it never flagged at all
+  haven't actually been read — a different kind of mistake could still be hiding there unflagged.
+  Treat any topic's fragment/answer pair with the same suspicion until it's actually been read by
+  eye; this rule is a judgment call, not something a script can fully verify.
 - **Minefield's `minefieldGrid` — non-negotiable, check on every single new topic**:
   `MinefieldGame.tsx` hard-codes a 5x5 board (`ROWS = 5, COLS = 5`) and indexes `colLabels`/
   `rowLabels` by that fixed size regardless of how many entries the arrays actually have — a topic
