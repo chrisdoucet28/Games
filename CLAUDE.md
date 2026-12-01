@@ -329,6 +329,12 @@ handout) with no guarantee they've seen any other specific lesson first.
      `"...(Duration, Exercising)"`) so the topic has at least 4 rounds contributing 8 distinct
      labels between them — otherwise the auto-built guess pool degenerates into a near-binary
      coin flip.
+  **`crewmateTopic`/`spyTopic` naming consistency across topics is still pending a full sweep**
+  (flagged 2026-11, not yet scheduled): when the five Spy Among Us bugs were fixed, only
+  `present_perfect`'s own 4 `spyRounds` items were relabeled for consistent, parseable naming (the
+  reported symptom — "they all kinda look different and are not very organized in name"). Every
+  other topic's `spyRounds` labels have not been checked against the same standard. Do that sweep
+  before trusting any other topic's labels are consistent.
 - **`cardTasks` — non-negotiable, check on every single new topic**: every game that reads
   `cardTasks` (`CastleGame.tsx`, `CardShuffleGame.tsx`, `ZombieSiegeGame.tsx`,
   `BattleshipGame.tsx`, `KingOfHillGame.tsx`, `RaceTrackGame.tsx`) renders it as `type: "speaking
