@@ -453,7 +453,7 @@ export const TOPIC_LIBRARY = {
       topic: "Present Perfect",
       instructions: "Combine the subject (top) with the sentence starter (side) to make a full present perfect sentence — add your own details.",
       colLabels: ["I", "She", "They", "We", "He"],
-      rowLabels: ["___ just ___.", "___ already ___.", "___ never ___.", "___ been to ___ for ___.", "___ not ___ yet."],
+      rowLabels: ["___ just ___.", "___ already ___.", "___ never ___.", "___ been to ___.", "___ not ___ yet."],
     },
     hotSeatWords: [
       {word:"skydiving"},
