@@ -252,10 +252,22 @@ handout) with no guarantee they've seen any other specific lesson first.
   fragment just to explain why the order changed. The test: read the fragment's chunks in order,
   then read the answer's chunks in order — do they line up one-for-one, with only conjugation/
   function-word glue added between them? If producing the answer requires relocating a chunk, the
-  answer (not the fragment) is what needs rewriting. **Only `giving_directions` has been swept for
-  this so far — a full pass over the rest of Vault Heist's rewrite-sentences content for the same
-  bug class is still pending** (flagged 2026-11, not yet scheduled); treat any other topic's
-  fragment/answer pair with the same suspicion until it's actually been checked.
+  answer (not the fragment) is what needs rewriting. **`giving_directions` was the confirmed
+  instance; a heuristic-assisted first pass over the rest of Vault Heist's rewrite-sentences
+  content has since been done (2026-12) and came back clean, but a fully exhaustive sweep is still
+  pending.** `scripts/check-vault-fragment-order.js` flags items where the answer's word order
+  looks reordered from the fragment's; every one of its 485 flagged items (out of 6,438 total
+  rewrite-sentences items) was read by hand and turned out to be a false positive — legitimate
+  English (passive voice, reported speech backshift, causative "have/get X done by Y",
+  nominalization, double comparatives, conditional-question fronting, "because"/"despite"/"in
+  spite of"/"instead of" clause-fronting, cleft sentences, inversion, relative clauses,
+  subject/object question formation), not an authoring mistake — `basic_word_order`'s items are
+  even explicitly labeled `(fix the order)`, a deliberate scramble-and-correct exercise the rule
+  was never meant to flag. The heuristic only catches one specific signature (a verbatim content
+  word landing out of its fragment-relative order), so the ~5,950 items it never flagged at all
+  haven't actually been read — a different kind of mistake could still be hiding there unflagged.
+  Treat any topic's fragment/answer pair with the same suspicion until it's actually been read by
+  eye; this rule is a judgment call, not something a script can fully verify.
 - **Minefield's `minefieldGrid` — non-negotiable, check on every single new topic**:
   `MinefieldGame.tsx` hard-codes a 5x5 board (`ROWS = 5, COLS = 5`) and indexes `colLabels`/
   `rowLabels` by that fixed size regardless of how many entries the arrays actually have — a topic
@@ -329,6 +341,12 @@ handout) with no guarantee they've seen any other specific lesson first.
      `"...(Duration, Exercising)"`) so the topic has at least 4 rounds contributing 8 distinct
      labels between them — otherwise the auto-built guess pool degenerates into a near-binary
      coin flip.
+  **`crewmateTopic`/`spyTopic` naming consistency across topics is still pending a full sweep**
+  (flagged 2026-11, not yet scheduled): when the five Spy Among Us bugs were fixed, only
+  `present_perfect`'s own 4 `spyRounds` items were relabeled for consistent, parseable naming (the
+  reported symptom — "they all kinda look different and are not very organized in name"). Every
+  other topic's `spyRounds` labels have not been checked against the same standard. Do that sweep
+  before trusting any other topic's labels are consistent.
 - **`cardTasks` — non-negotiable, check on every single new topic**: every game that reads
   `cardTasks` (`CastleGame.tsx`, `CardShuffleGame.tsx`, `ZombieSiegeGame.tsx`,
   `BattleshipGame.tsx`, `KingOfHillGame.tsx`, `RaceTrackGame.tsx`) renders it as `type: "speaking
@@ -380,6 +398,19 @@ handout) with no guarantee they've seen any other specific lesson first.
   core rules/scoring/phases, flag that its video is now stale and needs a re-make — nothing keeps
   it in sync automatically. A stale video is a UX papercut, not wrong grammar content, so this is
   a reminder rather than an enforced rule.
+- **Known pending bug — Word Relay can skip a person in the asking order**: reported live
+  (2026-12) — when two teammates' phones both tap "They guessed it!" (`PhoneRelayView.tsx` sends
+  `send("guessed")`/`send("next")`) within a short window of each other, the turn-order rotation
+  can advance by two instead of one, skipping the next person who should have come up to ask
+  questions. `RelayGame.tsx`'s together-mode action handler (~line 715-745) already has a 500ms
+  per-team debounce (`lastActionAtByTeamRef`) meant to guard exactly this, gated on
+  `live.teamPhaseOf(key)` — the likely cause is that `live`'s phase doesn't flip synchronously the
+  instant the first tap's handler calls `live.continueTogether(key)`/`resolveTogether(key, ...)`,
+  so a second near-simultaneous broadcast event can still read the stale pre-advance phase and
+  pass the same guard before the first advance is reflected back. Not yet investigated or fixed —
+  logged here so it isn't lost (teacher asked for a note now, fix later). Hot Seat had an
+  analogous double-approval race condition fixed previously in this repo; that fix's approach is
+  worth checking first before re-deriving one from scratch.
 
 ## Git workflow (multiple concurrent focus areas)
 
