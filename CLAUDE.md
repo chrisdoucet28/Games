@@ -341,12 +341,28 @@ handout) with no guarantee they've seen any other specific lesson first.
      `"...(Duration, Exercising)"`) so the topic has at least 4 rounds contributing 8 distinct
      labels between them — otherwise the auto-built guess pool degenerates into a near-binary
      coin flip.
-  **`crewmateTopic`/`spyTopic` naming consistency across topics is still pending a full sweep**
-  (flagged 2026-11, not yet scheduled): when the five Spy Among Us bugs were fixed, only
-  `present_perfect`'s own 4 `spyRounds` items were relabeled for consistent, parseable naming (the
-  reported symptom — "they all kinda look different and are not very organized in name"). Every
-  other topic's `spyRounds` labels have not been checked against the same standard. Do that sweep
-  before trusting any other topic's labels are consistent.
+  **`crewmateTopic`/`spyTopic` naming consistency: all 140 topics swept (2026-12).** The reported
+  symptom ("they all kinda look different and are not very organized in name") was originally
+  fixed only for `present_perfect`. The actual bug, once correctly scoped: round-to-round label
+  FORMAT inconsistency *within one topic* — some rounds wrapped in a `"Name (Scenario)"`
+  convention, others bare phrases with no consistent template. (The first attempt at this sweep
+  wrongly checked whether crewmate and spy labels shared the same base text — that's expected to
+  differ for theme topics, different angles are the whole point; only checking round-to-round
+  consistency within a topic gave a clean signal.) Found and fixed 24 topics mixing conventions:
+  `phrasal_verbs`, `feelings`, `free_time_hobbies`, `used_to_past`, `cultural_differences`,
+  `city_vs_country`, `daily_life_a2`, `food_and_eating`, `ordering_food`, `making_excuses`,
+  `comparatives`, `superlatives`, `school_and_study`, `friends_and_family`, `free_time_a2`,
+  `my_town_city`, `days_dates_prepositions_time`, `house_objects_rooms_there_is_are`,
+  `possessive_adjectives_pronouns`, `describing_locations`, `common_idioms`, `modals_obligation`,
+  `modals_possibility`, `media_misinformation` — every one now has exactly 4 rounds contributing 8
+  distinct, consistently-formatted labels. Along the way, `media_misinformation` turned out to
+  have a more serious bug in 3 of its 4 rounds: the crewmate side used technical/analytical
+  vocabulary (fact-check, media literacy, echo chamber, filter bubble) while the spy side was
+  written in deliberately plain, jargon-free language — a vocabulary-register tell, the exact
+  "no contrast exception" violation the rule above exists to prevent, not just a naming issue.
+  Rewrote both sides of all 3 rounds to the same plain register. A new topic's labels should
+  still be checked by eye against this same standard — nothing automated catches a repeat of
+  either failure mode.
 - **`cardTasks` — non-negotiable, check on every single new topic**: every game that reads
   `cardTasks` (`CastleGame.tsx`, `CardShuffleGame.tsx`, `ZombieSiegeGame.tsx`,
   `BattleshipGame.tsx`, `KingOfHillGame.tsx`, `RaceTrackGame.tsx`) renders it as `type: "speaking
