@@ -49,8 +49,16 @@ type Difficulty = "easy" | "medium" | "hard";
 const CPU_THINK_MS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 2200, medium: 1600, hard: 1000 };
 const CPU_RESULT_MS = 1400;
 // The CPU never actually asks anything (see the comment on cpuTurnEffect below) — this is the
-// hidden per-question roll that decides whether its silent "question" resolves as a guess.
-const CPU_GUESS_CHANCE_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 0.35, medium: 0.22, hard: 0.12 };
+// hidden per-question roll that decides whether its silent "question" resolves as a guess. Higher
+// = guesses sooner = scores more (earlier guesses are worth more points, see guessPoints) = a
+// STRONGER opponent — so, same direction as every other solo CPU's difficulty table in this repo
+// (e.g. Bounty Board's CPU_WRONG_CHANCE_BY_DIFFICULTY: easy fails often, hard rarely), hard must be
+// the highest value here and easy the lowest. Caught live (teacher report, 2026-12): these three
+// were accidentally entered in reverse — easy had the HIGHEST chance (0.35, guessing in ~3
+// questions on average), making the "easy" CPU the fastest/strongest of the three, while "hard" had
+// the lowest (0.12, often not guessing at all within the 5-question budget) and was actually the
+// weakest — exactly backwards from the labels.
+const CPU_GUESS_CHANCE_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 0.12, medium: 0.22, hard: 0.35 };
 
 type Phase = "welcome" | "ready" | "asking" | "reveal" | "final";
 // Phone mode only. "turns": the original — one team asks one question, then the next team.
@@ -161,9 +169,16 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
   // Screen mode only — a teacher-controlled toggle for the live-word card (screenShowsWord): swaps
   // it for the word pool instead, so the teacher can safely leave the screen up between questions
   // without the live word sitting there if anyone glances over, then swap back to actually answer
-  // the next question. Reset to false (showing the live word) below whenever the word itself
-  // changes, so it's never left hidden by accident into a NEW turn where someone needs to read it.
-  const [wordBankShown, setWordBankShown] = useState(false);
+  // the next question. Kept PER TEAM (not one shared flag) and reset to false (showing the live
+  // word) below only when THAT team's own word actually changes — never when the turn simply hands
+  // off to a different team, so flipping to the word bank for Team A and then back to Team B (whose
+  // own word hasn't changed) doesn't silently reveal Team A's hidden word, and so a team the teacher
+  // left on the word bank keeps showing it the next time play comes back around to that same team,
+  // instead of resetting on every single hand-off. Caught live (teacher report, 2026-12): a single
+  // shared boolean + a reset keyed on `teamWords[currentKey]` fires on every team switch too, since
+  // switching teams almost always changes which STRING is being read even though neither team's own
+  // word actually changed.
+  const [wordBankShownByTeam, setWordBankShownByTeam] = useState<Record<string, boolean>>({});
 
   // "Play on Phones" — available whenever there's more than one team. Each phone is one PERSON:
   // several phones can join the same team, and the screen rotates which one is the asker.
@@ -321,11 +336,19 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
 
   const currentTeam = teams[teamIndex];
   const currentKey = String(currentTeam?.id);
-  // See wordBankShown's own declaration — never leave the live-word card toggled to the pool view
-  // across a word change, so the next question always opens with the actual word visible by default.
+  const wordBankShown = wordBankShownByTeam[currentKey] ?? false;
+  // See wordBankShownByTeam's own declaration — reset a team's own flag only when ITS OWN word
+  // actually changes, tracked per key here so a hand-off to a different team (whose word hasn't
+  // changed) never resets it. lastWordSeenByTeamRef is the per-key memory this compares against;
+  // a plain `[teamWords[currentKey]]` dependency can't tell "this team's word changed" apart from
+  // "we're now looking at a different team's (different) word."
+  const lastWordSeenByTeamRef = useRef<Record<string, string>>({});
   useEffect(() => {
-    setWordBankShown(false);
-  }, [teamWords[currentKey]]);
+    const word = teamWords[currentKey];
+    if (lastWordSeenByTeamRef.current[currentKey] === word) return;
+    lastWordSeenByTeamRef.current[currentKey] = word;
+    setWordBankShownByTeam(prev => ({ ...prev, [currentKey]: false }));
+  }, [currentKey, teamWords[currentKey]]);
   const isCpuTurn = isSolo && currentTeam?.id === cpuRef.current?.id;
   const isTeamFinished = (teamKey: string) => (slotIndexByTeam[teamKey] ?? 0) >= totalTurnsForTeam(teamKey);
   const allTeamsFinished = teams.every(t => isTeamFinished(String(t.id)));
@@ -1344,11 +1367,12 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
           <>
             <div style={{ position: "relative", background: "#022C22", border: "4px solid #1A1A2E", borderRadius: "22px", padding: "26px 18px", textAlign: "center", marginBottom: "16px", boxShadow: "6px 6px 0 #1A1A2E" }}>
               <div style={{ position: "absolute", top: "10px", right: "10px", display: "flex", alignItems: "center", gap: "6px" }}>
-                {/* Teacher-only toggle — see wordBankShown's own declaration. Swaps this card for
-                    the word pool so the live word isn't sitting on screen between questions;
-                    resets back to the live word automatically the moment it actually changes. */}
+                {/* Teacher-only toggle — see wordBankShownByTeam's own declaration. Swaps this
+                    card for the word pool so the live word isn't sitting on screen between
+                    questions; resets back to the live word automatically once THIS team's own
+                    word actually changes (not merely because the turn moved to another team). */}
                 <button
-                  onClick={() => setWordBankShown(s => !s)}
+                  onClick={() => setWordBankShownByTeam(prev => ({ ...prev, [currentKey]: !wordBankShown }))}
                   style={{
                     background: wordBankShown ? "#14B8A6" : "rgba(255,255,255,0.08)", color: wordBankShown ? "#022C22" : "#5EEAD4",
                     border: "1.5px solid #14B8A666", borderRadius: "8px", padding: "5px 9px", fontSize: "11px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap",
