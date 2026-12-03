@@ -385,6 +385,10 @@ export type RelayStatePayload = {
   // each phone reads its own team's entry in byTeam instead.
   playStyle?: "turns" | "together";
   byTeam?: Record<string, RelayTeamState>;
+  // "turns" mode only — bumped synchronously (not via React state) every time resolveTurn/
+  // continueFromReveal/changeWord actually transitions the single shared turn, so a phone's tap
+  // can be stamped with the turn it was responding to. See RelayActionPayload.seq.
+  turnSeq?: number;
   ts: number;
 };
 
@@ -404,6 +408,12 @@ export type RelayTeamState = {
   revealPoints?: number;
   revealTeamFinished?: boolean;
   revealStartsNewRound?: boolean;
+  // Bumped synchronously inside resolveTogether/continueTogether/changeWordFor (never via React
+  // state) the instant this team's turn actually transitions — never through a setState+render
+  // round-trip, which is what let a second near-simultaneous tap for the same already-resolved
+  // turn slip past the old teamPhaseOf()-based guard (see RelayActionPayload.seq, and CLAUDE.md's
+  // "Known pending bug — Word Relay..." note on the race this fixes).
+  seq: number;
 };
 
 // Broadcast phone -> screen. Validated screen-side: right phase, and the sender's deviceId must be
@@ -412,12 +422,14 @@ export type RelayActionPayload = {
   teamId: string | number;
   deviceId: string;
   action: "guessed" | "missed" | "next" | "changeWord";
-  // "together" only — what this phone was showing when it was tapped: the word, plus (while asking)
-  // the question number. The screen drops a tap that no longer matches its own state, so a
-  // second teammate tapping "Question asked" for the SAME question a moment later (or a late
-  // "Next word" after the team already moved on) never counts twice.
-  word?: string;
-  questionNumber?: number;
+  // What this phone's state said the turn's sequence number was when it was tapped (RelayTeamState.seq
+  // in "together" mode, RelayStatePayload.turnSeq in "turns" mode). The screen drops a tap whose seq
+  // no longer matches its own ref — and because that ref is bumped synchronously inside the very
+  // function that performs the transition (not via setState+render), it has always already moved on
+  // by the time a second, near-simultaneous tap for the same turn is processed, regardless of
+  // whether React has re-rendered yet. Optional so a phone still on an older build (sends no seq) is
+  // let through as before, same fail-open convention as every other stamp field in this file.
+  seq?: number;
 };
 
 const DEVICE_ID_KEY = "classcade-device-id";

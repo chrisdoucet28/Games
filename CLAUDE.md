@@ -335,7 +335,9 @@ handout) with no guarantee they've seen any other specific lesson first.
      else that assumes the reader has also seen the crewmate's prompt.
   2. **Don't hand-author `spyGuessOptions`.** The game builds the guess list itself at runtime by
      pooling every `crewmateTopic`/`spyTopic` string used across that topic's own `spyRounds` (no
-     fabricated decoys) — the field is unused now. What actually matters instead: give each round
+     fabricated decoys) — the field itself was removed from every topic and from the `QuestionData`
+     type (2026-12), so there's nothing left to accidentally hand-author; don't reintroduce it. What
+     actually matters instead: give each round
      genuinely distinct `crewmateTopic`/`spyTopic` label strings (even when two rounds share the
      same grammar, label them differently, e.g. `"...(Duration, Studying)"` vs
      `"...(Duration, Exercising)"`) so the topic has at least 4 rounds contributing 8 distinct

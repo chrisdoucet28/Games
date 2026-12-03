@@ -35,9 +35,7 @@ type Phase =
   | "reveal-2p"
   | "final";
 
-type SpyRound = QuestionData & {
-  spyGuessOptions?: string[];
-};
+type SpyRound = QuestionData;
 
 // A plain deterministic shuffle (no hooks needed) — same seed always produces the same order,
 // so the guess options stay stable across re-renders within a round but vary between rounds.

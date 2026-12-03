@@ -49,7 +49,9 @@ export function PhoneRelayView({ state, teamId, deviceId, onAction }: Props) {
   const queue = state.askerQueueByTeam[teamKey] ?? [];
   const placeInLine = queue.indexOf(deviceId);
   const questionsLeft = state.questionsLeftByTeam[teamKey] ?? 0;
-  const send = (action: RelayActionPayload["action"]) => onAction({ teamId, deviceId, action });
+  // Stamped with the turn sequence this phone is currently showing, so the screen can drop a
+  // duplicate or out-of-date tap — see RelayActionPayload.seq.
+  const send = (action: RelayActionPayload["action"]) => onAction({ teamId, deviceId, action, seq: state.turnSeq });
   // Points when the screen sends them, words for a screen still on an older build.
   const scoreLabel = (key: string) => state.pointsByTeam ? `${state.pointsByTeam[key] ?? 0} pts` : `${state.wordsByTeam[key] ?? 0} words`;
   const outOfQuestions = state.revealKind === "outOfQuestions";
@@ -240,11 +242,9 @@ function TogetherView({ state, teamId, deviceId, onAction }: Props) {
   const team = state.roster.find(t => t.id === teamId);
   const teamKey = String(teamId);
   const mine = state.byTeam?.[teamKey];
-  // Stamped with what this phone is showing, so the screen can drop a duplicate or out-of-date tap.
-  const send = (action: RelayActionPayload["action"]) => onAction({
-    teamId, deviceId, action, word: mine?.word,
-    questionNumber: mine?.phase === "asking" ? mine.questionNumber : undefined,
-  });
+  // Stamped with this team's current turn sequence, so the screen can drop a duplicate or
+  // out-of-date tap — see RelayActionPayload.seq.
+  const send = (action: RelayActionPayload["action"]) => onAction({ teamId, deviceId, action, seq: mine?.seq });
   const points = state.pointsByTeam?.[teamKey] ?? 0;
 
   const wrapStyle: React.CSSProperties = {
