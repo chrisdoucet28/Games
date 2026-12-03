@@ -380,6 +380,23 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
     return Math.max(0, questionsForSlot(key, slotIndexByTeam[key] ?? 0) - (questionsUsedByTeam[key] ?? 0));
   };
 
+  // Plain refs (never React state) the phone broadcast handler below guards phone taps against —
+  // bumped synchronously inside the very function that performs each transition, so by the time a
+  // second, near-simultaneous tap for the SAME already-resolved turn is processed, the ref has
+  // already moved on. This is race-free regardless of whether React has re-rendered yet: unlike
+  // `liveRef` (refreshed only by a useEffect AFTER a render commits), reading `.current` on a plain
+  // ref always gets the value as of right now, and JS runs one broadcast handler to completion
+  // before the next one starts. Replaces the old wall-clock debounce + teamPhaseOf()/stampOf()
+  // staleness-prone guard, which could let two taps both land on the same turn if they arrived
+  // close enough together that React hadn't yet re-rendered between them (see CLAUDE.md's "Known
+  // pending bug — Word Relay can skip a person in the asking order"). `phoneActionSeqRef` is for
+  // "turns" mode (one shared turn); `phoneActionSeqByTeamRef` is for "together" mode (one per team).
+  const phoneActionSeqRef = useRef(0);
+  const phoneActionSeqByTeamRef = useRef<Record<string, number>>({});
+  const bumpTeamSeq = (key: string) => {
+    phoneActionSeqByTeamRef.current = { ...phoneActionSeqByTeamRef.current, [key]: (phoneActionSeqByTeamRef.current[key] ?? 0) + 1 };
+  };
+
   // --- Turn actions ---
   const advanceAskerFor = (teamKey: string) => {
     const list = rotationList(teamKey);
@@ -430,6 +447,9 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
     // different value), which React's dependency comparison would otherwise see as "unchanged" and
     // never re-fire the effect for the CPU's next turn.
     setTurnSeq(s => s + 1);
+    // A SEPARATE, synchronous ref (not React state) the phone broadcast handler guards on — see
+    // phoneActionSeqRef's own comment below for why this one has to be a ref, not setState.
+    phoneActionSeqRef.current += 1;
     const key = currentKey;
     const prevSlot = slotIndexByTeam[key] ?? 0;
     let newSlot = prevSlot;
@@ -489,12 +509,13 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
   const markGuessed = () => resolveTurn(true);
   const markMissed = () => resolveTurn(false);
   const changeWord = () => {
+    phoneActionSeqRef.current += 1;
     const fresh = drawWord();
     setTeamWords(prev => ({ ...prev, [currentKey]: fresh }));
   };
   // Runs on a later render (after markGuessed's own updates have fully committed), so reading the
   // outer slotIndexByTeam/needsReadyByTeam state directly here is safe.
-  const continueFromReveal = () => goToNextTeam(slotIndexByTeam, needsReadyByTeam);
+  const continueFromReveal = () => { phoneActionSeqRef.current += 1; goToNextTeam(slotIndexByTeam, needsReadyByTeam); };
 
   // --- "together" mode (see PlayStyle): every team runs its own word at once ---
   // Same slot/budget/points bookkeeping as resolveTurn, but for ONE team, with no turn hand-off:
@@ -509,6 +530,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
   const resolveTogether = (key: string, guessed: boolean) => {
     const team = teams.find(t => String(t.id) === key);
     if (!team || teamPhaseOf(key) !== "asking") return;
+    bumpTeamSeq(key);
     const prevSlot = slotIndexByTeam[key] ?? 0;
     const used = questionsUsedByTeam[key] ?? 0;
     const budget = questionsForSlot(key, prevSlot);
@@ -543,16 +565,12 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
   };
   const continueTogether = (key: string) => {
     if (teamPhaseOf(key) !== "reveal") return;
+    bumpTeamSeq(key);
     setTeamPhaseByTeam(prev => ({ ...prev, [key]: "asking" }));
-  };
-  // What a phone on this team is showing right now — matched against each tap's own stamp.
-  const stampOf = (key: string): { word: string; questionNumber?: number } => {
-    if (teamPhaseOf(key) === "reveal") return { word: revealByTeam[key]?.word ?? "" };
-    const budget = questionsForSlot(key, slotIndexByTeam[key] ?? 0);
-    return { word: teamWords[key] ?? "", questionNumber: Math.min((questionsUsedByTeam[key] ?? 0) + 1, Math.max(budget, 1)) };
   };
   const changeWordFor = (key: string) => {
     if (teamPhaseOf(key) !== "asking") return;
+    bumpTeamSeq(key);
     const fresh = drawWord();
     setTeamWords(prev => ({ ...prev, [key]: fresh }));
   };
@@ -630,6 +648,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
       connectedTeamIds: Array.from(connectedTeamIds),
       playStyle: together ? "together" : "turns",
       byTeam: together ? buildByTeam() : undefined,
+      turnSeq: phoneActionSeqRef.current,
       ts: Date.now(),
     };
   };
@@ -654,6 +673,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
         revealPoints: tPhase === "reveal" ? reveal?.points : undefined,
         revealTeamFinished: tPhase === "reveal" ? reveal?.teamFinished : undefined,
         revealStartsNewRound: tPhase === "reveal" ? reveal?.startsNewRound : undefined,
+        seq: phoneActionSeqByTeamRef.current[key] ?? 0,
       };
     });
     return out;
@@ -665,14 +685,10 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
   // always calls the latest closure.
   const buildPayloadRef = useRef(buildPayload);
   const sendStateRef = useRef<(() => void) | null>(null);
-  const liveRef = useRef({ phase, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor, stampOf });
-  const lastActionAtRef = useRef(0);
-  // "together" throttles per TEAM, not globally — several teams tapping within the same half-second
-  // is the normal case there, not a double-tap.
-  const lastActionAtByTeamRef = useRef<Record<string, number>>({});
+  const liveRef = useRef({ phase, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor });
   useEffect(() => {
     buildPayloadRef.current = buildPayload;
-    liveRef.current = { phase, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor, stampOf };
+    liveRef.current = { phase, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor };
   });
 
   useEffect(() => {
@@ -717,32 +733,25 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
         // word) never judges their own guess, but anyone on the team can move past the reveal.
         const key = String(action.teamId);
         if (live.phase !== "asking" || !(live.knownByTeam[key] ?? []).includes(action.deviceId)) return;
-        const now = Date.now();
-        if (now - (lastActionAtByTeamRef.current[key] ?? 0) < 500) return;
+        // Drop a tap that isn't for this team's CURRENT turn — see phoneActionSeqByTeamRef's own
+        // comment for why a direct ref read (never liveRef) is what makes this race-free. A phone
+        // still on an older build sends no seq, and is let through as before.
+        if (action.seq !== undefined && action.seq !== (phoneActionSeqByTeamRef.current[key] ?? 0)) return;
         const tPhase = live.teamPhaseOf(key);
         const isAsker = live.rotatedDevices(key)[0] === action.deviceId;
-        // Drop a tap made on a screen that is already out of date (see RelayActionPayload.word).
-        // A phone still on an older build sends no stamp, and is let through as before.
-        const stamp = live.stampOf(key);
-        if (action.word !== undefined && action.word !== stamp.word) return;
-        if (action.questionNumber !== undefined && action.questionNumber !== stamp.questionNumber) return;
         if (action.action === "guessed" && tPhase === "asking" && !isAsker) live.resolveTogether(key, true);
         else if (action.action === "missed" && tPhase === "asking" && !isAsker) live.resolveTogether(key, false);
         else if (action.action === "changeWord" && tPhase === "asking" && !isAsker) live.changeWordFor(key);
         else if (action.action === "next" && tPhase === "reveal") live.continueTogether(key);
-        else return;
-        lastActionAtByTeamRef.current[key] = now;
         return;
       }
       if (!live.answererDeviceIds.includes(action.deviceId)) return;
-      const now = Date.now();
-      if (now - lastActionAtRef.current < 500) return;
+      // Same race-free guard as above, for the single shared turn.
+      if (action.seq !== undefined && action.seq !== phoneActionSeqRef.current) return;
       if (action.action === "guessed" && live.phase === "asking") live.markGuessed();
       else if (action.action === "missed" && live.phase === "asking") live.markMissed();
       else if (action.action === "changeWord" && live.phase === "asking") live.changeWord();
       else if (action.action === "next" && live.phase === "reveal") live.continueFromReveal();
-      else return;
-      lastActionAtRef.current = now;
     });
 
     channel.subscribe(status => {
