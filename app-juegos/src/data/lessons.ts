@@ -2584,6 +2584,19 @@ export const LESSONS: Record<string, Lesson> = {
           "The sun **was shining** and the birds **were singing**.",
         ],
       },
+      {
+        heading: "'When' and 'while': same job, flexible order",
+        body: [
+          "Both just connect a past continuous clause to a second clause — they don't fix which clause goes first. Put a comma after the when/while clause only when it comes first; no comma when it comes second.",
+          "'While' + past continuous does NOT mean the other clause must also be continuous — the other clause is very often a short past simple interruption, exactly like 'when'.",
+          "The real difference is which clause each one usually introduces, not meaning: 'when' usually goes with the shorter past simple action, 'while' usually goes with the past continuous (background) action — but either sentence half can still come first.",
+        ],
+        examples: [
+          "I **was cooking** dinner when the phone **rang**. = When the phone **rang**, I **was cooking** dinner.",
+          "The phone **rang** while I **was cooking** dinner. = While I **was cooking** dinner, the phone **rang**.",
+          "While I **was studying**, my sister **was watching** TV. (both continuous — also correct, just one of several valid patterns, not the only one)",
+        ],
+      },
     ],
     commonMistakes: [
       "❌ She were cooking when I arrived. → ✅ She was cooking when I arrived. (singular subject = 'was')",
@@ -2591,6 +2604,7 @@ export const LESSONS: Record<string, Lesson> = {
       "❌ What you were doing at 7pm? → ✅ What were you doing at 7pm? (questions need 'were' before the subject)",
       "❌ While she reading, I was watching TV. → ✅ While she was reading, I was watching TV. (the 'while' clause also needs was/were + -ing)",
       "❌ I didn't was sleeping when you called. → ✅ I wasn't sleeping when you called. (negative is 'wasn't/weren't', not 'didn't was')",
+      "❌ Thinking 'while' always needs TWO continuous actions. → ✅ While I was cooking, the phone rang. ('while' just needs a past continuous clause next to it — the other clause can easily be a past simple interruption)",
     ],
   },
 
