@@ -99,10 +99,11 @@ export interface TeamColor {
     level?: string;
     isTheme?: boolean;
     gridData?: any; // Específico para el Minefield
-    // Only wired up for the two games driven by a continuous real-time clock that never stops on
-    // its own even between turns (Zombie Siege, Order Up) — every other game is turn-based, so its
-    // own timer already sits idle whenever nobody's clock is running, and the shared top-bar
-    // Pause button (rendered in LessonGamesGenerator.tsx, not here) only appears for those two.
+    // Only wired up for games driven by a continuous real-time clock that never stops on its own
+    // even between turns (Zombie Siege, Order Up, and Rocket Fuel's phone mode) — every other game
+    // is turn-based, so its own timer already sits idle whenever nobody's clock is running, and
+    // the Pause button (rendered inside each game component itself, next to its own clock) only
+    // appears for those.
     // A game that accepts this prop should freeze whatever real-time thing it runs (zombies
     // advancing, ticket countdowns) while true, and render its own "Paused" overlay — clicking the
     // overlay should call onTogglePause to resume, matching the shared button.
