@@ -94,37 +94,16 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
   // A prompt is currently assigned to THIS phone — the next most important thing to show.
   if (myPrompt) {
     const text = draft.trim();
-    // Screen-authoritative, like everything else here — this device's own pause state lives in
-    // state.pausedDevices (see liveSession.ts), not local state, so a stray double-tap or a
-    // dropped broadcast can't leave this phone showing the wrong button.
-    const isPaused = state.pausedDevices.includes(deviceId);
     return (
       <div style={wrapStyle}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
           <span style={{ fontWeight: "900", fontSize: "18px" }}><TeamIcon team={team} size={20} /> {team?.name}</span>
           {myTimeLeft !== undefined && (
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <button
-                onClick={() => onAction({ teamId, deviceId, action: isPaused ? "resume" : "pause" })}
-                style={{
-                  display: "inline-flex", alignItems: "center", gap: "4px", background: isPaused ? "#5EEAD4" : "rgba(0,0,0,0.3)",
-                  border: `1.5px solid ${isPaused ? "#5EEAD4" : "#A5B4FC66"}`, color: isPaused ? "#042F2E" : "#C7D2FE",
-                  borderRadius: "10px", padding: "5px 10px", fontSize: "13px", fontWeight: "800", cursor: "pointer",
-                }}
-              >
-                {isPaused ? "▶️ Resume" : "⏸️ Pause"}
-              </button>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(0,0,0,0.3)", border: "1.5px solid #A5B4FC66", borderRadius: "10px", padding: "5px 11px", fontSize: "14px", fontWeight: "900", color: isPaused ? "#5EEAD4" : myTimeLeft > 20 ? "#A5B4FC" : "#FCA5A5" }}>
-                {isPaused ? "⏸️" : "⏱️"} {myTimeLeft}s
-              </span>
-            </div>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(0,0,0,0.3)", border: "1.5px solid #A5B4FC66", borderRadius: "10px", padding: "5px 11px", fontSize: "14px", fontWeight: "900", color: myTimeLeft > 20 ? "#A5B4FC" : "#FCA5A5" }}>
+              ⏱️ {myTimeLeft}s
+            </span>
           )}
         </div>
-        {isPaused && (
-          <div style={{ textAlign: "center", color: "#5EEAD4", fontSize: "13px", fontWeight: "700", marginBottom: "12px" }}>
-            Your clock is paused — take your time.
-          </div>
-        )}
         <div style={{ background: "linear-gradient(160deg,#1E1B4B,#0B0B2E)", border: "4px solid #4338CA", borderRadius: "24px", padding: "26px 18px", textAlign: "center", marginBottom: "18px", boxShadow: "0 0 36px rgba(67,56,202,0.4)" }}>
           <div style={{ color: "#A5B4FC", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: "12px" }}>Use this word in a sentence</div>
           <div style={{ background: "rgba(0,0,0,0.4)", borderRadius: "18px", border: "3px solid #4338CA55", padding: "20px 12px", color: "#E0E7FF", fontWeight: "900", fontSize: "clamp(28px,10vw,40px)", lineHeight: 1.2, overflowWrap: "anywhere" }}>

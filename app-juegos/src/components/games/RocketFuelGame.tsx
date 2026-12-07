@@ -293,9 +293,6 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // team's live turn (the effect below), and is cleared along with that team's prompts whenever
   // its turn ends (clearPromptsForTeam) so its NEXT turn starts with a fresh clock, not 0.
   const [deviceTimeLeft, setDeviceTimeLeft] = useState<Record<string, number>>({});
-  // Phone mode only — devices that have paused their own clock (see liveSession.ts's
-  // pausedDevices). A set, not a boolean per device, since most devices are never paused.
-  const [pausedDevices, setPausedDevices] = useState<Set<string>>(new Set());
 
   const cursorRef = useRef(0);
   const readingKeyRef = useRef(0);
@@ -305,7 +302,6 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   const connectedByTeamRef = useRef<Record<string, string[]>>({});
   const promptsByDeviceRef = useRef<Record<string, QuestionData>>({});
   const deviceTimeLeftRef = useRef<Record<string, number>>({});
-  const pausedDevicesRef = useRef<Set<string>>(new Set());
   // The most recent time bonus each device has earned, broadcast so that device's own phone can
   // show it on the "Sent!" screen — see liveSession.ts's lastBonusByDevice. key only ever
   // increases (bonusKeyCounterRef), so a phone can tell a fresh bonus from one it already showed.
@@ -418,12 +414,6 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
     const updatedBonuses = { ...lastBonusByDeviceRef.current };
     deviceIds.forEach(id => delete updatedBonuses[id]);
     lastBonusByDeviceRef.current = updatedBonuses;
-    // A fresh turn starts unpaused, same as a fresh clock above — a student's pause shouldn't
-    // silently carry over into a round they haven't even seen yet.
-    const updatedPaused = new Set(pausedDevicesRef.current);
-    deviceIds.forEach(id => updatedPaused.delete(id));
-    pausedDevicesRef.current = updatedPaused;
-    setPausedDevices(updatedPaused);
   };
 
   // Resuming drops straight into "team-turn" for the team who was up, skipping the intro screen —
@@ -472,8 +462,6 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       const updatedClocks: Record<string, number> = {};
       const justExpired: string[] = [];
       ids.forEach(id => {
-        // A paused device's clock simply doesn't move this tick — see pausedDevicesRef above.
-        if (pausedDevicesRef.current.has(id)) { updatedClocks[id] = clocks[id]; return; }
         const next = clocks[id] > 0 ? clocks[id] - 1 : clocks[id];
         updatedClocks[id] = next;
         if (clocks[id] > 0 && next === 0) justExpired.push(id);
@@ -644,7 +632,6 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
         promptByDevice,
         timeLeftByDevice: { ...deviceTimeLeftRef.current },
         lastBonusByDevice: { ...lastBonusByDeviceRef.current },
-        pausedDevices: Array.from(pausedDevicesRef.current),
         connectedTeamIds: Array.from(connectedTeamIdsRef.current),
         ts: Date.now(),
       };
@@ -687,20 +674,6 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       const action = payload as RocketFuelActionPayload;
       if (phaseRef.current !== "team-turn") return;
       if (!promptsByDeviceRef.current[action.deviceId]) return;
-      // Pause/resume only ever touches that one device's own clock — no bonus, no submission, no
-      // effect on anyone else's team. The tick effect reads pausedDevicesRef directly, so this
-      // just needs to update the ref/state and push the change out. Checked as "not submit"
-      // (rather than "is pause or resume") so TS actually narrows `action` to the submit member
-      // below — a union-valued discriminant ("pause" | "resume") doesn't narrow away cleanly the
-      // other way round.
-      if (action.action !== "submit") {
-        const updated = new Set(pausedDevicesRef.current);
-        if (action.action === "pause") updated.add(action.deviceId); else updated.delete(action.deviceId);
-        pausedDevicesRef.current = updated;
-        setPausedDevices(updated);
-        sendStateRef.current?.();
-        return;
-      }
       const text = action.text.trim();
       if (!text) return;
       const prompt = promptsByDeviceRef.current[action.deviceId];
@@ -976,11 +949,10 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", justifyContent: "center" }}>
                           {deviceIds.map((deviceId, i) => {
                             const dt = deviceTimeLeft[deviceId];
-                            const isPaused = pausedDevices.has(deviceId);
-                            const color = isPaused ? "#A78BFA" : dt === undefined ? "#94A3B8" : dt <= 0 ? "#6B7280" : dt > TURN_SECONDS * 0.5 ? "#4ADE80" : dt > TURN_SECONDS * 0.25 ? "#FBBF24" : "#F87171";
+                            const color = dt === undefined ? "#94A3B8" : dt <= 0 ? "#6B7280" : dt > TURN_SECONDS * 0.5 ? "#4ADE80" : dt > TURN_SECONDS * 0.25 ? "#FBBF24" : "#F87171";
                             return (
                               <span key={deviceId} style={{ background: "rgba(0,0,0,0.3)", border: `1.5px solid ${color}`, color, borderRadius: "7px", padding: "3px 8px", fontSize: "11px", fontWeight: "800" }}>
-                                {isPaused ? "⏸ " : ""}{i + 1}: {dt === undefined ? "—" : `${dt}s`}
+                                {i + 1}: {dt === undefined ? "—" : `${dt}s`}
                               </span>
                             );
                           })}
