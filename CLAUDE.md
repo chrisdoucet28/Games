@@ -111,6 +111,19 @@ handout) with no guarantee they've seen any other specific lesson first.
   on purpose — the same `(was/were)`/`(am/is/are)` auxiliary-choice convention is also used for
   plain "to be" conjugation (`to_be`) and second-conditional subjunctive "were" (`second_conditional`),
   neither of which needs an `-ing` verb at all.
+- **Hot Potato `hotPotatoPrompts` must never hand the answer away in the prompt**: the `prompt`
+  field is read verbatim to the student, so a translation/production prompt that already states
+  the target English phrase leaves nothing to actually produce. Caught live (teacher report,
+  2026-12-07): `greetings_introductions` had `{prompt:"Say 'see you tomorrow' in English.",
+  answer:"See you tomorrow!", ...}` — the English prompt itself states the exact answer. Fixed to
+  `"Tell a friend you'll see them again tomorrow."`. This does NOT apply to the many legitimate
+  prompts that show every option including the correct one (a `"___"` blank, a `"(was/were)"`
+  choice list, an `"'X' or 'Y'"` pair) — those are the established, correct convention and are
+  never the bug this rule describes. Run
+  `node app-juegos/scripts/check-hotpotato-answer-in-prompt.js` after adding or editing any topic's
+  `hotPotatoPrompts` before committing — swept all 2,204 existing items (2026-12-07) and this was
+  the only one; it fails (non-zero exit) only on a prompt phrased as an instruction to produce a
+  phrase that then states that exact phrase (quoted or not), never on a multi-option presentation.
 - **Rocket Fuel `use vocabulary in a sentence` content**: Rocket Fuel gives a student ONE
   word/phrase and asks them to build ONE sentence with it — never a pre-built two-line dialogue
   exchange (a `question` with no real word/phrase, just a vague scenario description, and an

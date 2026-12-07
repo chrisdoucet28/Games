@@ -5463,7 +5463,7 @@ export const TOPIC_LIBRARY = {
       {prompt:"'I ___ from Spain.' (to be)", answer:"am", spanish:"Completa la frase con la forma correcta del verbo 'to be'."},
       {prompt:"'My ___ is Anna.' (what you're called)", answer:"name", spanish:"Completa la frase para decir tu nombre."},
       {prompt:"Greet your teacher in the morning.", answer:"Good morning!", spanish:"Saluda a tu profesor/a por la mañana."},
-      {prompt:"Say 'see you tomorrow' in English.", answer:"See you tomorrow!", spanish:"Di \"hasta mañana\" en inglés."},
+      {prompt:"Tell a friend you'll see them again tomorrow.", answer:"See you tomorrow!", spanish:"Dile a un amigo que lo verás de nuevo mañana."},
       {prompt:"'___ your name?' (question form)", answer:"What's", spanish:"Completa la pregunta para preguntar el nombre de alguien."},
       {prompt:"'Thank ___!' ", answer:"you", spanish:"Completa la expresión para dar las gracias."},
       {prompt:"Say please and thank you in a sentence.", answer:"(free answer)", spanish:"Di \"por favor\" y \"gracias\" en una frase."},
