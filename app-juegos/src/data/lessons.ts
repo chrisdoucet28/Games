@@ -6744,15 +6744,6 @@ export const LESSONS: Record<string, Lesson> = {
         ],
       },
       {
-        heading: "More natural ways to introduce people",
-        body: ["'I'd like you to meet...' and 'Let me introduce you to...' are more polite/formal ways to introduce someone.", "'Have you met...?' checks if two people already know each other."],
-        examples: [
-          "**I'd like you to meet** my colleague, Sofia.",
-          "**Let me introduce you to** a friend of mine.",
-          "**Have you met** my brother?",
-        ],
-      },
-      {
         heading: "Two ways to say 'this is'",
         body: [
           "When you're just presenting one person to your listener, start straight with 'This is...' / 'These are...'.",
