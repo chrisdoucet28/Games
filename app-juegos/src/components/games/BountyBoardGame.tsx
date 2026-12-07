@@ -95,6 +95,11 @@ type RoundRecapEntry = {
   // Present only if this team's sentence was ever marked Wrong this round — absent means they got
   // it right on the very first try, so there's nothing to contrast finalText against.
   originalWrongText?: string;
+  // True only when nobody ever landed an approved fix and the teacher used "reveal & clear" — then
+  // finalText is the topic's own model answer, not something any team actually wrote. Keeps the
+  // "finalText always got a real Correct click" invariant honest by saying so in the UI instead of
+  // quietly breaking it.
+  revealed?: boolean;
 };
 
 const STYLE_TAG = (
@@ -265,7 +270,7 @@ function CpuCorrectRevealCard({ team, text }: { team: GameProps["teams"][number]
 // A wanted poster for an open (or being-fixed) bounty. `claimableTeams` already has the exclusion
 // rule (and the solo-play fallback) baked in by the caller — this component just renders whatever
 // list it's handed.
-function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPostFix, onCorrect, onWrong, cpuSteal, isCpuFixing, humanExcluded }: {
+function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPostFix, onCorrect, onWrong, onReveal, cpuSteal, isCpuFixing, humanExcluded }: {
   bounty: Bounty;
   team: GameProps["teams"][number] | undefined; // the claiming team, once claimed
   claimableTeams: GameProps["teams"];
@@ -274,6 +279,10 @@ function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPost
   onPostFix: (text: string) => void;
   onCorrect: () => void;
   onWrong: (text: string) => void;
+  // Teacher-only escape hatch — see revealAndClearBounty's own comment. Only passed once at least
+  // one fix attempt has already failed (missCount >= 2), so it never short-circuits the very first
+  // try at a fresh bounty.
+  onReveal?: () => void;
   // Solo only — the CPU's own countdown to steal THIS bounty, shown so the threat is visible
   // rather than a silent trap. Absent once claimed (the race is over either way by then).
   cpuSteal?: { timeLeft: number; totalSeconds: number };
@@ -359,6 +368,11 @@ function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPost
             </>
           )}
         </>
+      )}
+      {onReveal && (
+        <button onClick={onReveal} className="bb-btn" style={{ background: "none", border: "none", color: "#991B1B99", fontSize: "10px", fontWeight: "700", cursor: "pointer", marginTop: "8px", textDecoration: "underline" }}>
+          Nobody can fix it? Reveal the answer &amp; clear it
+        </button>
       )}
     </div>
   );
@@ -634,6 +648,24 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     pushBanner(<><Icon name="warning" size={14} /> Still wrong — the bounty is now {formatValue(value)}!</>, "wrong");
   };
 
+  // Teacher's escape hatch — every bounty active right now traces back to THIS round's one shared
+  // prompt (`currentPrompt`, every team answers the same question each round), so its `answer` is
+  // always a valid model fix to reveal, whichever bounty this is. Without this, a prompt that's
+  // genuinely too hard to "fix" exactly (a human-judged Correct/Wrong call, not a dice roll like the
+  // solo CPU's own attempts) had no way out at all: nobody scores, but the round's own entry still
+  // flips to resolved, so "Next Round" unblocks. Teacher feedback (2026-12): "once you tried to take
+  // the bounty if you get the answer wrong it doesn't let you move to the next round" — confirmed
+  // there was no bug in the claim/exclusion rotation itself (it always leaves someone eligible to
+  // try again), the actual gap was that repeated failed attempts had no way to end short of an
+  // eventual correct fix, which some prompts make close to impossible to ever land exactly.
+  const revealAndClearBounty = (bountyId: number) => {
+    const bounty = bounties.find(b => b.id === bountyId);
+    if (!bounty || bounty.resolved) return;
+    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true, revealed: true } : b)));
+    setRoundEntries(prev => prev.map(e => (e.teamId === bounty.originalTeamId ? { ...e, resolved: true } : e)));
+    pushBanner(<><Icon name="warning" size={14} /> Nobody fixed it — the correct answer was: "{currentPrompt.answer}"</>, "wrong");
+  };
+
   // The CPU's role in this game: it never writes a real fix for the human's own freely-typed
   // mistake (there's no answer key for it to draw on, unlike its own round entries above), it only
   // races the clock against the human's OWN open bounty and then either fixes it or doesn't. This
@@ -735,12 +767,14 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
   };
 
   // Only ever called once roundComplete is already true (see the Next Round/Finish button below),
-  // so every entry either never became a bounty (correct first try) or has a resolved bounty with a
-  // real fixText — there's no "still open" case to handle here.
+  // so every entry either never became a bounty (correct first try), has a resolved bounty with a
+  // real fixText, or was revealed-and-cleared by the teacher (see revealAndClearBounty) — there's
+  // no other "still open" case to handle here.
   const buildRoundRecap = (): RoundRecapEntry[] =>
     roundEntries.map(e => {
       const bounty = bounties.find(b => b.originalTeamId === e.teamId);
       if (!bounty) return { teamId: e.teamId, finalText: e.text };
+      if (bounty.revealed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? bounty.wrongText, originalWrongText: bounty.originalWrongText, revealed: true };
       return { teamId: e.teamId, finalText: bounty.fixText ?? bounty.wrongText, originalWrongText: bounty.originalWrongText };
     });
 
@@ -1039,7 +1073,18 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                   <div style={{ fontSize: "12px", fontWeight: "800", color: team?.color.dark ?? "#78350F", marginBottom: "8px", display: "flex", alignItems: "center", gap: "6px" }}>
                     <TeamIcon team={team} /> {team?.name ?? "Team"}
                   </div>
-                  {r.originalWrongText ? (
+                  {r.revealed ? (
+                    <>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
+                      <div style={{ background: "#FEF2F2", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", marginBottom: "8px", fontSize: "12px", fontWeight: "600", color: "#7F1D1D", textDecoration: "line-through" }}>
+                        "{r.originalWrongText}"
+                      </div>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>Nobody fixed it — the answer was</div>
+                      <div style={{ background: "#FFFBEB", border: "1px dashed #FCD34D", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#92400E" }}>
+                        "{r.finalText}"
+                      </div>
+                    </>
+                  ) : r.originalWrongText ? (
                     <>
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
                       <div style={{ background: "#FEF2F2", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", marginBottom: "8px", fontSize: "12px", fontWeight: "600", color: "#7F1D1D", textDecoration: "line-through" }}>
@@ -1171,6 +1216,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                     onPostFix={text => { if (b.claimedBy !== undefined) submitBountyFix(b.id, b.claimedBy, text); }}
                     onCorrect={() => resolveBountyCorrect(b.id)}
                     onWrong={text => resolveBountyWrong(b.id, text)}
+                    onReveal={b.missCount >= 2 ? () => revealAndClearBounty(b.id) : undefined}
                   />
                 );
               })}

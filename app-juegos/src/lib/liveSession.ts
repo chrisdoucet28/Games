@@ -718,6 +718,10 @@ export type Bounty = {
   // straight onto `wrongText`/the fix text shown via PostToBoardPrompt instead.
   fixText?: string;
   resolved: boolean;
+  // True only when the teacher's own "reveal & clear" escape hatch resolved this bounty — nobody
+  // ever actually submitted an approved fix. Lets the round recap show this honestly (never as if
+  // it were a real student submission) instead of silently treating it like any other resolved one.
+  revealed?: boolean;
 };
 
 export type BountyBoardStatePayload = {
