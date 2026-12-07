@@ -847,14 +847,24 @@ export type RocketFuelStatePayload = {
   // for PhoneRocketFuelView's "Sent! +Ns bonus!" moment — timeLeftByDevice above is still the
   // source of truth for how much time a device actually has.
   lastBonusByDevice: Record<string, { amount: number; key: number }>;
+  // Devices that have paused their OWN clock — a student can freeze just their own countdown
+  // (e.g. to think without racing it) without touching anyone else's, since every device already
+  // runs its own independent clock (see the header comment above). A paused device's clock simply
+  // stops decrementing in the tick effect; it still has an active prompt and can still submit.
+  pausedDevices: string[];
   connectedTeamIds: (string | number)[];
   ts: number;
 };
 
-// Broadcast phone -> screen. Only one action — there's no live judging to react to from a phone,
-// just "here's my sentence for this prompt," validated against promptByDevice so a stray/duplicate
-// send can't double-submit or submit for a prompt that's already moved on.
-export type RocketFuelActionPayload = { teamId: string | number; deviceId: string; action: "submit"; text: string };
+// Broadcast phone -> screen. "submit" is the only one with payload beyond deviceId — there's no
+// live judging to react to from a phone, just "here's my sentence for this prompt," validated
+// against promptByDevice so a stray/duplicate send can't double-submit or submit for a prompt
+// that's already moved on. "pause"/"resume" toggle that device's OWN clock only (see
+// pausedDevices above) and are validated the same way — only a device with a live prompt can
+// pause it.
+export type RocketFuelActionPayload =
+  | { teamId: string | number; deviceId: string; action: "submit"; text: string }
+  | { teamId: string | number; deviceId: string; action: "pause" | "resume" };
 
 function rocketChannelName(code: string): string {
   return `rocket-${code}`;
