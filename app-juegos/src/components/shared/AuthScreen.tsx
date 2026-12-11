@@ -75,6 +75,16 @@ const FOOTER_LINKS = (
   </div>
 );
 
+// ISTE sent this badge on 2026-12-11. Their rules: use as-is (never crop/recolour it) and link to the
+// product page on the EdTech Index.
+const EDTECH_BADGE = (
+  <div style={{ textAlign: "center", marginTop: "16px" }}>
+    <a href="https://edtechindex.org/product/ultid/PB47-953B-E479-45AA-B3/" target="_blank" rel="noopener noreferrer">
+      <img src="/badges/edtech-index-badge-150.png" alt="Find us on the EdTech Index" width={90} height={102} style={{ display: "inline-block" }} />
+    </a>
+  </div>
+);
+
 export function AuthScreen() {
   // Starts on a plain public landing view — description + two buttons, no credential inputs
   // anywhere on it — rather than dropping straight into a login form. Google's OAuth branding
@@ -409,6 +419,7 @@ export function AuthScreen() {
         )}
 
         {FOOTER_LINKS}
+        {EDTECH_BADGE}
       </div>
     </div>
   );
