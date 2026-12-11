@@ -29,7 +29,7 @@ import { ThemeAmbience } from "./components/shared/ThemeAmbience";
 import { FeedbackButton } from "./components/shared/FeedbackButton";
 import { BrandBadge } from "./components/shared/BrandBadge";
 import { Icon } from "./components/shared/Icon";
-import { FloatingMascots, GameShowcase, HowItWorks, StatBand } from "./components/shared/WelcomeShowcase";
+import { FloatingMascots, GameShowcase, HowItWorks, StatBand, EdTechBadge } from "./components/shared/WelcomeShowcase";
 import { MascotIcon } from "./components/shared/MascotArt";
 import { saveProgress, clearProgress, listClasses, createClass, upsertTeamRoster, deleteFromTeamRoster, saveTeams, getClass } from "./lib/classes";
 import { recordClassCoverage } from "./lib/classMembership";
@@ -1614,6 +1614,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <GameShowcase headingFont={theme.headingFont} />
         <HowItWorks accent={`linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`} headingFont={theme.headingFont} />
         <StatBand topics={realTopicOptions.length} games={GAME_MODES.length} headingFont={theme.headingFont} />
+        <EdTechBadge />
       </div>
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
