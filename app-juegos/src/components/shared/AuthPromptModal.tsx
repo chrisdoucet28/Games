@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { friendlyAuthError } from "./AuthScreen";
+import { clearPendingSignupRole } from "../../lib/profile";
 import { Icon } from "./Icon";
 
 type Mode = "sign-in" | "sign-up";
@@ -67,6 +68,7 @@ export function AuthPromptModal({ reason, onClose }: Props) {
           options: { emailRedirectTo: window.location.origin, data: { marketing_opt_in: marketingOptIn } },
         });
         if (signUpError) throw signUpError;
+        clearPendingSignupRole(); // a teacher sign-up cancels any student marker left on this browser
         if (data.user && data.user.identities && data.user.identities.length === 0) {
           setExistingAccount(true);
         } else if (data.user && !data.session) {
@@ -97,6 +99,7 @@ export function AuthPromptModal({ reason, onClose }: Props) {
 
   const signInWithGoogle = async () => {
     setError(null);
+    if (mode === "sign-up") clearPendingSignupRole();
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin },

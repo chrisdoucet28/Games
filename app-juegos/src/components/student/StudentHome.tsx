@@ -94,7 +94,8 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [goal, setGoal] = useState(readGoal);
   const [studentLevel, setStudentLevel] = useState(readLevel);
-  const legacyMascot = useMemo(readMascot, []);
+  // The old device-only mascot choice; a preview (teacher or admin) must never show the viewer's own.
+  const legacyMascot = useMemo(() => (preview ? "🦊" : readMascot()), [preview]);
   const mascot = wardrobe.mascot ?? legacyMascot;
   const [displayName, setDisplayName] = useState("");
   const [editingName, setEditingName] = useState(false);

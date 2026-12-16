@@ -87,8 +87,17 @@ export async function chooseRole(role: "teacher" | "student"): Promise<void> {
 // that has already chosen.
 const PENDING_ROLE_KEY = "classcade.pendingSignupRole";
 
+// Stored with a timestamp so a marker left behind by an abandoned sign-up (or one finished on another
+// device) can't turn a different person's account on this browser into a student weeks later.
+const PENDING_ROLE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+
 export function parkPendingSignupRole(role: "student"): void {
-  try { localStorage.setItem(PENDING_ROLE_KEY, role); } catch { /* storage blocked */ }
+  try { localStorage.setItem(PENDING_ROLE_KEY, JSON.stringify({ role, at: Date.now() })); } catch { /* storage blocked */ }
+}
+
+// A teacher sign-up on this browser cancels any student marker left by someone else earlier.
+export function clearPendingSignupRole(): void {
+  try { localStorage.removeItem(PENDING_ROLE_KEY); } catch { /* storage blocked */ }
 }
 
 export function takePendingSignupRole(): "student" | null {
@@ -96,7 +105,8 @@ export function takePendingSignupRole(): "student" | null {
     const raw = localStorage.getItem(PENDING_ROLE_KEY);
     if (raw === null) return null;
     localStorage.removeItem(PENDING_ROLE_KEY);
-    return raw === "student" ? "student" : null;
+    const parsed = JSON.parse(raw) as { role?: string; at?: number };
+    return parsed.role === "student" && typeof parsed.at === "number" && Date.now() - parsed.at < PENDING_ROLE_TTL_MS ? "student" : null;
   } catch {
     return null;
   }

@@ -4,7 +4,7 @@ import { ThemeAmbience } from "./ThemeAmbience";
 import { MarketingLanding } from "./MarketingLanding";
 import { Icon } from "./Icon";
 import { peekPendingJoinCode } from "../../lib/pendingJoin";
-import { parkPendingMarketingOptIn, parkPendingSignupRole } from "../../lib/profile";
+import { parkPendingMarketingOptIn, parkPendingSignupRole, clearPendingSignupRole } from "../../lib/profile";
 import { HOME_TITLE } from "../../lib/seo";
 
 type Mode = "sign-in" | "sign-up";
@@ -159,7 +159,7 @@ export function AuthScreen({ studentMode = false, onBack }: { studentMode?: bool
           options: { emailRedirectTo: window.location.origin, data: { marketing_opt_in: marketingOptIn } },
         });
         if (signUpError) throw signUpError;
-        if (studentMode) parkPendingSignupRole("student");
+        if (studentMode) parkPendingSignupRole("student"); else clearPendingSignupRole();
         if (data.user && data.user.identities && data.user.identities.length === 0) {
           // Supabase deliberately answers "success" for an email that already has an account (so
           // sign-up can't be used to probe who's registered) but sends no email — the only tell is
@@ -219,7 +219,7 @@ export function AuthScreen({ studentMode = false, onBack }: { studentMode?: bool
     // whatever the account already answered alone.
     if (mode === "sign-up") {
       parkPendingMarketingOptIn(marketingOptIn);
-      if (studentMode) parkPendingSignupRole("student");
+      if (studentMode) parkPendingSignupRole("student"); else clearPendingSignupRole();
     }
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
