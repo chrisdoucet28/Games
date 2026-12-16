@@ -135,30 +135,27 @@ export function LearnBreadcrumb({ topic }: { topic: LearnTopic }) {
 export function PlayAsGameCard({ topic, isTeacher }: { topic: LearnTopic; isTeacher: boolean }) {
   const solo = `/practice?topic=${topic.id}`;
   const classGame = `/?playTopic=${topic.id}`;
-  const big: React.CSSProperties = {
-    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", minHeight: "48px", padding: "12px 26px",
-    borderRadius: "12px", fontSize: "15px", fontWeight: 900, textDecoration: "none", background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "white", border: `2px solid ${NAVY}`,
+  const btn: React.CSSProperties = {
+    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", minHeight: "42px", padding: "9px 20px", flexShrink: 0,
+    borderRadius: "10px", fontSize: "14px", fontWeight: 900, textDecoration: "none", background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "white", border: `2px solid ${NAVY}`,
   };
-  const small: React.CSSProperties = { color: SKY, fontWeight: 800, fontSize: "13px", textDecoration: "none" };
+  const small: React.CSSProperties = { color: SKY, fontWeight: 800, fontSize: "12px", textDecoration: "none" };
+  // A flat strip, not a tall card: text on the left, button on the right (stacks on a narrow phone).
   return (
-    <div style={{ ...CARD, textAlign: "center", padding: "22px 20px", marginTop: "20px" }}>
-      <div style={{ fontWeight: 900, fontSize: "17px", color: NAVY, marginBottom: "6px" }}>Play it as a game</div>
-      <p style={{ color: "#4B5563", fontSize: "13px", margin: "0 0 14px", lineHeight: 1.5 }}>
-        {isTeacher
-          ? "Turn this lesson into a team game for your class, or check yourself with a quick solo quiz."
-          : "Test what you just learned with a quick quiz on this topic. No account needed, works on your phone."}
-      </p>
-      {isTeacher ? (
-        <>
-          <a href={classGame} style={big}><Icon name="joystick" size={16} color="white" /> Play it with your class</a>
-          <div style={{ marginTop: "12px" }}><a href={solo} style={small}>Or try the solo quiz</a></div>
-        </>
-      ) : (
-        <>
-          <a href={solo} style={big}><Icon name="play" size={16} color="white" /> Play the quiz</a>
-          <div style={{ marginTop: "12px" }}><a href={classGame} style={small}>Teacher? Play it with your class</a></div>
-        </>
-      )}
+    <div style={{ ...CARD, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "12px 16px", marginTop: "20px" }}>
+      <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+        <div style={{ fontWeight: 900, fontSize: "15px", color: NAVY }}>Play it as a game</div>
+        <div style={{ color: "#4B5563", fontSize: "12.5px", lineHeight: 1.4, marginTop: "2px" }}>
+          {isTeacher
+            ? "A team game for your class on this lesson, or a quick solo quiz."
+            : "A quick quiz on this topic. No account needed, works on your phone."}
+          {" "}
+          <a href={isTeacher ? solo : classGame} style={small}>{isTeacher ? "Try the solo quiz" : "Teacher? Play it with your class"}</a>
+        </div>
+      </div>
+      {isTeacher
+        ? <a href={classGame} style={btn}><Icon name="joystick" size={15} color="white" /> Play with your class</a>
+        : <a href={solo} style={btn}><Icon name="play" size={15} color="white" /> Play the quiz</a>}
     </div>
   );
 }
