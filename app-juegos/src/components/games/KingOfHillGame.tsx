@@ -30,13 +30,19 @@ const GM = GAME_MODES.find(g => g.id === "hill")!;
 // How long the CPU "thinks" before picking a zone, and before its uncontested claim resolves.
 const CPU_THINK_MS = 1400;
 const CPU_ANSWER_MS = 1000;
+type Difficulty = "easy" | "medium" | "hard";
 // Chance the CPU goes after a zone the student already owns even while free zones remain — without
 // this it only ever attacks as a last resort once every zone is claimed, which reads as passive for
-// most of a match. When no free zone is left it always attacks regardless of this constant.
-const CPU_ATTACK_PREFERENCE = 0.5;
-// Countdown the student gets to defend/attack a contested zone against the CPU, replacing the
-// teacher's Attacker/Defender/Neither judgment in solo — same idea as Race Track's timer.
-const CONTEST_SECONDS = 20;
+// most of a match. When no free zone is left it always attacks regardless of this constant. Teacher
+// feedback: there was no difficulty picker at all, so every solo game got the same fixed 0.5
+// (medium) no matter what — scaled by difficulty now, same "easy is more generous" direction as
+// every other difficulty tunable in this app (see e.g. Bounty Board's CPU_WRONG_CHANCE_BY_DIFFICULTY).
+const CPU_ATTACK_PREFERENCE_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 0.3, medium: 0.5, hard: 0.75 };
+// Countdown the student gets to defend/attack a contested zone against the CPU (or the solo
+// "teacher" opponent — the same resolution path either way, see contestIsSoloDuel below),
+// replacing the real teacher's Attacker/Defender/Neither judgment in solo. Same difficulty scaling
+// direction as the attack preference above: easy gives more time to think, hard gives less.
+const CONTEST_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 25, medium: 20, hard: 14 };
 
 type ZoneDef = { id: string; icon: IconName; pts: number; label?: string; prefix?: string };
 
@@ -172,6 +178,9 @@ type HillSnapshot = {
   opponentType: "cpu" | "teacher";
   cpuScore: number;
   teacherScore: number;
+  // Missing entirely before the difficulty picker existed — defaults to "medium", the old fixed
+  // behavior, for any snapshot saved before this field was added.
+  difficulty: Difficulty;
 };
 
 function validateHillSnapshot(raw: unknown, teamCount: number): HillSnapshot | undefined {
@@ -182,6 +191,7 @@ function validateHillSnapshot(raw: unknown, teamCount: number): HillSnapshot | u
   return {
     owners: s.owners ?? {}, roundPoints: s.roundPoints ?? {}, gameScores: s.gameScores ?? {}, round: s.round, turnOrder: s.turnOrder, activeTeamIdx: s.activeTeamIdx,
     opponentType: s.opponentType === "teacher" ? "teacher" : "cpu", cpuScore: s.cpuScore ?? 0, teacherScore: s.teacherScore ?? 0,
+    difficulty: s.difficulty === "easy" || s.difficulty === "hard" ? s.difficulty : "medium",
   };
 }
 
@@ -205,6 +215,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   const effectiveTeamCount = isSolo ? 2 : propTeams.length;
   const resumed = useRef(validateHillSnapshot(initialGameState, effectiveTeamCount)).current;
   const [opponentType, setOpponentType] = useState<"cpu" | "teacher">(() => resumed?.opponentType ?? "cpu");
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? "medium");
   // Both constructed unconditionally (not gated on opponentType) — a useRef's initializer only
   // ever runs once at mount, so gating either on opponentType would freeze whichever wasn't picked
   // as the default at null forever, even after switching. Cheap plain objects either way; every
@@ -299,9 +310,9 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): HillSnapshot => ({ owners, roundPoints, gameScores, round, turnOrder, activeTeamIdx, opponentType, cpuScore, teacherScore });
+    serializeStateRef.current = (): HillSnapshot => ({ owners, roundPoints, gameScores, round, turnOrder, activeTeamIdx, opponentType, cpuScore, teacherScore, difficulty });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, owners, roundPoints, gameScores, round, turnOrder, activeTeamIdx, opponentType, cpuScore, teacherScore]);
+  }, [serializeStateRef, owners, roundPoints, gameScores, round, turnOrder, activeTeamIdx, opponentType, cpuScore, teacherScore, difficulty]);
   const [chosenZone, setChosenZone] = useState<string | null>(null);
   const [showAns, setShowAns] = useState(false);
   const [contest, setContest] = useState<any>(null);
@@ -579,7 +590,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     const zoneIds = ZONES.map(z => z.id);
     const unclaimed = zoneIds.filter(id => owners[id] === undefined);
     const attackable = zoneIds.filter(id => owners[id] !== undefined && owners[id] !== cpuId);
-    const shouldAttack = attackable.length > 0 && (unclaimed.length === 0 || Math.random() < CPU_ATTACK_PREFERENCE);
+    const shouldAttack = attackable.length > 0 && (unclaimed.length === 0 || Math.random() < CPU_ATTACK_PREFERENCE_BY_DIFFICULTY[difficulty]);
     const pool = shouldAttack ? attackable : unclaimed;
     if (pool.length === 0) return;
     const timer = setTimeout(() => {
@@ -627,8 +638,9 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   // button below) — only the countdown-vs-judged resolution mechanic is solo-exclusive.
   const contestIsSoloDuel = isSolo && phase === "contested" && contest?.step === "simultaneous";
   const soloOpponentRef = opponentType === "teacher" ? teacherRef : cpuRef;
+  const contestSeconds = CONTEST_SECONDS_BY_DIFFICULTY[difficulty];
   const { timeLeft: contestTimeLeft, stop: stopContestTimer } = useTurnTimer(
-    CONTEST_SECONDS,
+    contestSeconds,
     contestIsSoloDuel && contestReady,
     // useTurnTimer's onExpire plays "timesUp" right before calling this — when the opponent wins by
     // capturing (resolveContest's attacker branch), it plays "hill" immediately after, landing right
@@ -888,6 +900,33 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
           </div>
         )}
+        {/* How aggressive the CPU is (how often it attacks your zones instead of just expanding)
+            and how much time you get to defend/attack in a duel — same three-way picker idiom as
+            Bounty Board's "How good is the CPU?" row. Applies to the "teacher" solo opponent too
+            (it shares the exact same duel-countdown mechanic), not just the CPU. */}
+        {isSolo && (
+          <div style={{ marginBottom: "20px" }}>
+            <div style={{ fontSize: "13px", color: "#F9A8D4", fontWeight: "700", marginBottom: "10px" }}><Icon name="robot" size={13} /> How aggressive is the opponent?</div>
+            <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
+              {(["easy", "medium", "hard"] as const).map(d => {
+                const selected = difficulty === d;
+                const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
+                const label = d[0].toUpperCase() + d.slice(1);
+                return (
+                  <button key={d} onClick={() => setDifficulty(d)} className="ko-btn" style={{
+                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
+                    border: `2px solid ${selected ? "#DB2777" : "rgba(255,255,255,0.2)"}`,
+                    background: selected ? "rgba(219,39,119,0.15)" : "rgba(255,255,255,0.05)",
+                    color: selected ? "#F9A8D4" : "#F9A8D488",
+                    display: "inline-flex", alignItems: "center", gap: "6px",
+                  }}>
+                    <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <button onClick={() => setPhase("rolling")} className="ko-btn" style={{ background: "#DB2777", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="crown" size={18} /> Roll for Turn Order!</button>
       </div>
     </div>
@@ -1121,7 +1160,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                   <div style={{ textAlign: "center", marginTop: "4px" }}>
                     <div style={{ fontWeight: "700", fontSize: "14px", color: "#F9A8D4", marginBottom: "14px" }}>
                       {contestIsSoloDuel
-                        ? `Take a second to look at the board — the ${CONTEST_SECONDS}s clock only starts once you're ready.`
+                        ? `Take a second to look at the board — the ${contestSeconds}s clock only starts once you're ready.`
                         : "Take a second to look at the board — the question only appears once you're ready."}
                     </div>
                     <button onClick={() => setContestReady(true)} className="ko-btn" style={{ background: "#DB2777", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "14px 28px", cursor: "pointer", fontWeight: "800", fontSize: "16px", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="play" size={15} /> I'm Ready!</button>
@@ -1132,7 +1171,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 {contestReady && (contestIsSoloDuel ? (
                   <div style={{ textAlign: "center", marginTop: "14px" }}>
                     <div style={{ display: "flex", justifyContent: "center", marginBottom: "10px" }}>
-                      <TurnTimerBar timeLeft={contestTimeLeft} totalSeconds={CONTEST_SECONDS} />
+                      <TurnTimerBar timeLeft={contestTimeLeft} totalSeconds={contestSeconds} />
                     </div>
                     <div style={{ fontWeight: "700", fontSize: "13px", color: "#F9A8D4", marginBottom: "10px" }}>
                       Answer correctly before time runs out to {contest.attackerId === propTeams[0].id ? "capture" : "defend"} the zone!
