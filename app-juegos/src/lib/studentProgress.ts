@@ -1,5 +1,5 @@
 import { supabase } from "./supabaseClient";
-import { streakFromDates, type StudentStats } from "../data/studentRewards";
+import { streakFromDates, localDayKey, type StudentStats } from "../data/studentRewards";
 
 // Student progress — lessons marked done and practice rounds recorded. Both tables are own-rows-only
 // under RLS and only a role = 'student' account can insert (see the student_accounts migration), so
@@ -58,5 +58,6 @@ export async function getStudentStats(): Promise<StudentStats> {
     perfectRounds: (totals.data?.perfect_rounds as number | undefined) ?? 0,
     streakDays: streakFromDates(activityDates),
     classCheckins: attendance.error ? 0 : (attendance.data ?? []).length,
+    activeDays: [...new Set(activityDates.map(iso => localDayKey(new Date(iso))))],
   };
 }

@@ -158,6 +158,16 @@ export function AuthPromptModal({ reason, onClose }: Props) {
           </div>
         )}
 
+        {!resetMode && mode === "sign-up" && (
+          // This modal comes from teacher actions (start a game, My Classes...), so a new account here
+          // is a teacher account. A student who lands here anyway is sent to their own sign-up page,
+          // which keeps them off the teacher update-email list and skips the teacher/student question.
+          <p style={{ color: "#BAE6FD", fontSize: "12.5px", margin: "-6px 0 16px", lineHeight: 1.45 }}>
+            This creates a <strong>teacher</strong> account. Learning English?{" "}
+            <a href="/students" style={{ color: "#FCD34D", fontWeight: 800 }}>Make a student account instead</a>
+          </p>
+        )}
+
         {resetMode && (
           <div style={{ marginBottom: "18px" }}>
             <button

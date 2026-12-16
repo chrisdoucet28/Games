@@ -4,7 +4,7 @@ import { ThemeAmbience } from "./ThemeAmbience";
 import { MarketingLanding } from "./MarketingLanding";
 import { Icon } from "./Icon";
 import { peekPendingJoinCode } from "../../lib/pendingJoin";
-import { parkPendingMarketingOptIn } from "../../lib/profile";
+import { parkPendingMarketingOptIn, parkPendingSignupRole } from "../../lib/profile";
 import { HOME_TITLE } from "../../lib/seo";
 
 type Mode = "sign-in" | "sign-up";
@@ -75,7 +75,10 @@ const FOOTER_LINKS = (
   </div>
 );
 
-export function AuthScreen() {
+// `studentMode` is the student sign-up/log-in page: skips the teacher marketing landing, leaves the
+// update-email list off, and remembers that this account is a student so the teacher/student question
+// is never asked. `onBack` replaces the landing's own back step (a student has no landing here).
+export function AuthScreen({ studentMode = false, onBack }: { studentMode?: boolean; onBack?: () => void } = {}) {
   // Starts on a plain public landing view — description + two buttons, no credential inputs
   // anywhere on it — rather than dropping straight into a login form. Google's OAuth branding
   // verification flags a homepage whose dominant visible content is credential input fields as
@@ -89,7 +92,7 @@ export function AuthScreen() {
   const [notice, setNotice] = useState<string | null>(
     pendingLinkProblem ?? (joiningClass ? "You're joining a class. Log in, or sign up, with a student account to continue." : null)
   );
-  const [showForm, setShowForm] = useState(pendingLinkProblem !== null || joiningClass);
+  const [showForm, setShowForm] = useState(pendingLinkProblem !== null || joiningClass || studentMode);
   const [mode, setMode] = useState<Mode>("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -109,7 +112,7 @@ export function AuthScreen() {
   // Monthly-update email list, shown as a notice on the Sign Up tab.
   // Every teacher joins the update list by default (owner, 2026-11-15); unsubscribe is in each email
   // and in My Profile.
-  const marketingOptIn = true;
+  const marketingOptIn = !studentMode;
 
   useEffect(() => {
     // The logged-out landing page IS the homepage Google indexes — it used to overwrite the keyword
@@ -156,6 +159,7 @@ export function AuthScreen() {
           options: { emailRedirectTo: window.location.origin, data: { marketing_opt_in: marketingOptIn } },
         });
         if (signUpError) throw signUpError;
+        if (studentMode) parkPendingSignupRole("student");
         if (data.user && data.user.identities && data.user.identities.length === 0) {
           // Supabase deliberately answers "success" for an email that already has an account (so
           // sign-up can't be used to probe who's registered) but sends no email — the only tell is
@@ -213,7 +217,10 @@ export function AuthScreen() {
     setError(null);
     // Only from the Sign Up tab, where the checkbox is actually showing — a Google log-in leaves
     // whatever the account already answered alone.
-    if (mode === "sign-up") parkPendingMarketingOptIn(marketingOptIn);
+    if (mode === "sign-up") {
+      parkPendingMarketingOptIn(marketingOptIn);
+      if (studentMode) parkPendingSignupRole("student");
+    }
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: window.location.origin },
@@ -239,7 +246,7 @@ export function AuthScreen() {
           </div>
           <div style={{ background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "20px", padding: "28px 24px", backdropFilter: "blur(8px)" }}>
             <button
-              type="button" onClick={() => setShowForm(false)}
+              type="button" onClick={() => (studentMode && onBack ? onBack() : setShowForm(false))}
               style={{ background: "none", border: "none", color: "#7DB8DB", fontSize: "12px", fontWeight: "700", cursor: "pointer", padding: 0, marginBottom: "16px", display: "flex", alignItems: "center", gap: "4px" }}
             >
               <Icon name="back" size={12} /> Back
@@ -361,7 +368,7 @@ export function AuthScreen() {
                     </button>
                   </div>
                 )}
-                {mode === "sign-up" && (
+                {mode === "sign-up" && !studentMode && (
                   // Applies to the Google button below too (see signInWithGoogle).
                   <p style={{ color: "#BAE6FD", fontSize: "12.5px", lineHeight: 1.45, margin: "0 0 16px" }}>
                     We'll email you occasional updates: new games, topics and free resources (about once a month). Unsubscribe anytime.

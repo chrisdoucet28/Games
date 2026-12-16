@@ -75,6 +75,31 @@ export function takePendingMarketingOptIn(): boolean | null {
 export async function chooseRole(role: "teacher" | "student"): Promise<void> {
   const { error } = await supabase.rpc("set_my_role", { new_role: role });
   if (error) throw error;
+  // The monthly update email is for teachers only. Every sign-up form defaults to "yes" (set before
+  // anyone has said what they are), so becoming a student switches it off right here. Best effort:
+  // the role change above already succeeded and must not be undone by this.
+  if (role === "student") await setMarketingOptIn(false).catch(() => {});
+}
+
+// A student who signed up from a student page (or the phone landing) already said what they are, so
+// the teacher/student question is skipped for them. The answer is parked here across the email
+// confirmation / Google redirect and used once, on first login (App.tsx). Never changes an account
+// that has already chosen.
+const PENDING_ROLE_KEY = "classcade.pendingSignupRole";
+
+export function parkPendingSignupRole(role: "student"): void {
+  try { localStorage.setItem(PENDING_ROLE_KEY, role); } catch { /* storage blocked */ }
+}
+
+export function takePendingSignupRole(): "student" | null {
+  try {
+    const raw = localStorage.getItem(PENDING_ROLE_KEY);
+    if (raw === null) return null;
+    localStorage.removeItem(PENDING_ROLE_KEY);
+    return raw === "student" ? "student" : null;
+  } catch {
+    return null;
+  }
 }
 
 const BRANDING_BUCKET = "branding";

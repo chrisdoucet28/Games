@@ -13,6 +13,9 @@ export type StudentStats = {
   streakDays: number;
   // Days the student checked in to a class (once per class per day) — see lib/classMembership.ts.
   classCheckins: number;
+  // Local-calendar days (YYYY-MM-DD, the student's own timezone) with any learning or practice, newest
+  // first and limited to what was loaded. Drives the week strip and today's goal on the home screen.
+  activeDays?: string[];
 };
 
 export const XP_PER_LESSON = 20;
@@ -52,7 +55,7 @@ export function levelInfo(xp: number): LevelInfo {
   return { level, xp, levelStart, nextLevelAt, progress: (xp - levelStart) / (nextLevelAt - levelStart) };
 }
 
-function localDayKey(d: Date): string {
+export function localDayKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
@@ -71,21 +74,39 @@ export function streakFromDates(isoDates: string[], now: Date = new Date()): num
   return streak;
 }
 
-export type BadgeDef = { id: string; name: string; description: string; icon: IconName; earned: (s: StudentStats, level: number) => boolean };
+// A badge is "earned" once its progress reaches its target; the same numbers draw the progress bar on
+// a locked badge ("7/10 lessons"), so a student always sees how close the next one is.
+export type BadgeDef = {
+  id: string; name: string; description: string; icon: IconName;
+  progress: (s: StudentStats, level: number) => { current: number; target: number };
+};
+
+const count = (current: number, target: number) => ({ current: Math.min(current, target), target });
 
 export const BADGES: BadgeDef[] = [
-  { id: "first_steps", name: "First Steps", description: "Finish your first lesson", icon: "bookOpen", earned: s => s.lessonsDone >= 1 },
-  { id: "bookworm", name: "Bookworm", description: "Finish 10 lessons", icon: "books", earned: s => s.lessonsDone >= 10 },
-  { id: "scholar", name: "Scholar", description: "Finish 25 lessons", icon: "school", earned: s => s.lessonsDone >= 25 },
-  { id: "first_round", name: "Warm-Up", description: "Complete a practice round", icon: "target", earned: s => s.rounds >= 1 },
-  { id: "sharpshooter", name: "Sharpshooter", description: "Get every answer right in a round of 10 or more", icon: "bolt", earned: s => s.perfectRounds >= 1 },
-  { id: "century", name: "Century", description: "Answer 100 practice questions correctly", icon: "medal", earned: s => s.correctAnswers >= 100 },
-  { id: "on_a_roll", name: "On a Roll", description: "Learn or practice 3 days in a row", icon: "flame", earned: s => s.streakDays >= 3 },
-  { id: "class_regular", name: "Class Regular", description: "Check in to your class 5 times", icon: "controller", earned: s => s.classCheckins >= 5 },
-  { id: "level_5", name: "Level 5", description: "Reach level 5", icon: "crown", earned: (_s, level) => level >= 5 },
+  { id: "first_steps", name: "First Steps", description: "Finish your first lesson", icon: "bookOpen", progress: s => count(s.lessonsDone, 1) },
+  { id: "first_round", name: "Warm-Up", description: "Complete a practice round", icon: "target", progress: s => count(s.rounds, 1) },
+  { id: "on_a_roll", name: "On a Roll", description: "Learn or practice 3 days in a row", icon: "flame", progress: s => count(s.streakDays, 3) },
+  { id: "bookworm", name: "Bookworm", description: "Finish 10 lessons", icon: "books", progress: s => count(s.lessonsDone, 10) },
+  { id: "sharpshooter", name: "Sharpshooter", description: "Get every answer right in a round of 10 or more", icon: "bolt", progress: s => count(s.perfectRounds, 1) },
+  { id: "class_regular", name: "Class Regular", description: "Check in to your class 5 times", icon: "controller", progress: s => count(s.classCheckins, 5) },
+  { id: "week_warrior", name: "Week Warrior", description: "Learn or practice 7 days in a row", icon: "flame", progress: s => count(s.streakDays, 7) },
+  { id: "century", name: "Century", description: "Answer 100 practice questions correctly", icon: "medal", progress: s => count(s.correctAnswers, 100) },
+  { id: "scholar", name: "Scholar", description: "Finish 25 lessons", icon: "school", progress: s => count(s.lessonsDone, 25) },
+  { id: "quiz_fan", name: "Quiz Fan", description: "Complete 25 practice rounds", icon: "chart", progress: s => count(s.rounds, 25) },
+  { id: "perfectionist", name: "Perfectionist", description: "Get 5 perfect rounds", icon: "sparkle", progress: s => count(s.perfectRounds, 5) },
+  { id: "level_5", name: "Level 5", description: "Reach level 5", icon: "crown", progress: (_s, level) => count(level, 5) },
+  { id: "class_star", name: "Class Star", description: "Check in to your class 10 times", icon: "star", progress: s => count(s.classCheckins, 10) },
+  { id: "master", name: "Grammar Master", description: "Finish 50 lessons", icon: "trophy", progress: s => count(s.lessonsDone, 50) },
+  { id: "level_10", name: "Level 10", description: "Reach level 10", icon: "gem", progress: (_s, level) => count(level, 10) },
 ];
+
+export function isBadgeEarned(b: BadgeDef, s: StudentStats, level: number): boolean {
+  const p = b.progress(s, level);
+  return p.current >= p.target;
+}
 
 export function earnedBadgeIds(s: StudentStats): string[] {
   const level = levelInfo(xpFromStats(s)).level;
-  return BADGES.filter(b => b.earned(s, level)).map(b => b.id);
+  return BADGES.filter(b => isBadgeEarned(b, s, level)).map(b => b.id);
 }

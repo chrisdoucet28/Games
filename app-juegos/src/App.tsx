@@ -9,7 +9,7 @@ import { ClassJoinScreen } from './components/shared/ClassJoinScreen';
 import { useAuth } from './hooks/useAuth';
 import { capturePendingJoinCode } from './lib/pendingJoin';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
-import { getProfile, setMarketingOptIn, takePendingMarketingOptIn, chooseRole, updateProfile } from './lib/profile';
+import { getProfile, setMarketingOptIn, takePendingMarketingOptIn, takePendingSignupRole, chooseRole, updateProfile } from './lib/profile';
 import { getSubscription, FREE_SUBSCRIPTION } from './lib/subscription';
 import { DEFAULT_THEME, getTheme, type Theme } from './data/themes';
 import { PlanIntroScreen } from './components/shared/PlanIntroScreen';
@@ -22,6 +22,7 @@ import { PublicLearnLessonScreen } from './components/shared/PublicLearnLessonSc
 import { PracticeScreen } from './components/shared/PracticeScreen';
 import { RoleChooserScreen } from './components/shared/RoleChooserScreen';
 import { StudentHome } from './components/student/StudentHome';
+import { StudentLanding } from './components/student/StudentLanding';
 import { AdminScreen } from './components/shared/AdminScreen';
 import { StudentAccountsPausedScreen } from './components/shared/StudentAccountsPausedScreen';
 import { FREE_LAUNCH_ALL_PREMIUM, STUDENT_ACCOUNTS_PAUSED } from './data/constants';
@@ -137,11 +138,15 @@ function AnonymousTopBar({ theme, onLogIn }: { theme: Theme; onLogIn: () => void
     <div
       className="learn-no-print"
       style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         background: theme.heroBg[0], padding: '6px 14px',
         fontFamily: "'Segoe UI',system-ui,sans-serif",
       }}
     >
+      {/* Students have their own front page (/students); this is the way there from the teacher site. */}
+      <a href="/students" style={{ color: 'rgba(255,255,255,0.85)', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>
+        Student? Start here
+      </a>
       <button
         onClick={onLogIn}
         style={{
@@ -288,6 +293,14 @@ function AuthenticatedApp() {
     getProfile()
       .then(p => {
         if (cancelled) return;
+        // A student who signed up from a student page already said what they are: record it now and
+        // go straight to their home, never showing the teacher/student question.
+        if (p.role_chosen === false && !cameFromAnonymousExplore && takePendingSignupRole() === 'student') {
+          chooseRole('student')
+            .then(() => { if (!cancelled) { setRoleInfo({ role: 'student', chosen: true }); setIsAdmin(p.is_admin ?? false); } })
+            .catch(() => { if (!cancelled) { setRoleInfo({ role: p.role ?? 'teacher', chosen: false }); setIsAdmin(p.is_admin ?? false); } });
+          return;
+        }
         setRoleInfo({ role: p.role ?? 'teacher', chosen: p.role_chosen ?? true });
         setIsAdmin(p.is_admin ?? false);
         // The real fetch landed — hand off from the optimistic "treat as an already-set-up
@@ -317,6 +330,14 @@ function AuthenticatedApp() {
   const [authPromptReason, setAuthPromptReason] = useState<string | null>(null);
   const authPromptResumeRef = useRef<(() => void) | null>(null);
   const [cameFromAnonymousExplore, setCameFromAnonymousExplore] = useState(false);
+  // Logged-out student front door (see the `!session` branch below): `showStudentAuth` is its
+  // Log in / Sign up page, `teacherSiteOnPhone` is a teacher choosing the full site on a phone.
+  const [showStudentAuth, setShowStudentAuth] = useState(false);
+  const [teacherSiteOnPhone, setTeacherSiteOnPhone] = useState(false);
+  // Someone already signed in who opens /students just gets their own home at "/".
+  useEffect(() => {
+    if (session && window.location.pathname === '/students') window.history.replaceState(null, '', '/');
+  }, [session]);
   const requireAuth = (reason: string, resume: () => void) => {
     authPromptResumeRef.current = resume;
     setCameFromAnonymousExplore(true);
@@ -374,6 +395,23 @@ function AuthenticatedApp() {
     // that moment). Everyone else gets the real explore-before-login flow below.
     if (hasPendingLinkProblem() || pendingJoinCode !== null) {
       return <AuthScreen />;
+    }
+    // Students have their own front page: it IS the home page on a phone, and lives at /students on
+    // any device (the teacher site links to it). Teachers get the games homepage instead, on a phone
+    // too, through the link at the bottom of the student page.
+    if (showStudentAuth) {
+      return <AuthScreen studentMode onBack={() => setShowStudentAuth(false)} />;
+    }
+    if (window.location.pathname === '/students' || (isPhoneWidth() && !teacherSiteOnPhone)) {
+      return (
+        <>
+          <StudentLanding
+            onAuth={() => setShowStudentAuth(true)}
+            onTeacherSite={() => { window.history.replaceState(null, '', '/'); setTeacherSiteOnPhone(true); }}
+          />
+          <Analytics />
+        </>
+      );
     }
     // The real app, not a marketing mockup — welcome/topic-select/team-setup/game-select all work
     // with no account at all (see LessonGamesGenerator's isAnonymous prop); requireAuth is the one
