@@ -423,6 +423,13 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onOpenJudgin
                 }}
               >{isPhoneMode ? <><Icon name="check" size={13} /> Judge it</> : <><Icon name="hand" size={13} /> Ready to judge</>}</button>
             )}
+            {/* The disabled button's own `title` is a hover-only tooltip — invisible on the touch
+                screens/projectors this game is actually played on, so a teacher tapping a greyed-out
+                "Judge it" with no visible reason sees exactly "it doesn't let me judge it" (teacher
+                report, 2026-11-20). Same explanation, just always on screen instead of hidden. */}
+            {judgingBlocked && (
+              <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#9D174D99", width: "100%" }}>Finish judging the current order first</div>
+            )}
             <button onClick={() => onRelease(ticket.id)} className="ou-btn" style={{
               background: "none", color: "#9CA3AF", border: "1px solid #E5E7EB", borderRadius: "10px",
               padding: "8px 10px", fontSize: "12px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease",

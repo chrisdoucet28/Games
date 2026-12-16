@@ -111,6 +111,19 @@ handout) with no guarantee they've seen any other specific lesson first.
   on purpose — the same `(was/were)`/`(am/is/are)` auxiliary-choice convention is also used for
   plain "to be" conjugation (`to_be`) and second-conditional subjunctive "were" (`second_conditional`),
   neither of which needs an `-ing` verb at all.
+- **Hot Potato `hotPotatoPrompts` must never hand the answer away in the prompt**: the `prompt`
+  field is read verbatim to the student, so a translation/production prompt that already states
+  the target English phrase leaves nothing to actually produce. Caught live (teacher report,
+  2026-12-07): `greetings_introductions` had `{prompt:"Say 'see you tomorrow' in English.",
+  answer:"See you tomorrow!", ...}` — the English prompt itself states the exact answer. Fixed to
+  `"Tell a friend you'll see them again tomorrow."`. This does NOT apply to the many legitimate
+  prompts that show every option including the correct one (a `"___"` blank, a `"(was/were)"`
+  choice list, an `"'X' or 'Y'"` pair) — those are the established, correct convention and are
+  never the bug this rule describes. Run
+  `node app-juegos/scripts/check-hotpotato-answer-in-prompt.js` after adding or editing any topic's
+  `hotPotatoPrompts` before committing — swept all 2,204 existing items (2026-12-07) and this was
+  the only one; it fails (non-zero exit) only on a prompt phrased as an instruction to produce a
+  phrase that then states that exact phrase (quoted or not), never on a multi-option presentation.
 - **Rocket Fuel `use vocabulary in a sentence` content**: Rocket Fuel gives a student ONE
   word/phrase and asks them to build ONE sentence with it — never a pre-built two-line dialogue
   exchange (a `question` with no real word/phrase, just a vague scenario description, and an
@@ -252,10 +265,22 @@ handout) with no guarantee they've seen any other specific lesson first.
   fragment just to explain why the order changed. The test: read the fragment's chunks in order,
   then read the answer's chunks in order — do they line up one-for-one, with only conjugation/
   function-word glue added between them? If producing the answer requires relocating a chunk, the
-  answer (not the fragment) is what needs rewriting. **Only `giving_directions` has been swept for
-  this so far — a full pass over the rest of Vault Heist's rewrite-sentences content for the same
-  bug class is still pending** (flagged 2026-11, not yet scheduled); treat any other topic's
-  fragment/answer pair with the same suspicion until it's actually been checked.
+  answer (not the fragment) is what needs rewriting. **`giving_directions` was the confirmed
+  instance; a heuristic-assisted first pass over the rest of Vault Heist's rewrite-sentences
+  content has since been done (2026-12) and came back clean, but a fully exhaustive sweep is still
+  pending.** `scripts/check-vault-fragment-order.js` flags items where the answer's word order
+  looks reordered from the fragment's; every one of its 485 flagged items (out of 6,438 total
+  rewrite-sentences items) was read by hand and turned out to be a false positive — legitimate
+  English (passive voice, reported speech backshift, causative "have/get X done by Y",
+  nominalization, double comparatives, conditional-question fronting, "because"/"despite"/"in
+  spite of"/"instead of" clause-fronting, cleft sentences, inversion, relative clauses,
+  subject/object question formation), not an authoring mistake — `basic_word_order`'s items are
+  even explicitly labeled `(fix the order)`, a deliberate scramble-and-correct exercise the rule
+  was never meant to flag. The heuristic only catches one specific signature (a verbatim content
+  word landing out of its fragment-relative order), so the ~5,950 items it never flagged at all
+  haven't actually been read — a different kind of mistake could still be hiding there unflagged.
+  Treat any topic's fragment/answer pair with the same suspicion until it's actually been read by
+  eye; this rule is a judgment call, not something a script can fully verify.
 - **Minefield's `minefieldGrid` — non-negotiable, check on every single new topic**:
   `MinefieldGame.tsx` hard-codes a 5x5 board (`ROWS = 5, COLS = 5`) and indexes `colLabels`/
   `rowLabels` by that fixed size regardless of how many entries the arrays actually have — a topic
@@ -323,12 +348,36 @@ handout) with no guarantee they've seen any other specific lesson first.
      else that assumes the reader has also seen the crewmate's prompt.
   2. **Don't hand-author `spyGuessOptions`.** The game builds the guess list itself at runtime by
      pooling every `crewmateTopic`/`spyTopic` string used across that topic's own `spyRounds` (no
-     fabricated decoys) — the field is unused now. What actually matters instead: give each round
+     fabricated decoys) — the field itself was removed from every topic and from the `QuestionData`
+     type (2026-12), so there's nothing left to accidentally hand-author; don't reintroduce it. What
+     actually matters instead: give each round
      genuinely distinct `crewmateTopic`/`spyTopic` label strings (even when two rounds share the
      same grammar, label them differently, e.g. `"...(Duration, Studying)"` vs
      `"...(Duration, Exercising)"`) so the topic has at least 4 rounds contributing 8 distinct
      labels between them — otherwise the auto-built guess pool degenerates into a near-binary
      coin flip.
+  **`crewmateTopic`/`spyTopic` naming consistency: all 140 topics swept (2026-12).** The reported
+  symptom ("they all kinda look different and are not very organized in name") was originally
+  fixed only for `present_perfect`. The actual bug, once correctly scoped: round-to-round label
+  FORMAT inconsistency *within one topic* — some rounds wrapped in a `"Name (Scenario)"`
+  convention, others bare phrases with no consistent template. (The first attempt at this sweep
+  wrongly checked whether crewmate and spy labels shared the same base text — that's expected to
+  differ for theme topics, different angles are the whole point; only checking round-to-round
+  consistency within a topic gave a clean signal.) Found and fixed 24 topics mixing conventions:
+  `phrasal_verbs`, `feelings`, `free_time_hobbies`, `used_to_past`, `cultural_differences`,
+  `city_vs_country`, `daily_life_a2`, `food_and_eating`, `ordering_food`, `making_excuses`,
+  `comparatives`, `superlatives`, `school_and_study`, `friends_and_family`, `free_time_a2`,
+  `my_town_city`, `days_dates_prepositions_time`, `house_objects_rooms_there_is_are`,
+  `possessive_adjectives_pronouns`, `describing_locations`, `common_idioms`, `modals_obligation`,
+  `modals_possibility`, `media_misinformation` — every one now has exactly 4 rounds contributing 8
+  distinct, consistently-formatted labels. Along the way, `media_misinformation` turned out to
+  have a more serious bug in 3 of its 4 rounds: the crewmate side used technical/analytical
+  vocabulary (fact-check, media literacy, echo chamber, filter bubble) while the spy side was
+  written in deliberately plain, jargon-free language — a vocabulary-register tell, the exact
+  "no contrast exception" violation the rule above exists to prevent, not just a naming issue.
+  Rewrote both sides of all 3 rounds to the same plain register. A new topic's labels should
+  still be checked by eye against this same standard — nothing automated catches a repeat of
+  either failure mode.
 - **`cardTasks` — non-negotiable, check on every single new topic**: every game that reads
   `cardTasks` (`CastleGame.tsx`, `CardShuffleGame.tsx`, `ZombieSiegeGame.tsx`,
   `BattleshipGame.tsx`, `KingOfHillGame.tsx`, `RaceTrackGame.tsx`) renders it as `type: "speaking
@@ -380,6 +429,19 @@ handout) with no guarantee they've seen any other specific lesson first.
   core rules/scoring/phases, flag that its video is now stale and needs a re-make — nothing keeps
   it in sync automatically. A stale video is a UX papercut, not wrong grammar content, so this is
   a reminder rather than an enforced rule.
+- **Known pending bug — Word Relay can skip a person in the asking order**: reported live
+  (2026-12) — when two teammates' phones both tap "They guessed it!" (`PhoneRelayView.tsx` sends
+  `send("guessed")`/`send("next")`) within a short window of each other, the turn-order rotation
+  can advance by two instead of one, skipping the next person who should have come up to ask
+  questions. `RelayGame.tsx`'s together-mode action handler (~line 715-745) already has a 500ms
+  per-team debounce (`lastActionAtByTeamRef`) meant to guard exactly this, gated on
+  `live.teamPhaseOf(key)` — the likely cause is that `live`'s phase doesn't flip synchronously the
+  instant the first tap's handler calls `live.continueTogether(key)`/`resolveTogether(key, ...)`,
+  so a second near-simultaneous broadcast event can still read the stale pre-advance phase and
+  pass the same guard before the first advance is reflected back. Not yet investigated or fixed —
+  logged here so it isn't lost (teacher asked for a note now, fix later). Hot Seat had an
+  analogous double-approval race condition fixed previously in this repo; that fix's approach is
+  worth checking first before re-deriving one from scratch.
 
 ## Git workflow (multiple concurrent focus areas)
 

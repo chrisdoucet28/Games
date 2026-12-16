@@ -238,7 +238,7 @@ function validateRocketFuelSnapshot(raw: unknown, teamCount: number): RocketFuel
   };
 }
 
-export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, paused, onTogglePause }: GameProps) {
   const resumed = useRef(validateRocketFuelSnapshot(initialGameState, teams.length)).current;
 
   const pool = useRef((() => {
@@ -435,18 +435,27 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // drawPrompt bumps readingKeyRef, then flips `reading` off on expiry so the main timer below
   // (paused while this is running) picks back up. expireSound is "dice" here, not the default
   // "timesUp" buzzer — hitting 0 just means "reading time's over, clock's live now," not a missed
-  // answer, and "timesUp"'s buzzer read as a wrong-answer cue for that (teacher feedback).
+  // answer, and "timesUp"'s buzzer read as a wrong-answer cue for that (teacher feedback). Also
+  // paused by the teacher's Pause button — otherwise this grace window would keep counting down
+  // (and could even flip `reading` off) while everything else is supposedly frozen.
   const { timeLeft: readingTimeLeft } = useTurnTimer(
     READING_SECONDS, phase === "team-turn" && reading, () => setReading(false), readingKeyRef.current,
-    false, false, "dice",
+    !!paused, false, "dice",
   );
 
   // Screen mode's own shared clock — paused while an answer is being shown (a turn spans several
   // prompts in a row, so revealing one shouldn't burn into the time budget for the rest of the
-  // turn while the teacher judges it) or during the reading grace above. Only active in screen
-  // mode: phone mode replaces this with per-device clocks (see deviceTimeLeft/the ticking effect
-  // below) so one student's bonus can't extend everyone else's time.
-  const { timeLeft, addTime } = useTurnTimer(TURN_SECONDS, phase === "team-turn" && inputMode === "screen", endTurn, teamIdx, showAnswer || reading);
+  // turn while the teacher judges it), during the reading grace above, or while the teacher's own
+  // Pause button (GameProps.paused) is on. Only active in screen mode: phone mode replaces this
+  // with per-device clocks (see deviceTimeLeft/the ticking effect below) so one student's bonus
+  // can't extend everyone else's time.
+  const { timeLeft, addTime } = useTurnTimer(TURN_SECONDS, phase === "team-turn" && inputMode === "screen", endTurn, teamIdx, showAnswer || reading || !!paused);
+
+  // A ref (not just the `paused` prop) so the per-device tick interval's closure below always
+  // reads the latest value instead of whatever it was when the interval was set up — same pattern
+  // as Order Up/Zombie Siege's own pausedRef.
+  const pausedRef = useRef(false);
+  useEffect(() => { pausedRef.current = !!paused; }, [paused]);
 
   // Phone mode's per-device clock — ticks every device with a running clock down once a second,
   // across EVERY team at once; a device that reaches 0 loses its current prompt (its own phone
@@ -456,6 +465,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   useEffect(() => {
     if (phase !== "team-turn" || inputMode !== "phone") return;
     const interval = setInterval(() => {
+      if (pausedRef.current) return;
       const clocks = deviceTimeLeftRef.current;
       const ids = Object.keys(clocks);
       if (ids.length === 0) return;
@@ -849,6 +859,23 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
           accent="#A5B4FC" panelBg="linear-gradient(160deg,#312E81,#1E1B4B)" borderColor="#4338CA66"
         />
       )}
+      {/* Same shared pause convention as Order Up/Zombie Siege (see GameProps.paused) — Rocket
+          Fuel's phone mode has the same continuous-real-time problem they do (every connected
+          device's own clock keeps ticking with nobody pacing it), so it gets the same teacher
+          escape hatch: freeze every running clock (the screen-mode shared one and every phone's
+          own) to explain something without burning anyone's time. */}
+      {paused && (
+        <div onClick={onTogglePause} style={{
+          position: "absolute", inset: 0, zIndex: 30, cursor: "pointer", borderRadius: "20px",
+          background: "rgba(3,0,20,0.8)", display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          <div style={{ textAlign: "center", color: "white" }}>
+            <div style={{ marginBottom: "8px" }}><Icon name="pause" size={44} color="#A5B4FC" /></div>
+            <div style={{ fontWeight: "900", fontSize: "22px", color: "#A5B4FC" }}>Paused</div>
+            <div style={{ fontSize: "14px", color: "#C7D2FE", marginTop: "6px", fontWeight: "700" }}>Tap to resume</div>
+          </div>
+        </div>
+      )}
       {/* A big, impossible-to-miss banner, not a small corner annotation — fixed-position so it
           reads the same regardless of what's rendering underneath (screen mode's word card, phone
           mode's placeholder), and fires for BOTH a live screen judge and a phone submission.
@@ -889,6 +916,17 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
                 ) : (
                   <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />
                 )
+              )}
+              {onTogglePause && (
+                <button onClick={onTogglePause} className="rf-btn" title="Freeze every clock so you can explain something to the class" style={{
+                  background: paused ? "#F59E0B" : "#D97706", color: "white",
+                  border: paused ? "2px solid #FDE68A" : "2px solid rgba(255,255,255,0.6)",
+                  borderRadius: "10px", padding: "6px 12px", fontSize: "12px", fontWeight: "800", cursor: "pointer",
+                  display: "inline-flex", alignItems: "center", gap: "5px", whiteSpace: "nowrap",
+                  boxShadow: paused ? "0 0 0 3px rgba(245,158,11,0.35)" : "0 2px 6px rgba(217,119,6,0.45)",
+                }}>
+                  {paused ? <><Icon name="play" size={11} /> Resume</> : <><Icon name="pause" size={11} /> Pause</>}
+                </button>
               )}
               <button onClick={endTurn} className="rf-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(0,0,0,0.25)", color: "white", border: "1.5px solid rgba(255,255,255,0.4)", borderRadius: "10px", padding: "6px 14px", fontSize: "12px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap", transition: "transform 0.15s ease" }}><Icon name="stop" size={11} /> {inputMode === "phone" ? "End Round" : "End Turn"}</button>
             </div>

@@ -199,3 +199,15 @@ export function StatBand({ topics, games, headingFont }: { topics: number; games
     </section>
   );
 }
+
+// ISTE sent this badge on 2026-12-11. Their rules: use as-is (never crop/recolour it) and link to the
+// product page on the EdTech Index.
+export function EdTechBadge() {
+  return (
+    <div style={{ marginTop: 40, textAlign: "center" }}>
+      <a href="https://edtechindex.org/product/ultid/PB47-953B-E479-45AA-B3/" target="_blank" rel="noopener noreferrer">
+        <img src="/badges/edtech-index-badge-150.png" alt="Find us on the EdTech Index" width={90} height={102} style={{ display: "inline-block" }} />
+      </a>
+    </div>
+  );
+}

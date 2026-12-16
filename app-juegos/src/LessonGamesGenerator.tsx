@@ -29,7 +29,7 @@ import { ThemeAmbience } from "./components/shared/ThemeAmbience";
 import { FeedbackButton } from "./components/shared/FeedbackButton";
 import { BrandBadge } from "./components/shared/BrandBadge";
 import { Icon } from "./components/shared/Icon";
-import { FloatingMascots, GameShowcase, HowItWorks, StatBand } from "./components/shared/WelcomeShowcase";
+import { FloatingMascots, GameShowcase, HowItWorks, StatBand, EdTechBadge } from "./components/shared/WelcomeShowcase";
 import { MascotIcon } from "./components/shared/MascotArt";
 import { saveProgress, clearProgress, listClasses, createClass, upsertTeamRoster, deleteFromTeamRoster, saveTeams, getClass } from "./lib/classes";
 import { recordClassCoverage } from "./lib/classMembership";
@@ -1493,9 +1493,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // cold. Cleared whenever a game is started fresh (see startGame) so a stale snapshot from an
   // earlier resume can never leak into an unrelated new game.
   const [resumeGameState, setResumeGameState] = useState<unknown>(null);
-  // Only meaningful for the two continuous-real-time games (Zombie Siege, Order Up) — see
+  // Meaningful for the continuous-real-time games (Zombie Siege, Order Up, and Rocket Fuel's phone
+  // mode, where every connected device runs its own clock with nobody pacing it) — see
   // GameProps.paused. Every other game is turn-based and has nothing running that needs a pause,
-  // so the header button below only ever appears for those two.
+  // so the header button below only ever appears for those.
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabledState] = useState(isSoundEnabled);
   useEffect(() => onSoundEnabledChange(setSoundEnabledState), []);
@@ -1613,6 +1614,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <GameShowcase headingFont={theme.headingFont} />
         <HowItWorks accent={`linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`} headingFont={theme.headingFont} />
         <StatBand topics={realTopicOptions.length} games={GAME_MODES.length} headingFont={theme.headingFont} />
+        <EdTechBadge />
       </div>
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
@@ -2450,7 +2452,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
               {selectedGame.id === "hotpotato" && <HotPotatoGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} level={hotPotatoLevel} />}
               {selectedGame.id === "racetrack" && <RaceTrackGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} presetPhoneSession={classSessionCode ? { code: classSessionCode } : undefined} onRequestPhoneSession={ensurePhoneSession} />}
               {selectedGame.id === "whack" && <WordWhackGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} presetPhoneSession={classSessionCode ? { code: classSessionCode } : undefined} onRequestPhoneSession={ensurePhoneSession} />}
-              {selectedGame.id === "rocket" && <RocketFuelGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} presetPhoneSession={classSessionCode ? { code: classSessionCode } : undefined} onRequestPhoneSession={ensurePhoneSession} />}
+              {selectedGame.id === "rocket" && <RocketFuelGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} paused={paused} onTogglePause={() => setPaused(p => !p)} presetPhoneSession={classSessionCode ? { code: classSessionCode } : undefined} onRequestPhoneSession={ensurePhoneSession} />}
               {selectedGame.id === "zombie" && <ZombieSiegeGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} paused={paused} onTogglePause={() => setPaused(p => !p)} />}
               {selectedGame.id === "orderup" && <OrderUpGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} level={orderUpLevel} paused={paused} onTogglePause={() => setPaused(p => !p)} presetPhoneSession={classSessionCode ? { code: classSessionCode } : undefined} onRequestPhoneSession={ensurePhoneSession} />}
               {selectedGame.id === "bounty" && <BountyBoardGame questions={questions} teams={teams} forceFinalRef={forceFinalRef} serializeStateRef={serializeStateRef} initialGameState={resumeGameState} onUpdateScore={updateScore} onEnd={handleGameEnd} presetPhoneSession={classSessionCode ? { code: classSessionCode } : undefined} onRequestPhoneSession={ensurePhoneSession} />}

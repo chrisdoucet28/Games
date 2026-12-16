@@ -27,14 +27,14 @@ export function trimTo(text: string, max: number): string {
 export const HOME_TITLE = "ClassCade — Free ESL Classroom Games & Grammar Lessons (A1-C1)";
 export const HOME_H1 = "Free Classroom ESL Games for English Teachers";
 export const homeDescription = () =>
-  `Free classroom ESL games for English teachers: ${GAME_MODES.length} competitive team games for grammar, vocabulary and themes (A1-C1), with a free lesson for every topic. No prep.`;
+  `Free ESL games for English teachers: ${GAME_MODES.length} competitive team games for grammar, vocabulary and themes (A1-C1), with a free lesson for every topic. No prep.`;
 
 export const LEARN_TITLE = "Free ESL Lessons: Grammar, Vocabulary & Themes (A1-C1) | ClassCade";
 export const LEARN_H1 = "Free ESL Lessons: Grammar, Vocabulary & Themes";
 export const LEARN_DESCRIPTION =
-  "Free ESL lessons covering grammar, vocabulary, and themes from A1 to C1 — clear explanations, examples and common mistakes, the same topics used in ClassCade's classroom games.";
+  "Free ESL lessons on grammar, vocabulary and themes from A1 to C1: clear explanations, examples and common mistakes for every topic in ClassCade's games.";
 
-export const PRACTICE_TITLE = "Free English Practice Quiz — Grammar & Vocabulary Self-Check | ClassCade";
+export const PRACTICE_TITLE = "Free English Practice Quiz: Grammar & Vocabulary | ClassCade";
 export const PRACTICE_DESCRIPTION =
   "Practice English grammar and vocabulary on your own with an instant self-check quiz — no account needed, works great on your phone.";
 
@@ -46,7 +46,10 @@ export const ABOUT_DESCRIPTION =
 // rather than leaving a title that ends mid-word.
 export function lessonTitle(t: LearnTopic): string {
   const core = `${t.lesson.title} — ${t.meta.level} ESL ${kindForFocus(t.meta.focus)} Lesson`;
-  return core.length + 12 > 70 ? core : `${core} | ClassCade`;
+  if (core.length + 12 <= 70) return `${core} | ClassCade`;
+  if (core.length <= 70) return core;
+  // Very long lesson names: drop the focus word as well, so Google doesn't cut the level off the end.
+  return `${t.lesson.title} — ${t.meta.level} ESL Lesson`;
 }
 
 // "Free A2 ESL grammar lesson: <intro>" — the intro fills whatever room is left under ~155 chars,

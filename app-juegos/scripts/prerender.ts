@@ -132,7 +132,8 @@ function homeBody(): string {
     <h2>${GAME_MODES.length} competitive team games</h2>
     <ul>${GAME_MODES.map(g => `<li><strong>${esc(g.name)}</strong> — ${esc(g.desc)}</li>`).join("")}</ul>
     <h2>Free lessons and practice</h2>
-    <p><a href="/learn">Browse ${LESSON_TOPICS.length} free ESL lessons (A1–C1)</a> · <a href="/practice">Try the free practice quiz</a> · <a href="/about">Our story</a></p>`);
+    <p><a href="/learn">Browse ${LESSON_TOPICS.length} free ESL lessons (A1–C1)</a> · <a href="/practice">Try the free practice quiz</a> · <a href="/about">Our story</a></p>
+    <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>`);
 }
 
 const simple = (description: string, h1: string) =>
@@ -144,7 +145,7 @@ const pages: Page[] = [
   { route: "/practice", title: PRACTICE_TITLE, description: PRACTICE_DESCRIPTION, body: simple(PRACTICE_DESCRIPTION, "Free English Practice Quiz"), jsonLd: [] },
   { route: "/about", title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, body: simple(ABOUT_DESCRIPTION, "Our Story"), jsonLd: [] },
   { route: "/privacy", title: "Privacy Policy - ClassCade", description: "The privacy policy for ClassCade, the free classroom game website for English teachers: what data is collected and how it is used.", body: simple("The privacy policy for ClassCade, the free classroom game website for English teachers.", "Privacy Policy"), jsonLd: [] },
-  { route: "/terms", title: "Terms of Service - ClassCade", description: "The terms of service for using ClassCade, the free classroom game website for English teachers.", body: simple("The terms of service for using ClassCade, the free classroom game website for English teachers.", "Terms of Service"), jsonLd: [] },
+  { route: "/terms", title: "Terms of Service - ClassCade", description: "The terms of service for ClassCade, the free classroom game website for English teachers: accounts, plans and billing, your content, and ending your account.", body: simple("The terms of service for using ClassCade, the free classroom game website for English teachers.", "Terms of Service"), jsonLd: [] },
   ...LESSON_TOPICS.map<Page>(t => ({
     route: lessonPath(t.id), title: lessonTitle(t), description: lessonDescription(t), body: lessonBody(t), jsonLd: lessonJsonLd(t),
   })),
