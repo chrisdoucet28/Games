@@ -30,9 +30,17 @@ const MINE_COUNT = 7;
 // turns on the same shared board exactly like a second human team would. It can't actually
 // produce or be judged on a sentence, so its turn is auto-resolved via a short "thinking" delay
 // and a tunable random success roll instead.
-const CPU_THINK_MS = 900;
-const CPU_JUDGE_MS = 900;
+// Teacher feedback playing live: at the old 900ms/900ms, a full CPU turn (pick + resolve) took
+// under 2 seconds — too quick to actually watch happen, leaving the student unsure what the CPU
+// even did. Slowed to a readable ~2-3 seconds total per turn, matching every other turn-based
+// game's CPU pacing in this app.
+const CPU_THINK_MS = 1300;
+const CPU_JUDGE_MS = 1500;
 const CPU_SUCCESS_CHANCE = 0.65;
+// How long the mine explosion banner holds the screen before anything else can happen — see
+// afterJudge below. Matches the boom animation's own setTimeout duration further down, so the
+// visual and the actual turn-lock release together.
+const BOOM_HOLD_MS = 2200;
 
 const createMines = () =>
   new Set([...Array(TOTAL)].map((_, index) => index).sort(() => Math.random() - 0.5).slice(0, MINE_COUNT));
@@ -278,6 +286,24 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
     if (shouldReveal) setRevealed(nextRevealed);
     setLastResult({ correct, isMine, col, row, teamName: judgingTeam.name });
 
+    // Moves on to whatever's next (another pick, the topic-complete pause, or the final screen) --
+    // pulled out so a mine hit can delay calling this until its own explosion has actually finished
+    // playing (see below), instead of firing in the same tick the boom banner appears.
+    const advance = () => {
+      setSelectedTile(null);
+      if (nextSafeRevealed >= totalSafe) {
+        setPhase("final");
+        return;
+      }
+      if (completedTopicRound) {
+        setPhase("topicComplete");
+        setTimeout(() => advanceToNextTopic(), 2200);
+        return;
+      }
+      setPhase("pick");
+      setActiveTeam(nextTeamIndex);
+    };
+
     if (isMine) {
       setBoom(true);
       playSound("minefield");
@@ -285,27 +311,22 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
       // typical full-game total was near the bottom of the roster alongside Race Track/Vault Heist.
       updateScore(judgingTeam.id, -110);
       setMinesHitByTeam(prev => ({ ...prev, [judgingTeam.id]: (prev[judgingTeam.id] ?? 0) + 1 }));
-      setTimeout(() => setBoom(false), 2200);
-    } else if (correct) {
+      // Phase stays "speaking" (not interactive -- no new tile can be picked, and the CPU's own
+      // auto-pick effect is gated on phase === "pick") for the whole BOOM_HOLD_MS, same duration
+      // the boom banner itself is shown for. Previously the very next turn could start the instant
+      // a mine was hit, while the explosion banner was still up for a further 2.2s -- a second
+      // mine landing in that window (the CPU's own short think/judge delay made this common) read
+      // as the first one exploding twice. Now a mine always finishes its own moment, undisturbed,
+      // before anything else on the board can move.
+      setTimeout(() => { setBoom(false); advance(); }, BOOM_HOLD_MS);
+      return;
+    }
+
+    if (correct) {
       updateScore(judgingTeam.id, 75);
       setCorrectByTeam(prev => ({ ...prev, [judgingTeam.id]: (prev[judgingTeam.id] ?? 0) + 1 }));
     }
-
-    setSelectedTile(null);
-
-    if (nextSafeRevealed >= totalSafe) {
-      setPhase("final");
-      return;
-    }
-
-    if (completedTopicRound) {
-      setPhase("topicComplete");
-      setTimeout(() => advanceToNextTopic(), 2200);
-      return;
-    }
-
-    setPhase("pick");
-    setActiveTeam(nextTeamIndex);
+    advance();
 
   };
   afterJudgeRef.current = afterJudge;
