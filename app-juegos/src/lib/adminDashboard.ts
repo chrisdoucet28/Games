@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { streakFromDates, localDayKey, type StudentStats } from "../data/studentRewards";
 
 export interface GrowthStats {
   total_teachers: number;
@@ -93,4 +94,50 @@ export async function listAutoFixRuns(): Promise<AutoFixRun[]> {
 export async function clearAutoFixRuns(): Promise<void> {
   const { error } = await supabase.from("auto_fix_runs").delete().not("id", "is", null);
   if (error) throw error;
+}
+
+export interface AdminStudent {
+  id: string;
+  email: string;
+  display_name: string | null;
+  created_at: string;
+  lessons: number;
+  rounds: number;
+}
+
+export async function listStudents(): Promise<AdminStudent[]> {
+  const { data, error } = await supabase.rpc("admin_list_students");
+  if (error) throw error;
+  return (data ?? []) as AdminStudent[];
+}
+
+type StudentOverview = {
+  display_name: string | null;
+  lessons: { topic_id: string; completed_at: string }[];
+  rounds: { created_at: string; correct: number; total: number }[];
+  checkins: number;
+  classes: { class_id: string; class_name: string; topic_ids: string[] }[];
+};
+
+// One real student's numbers, turned into exactly what StudentHome shows (same maths the student's own
+// page uses), for the admin's read-only "view as student" screen.
+export async function getStudentView(studentId: string) {
+  const { data, error } = await supabase.rpc("admin_student_overview", { p_student: studentId });
+  if (error) throw error;
+  const o = data as StudentOverview;
+  const stats: StudentStats = {
+    lessonsDone: o.lessons.length,
+    rounds: o.rounds.length,
+    correctAnswers: o.rounds.reduce((n, r) => n + r.correct, 0),
+    perfectRounds: o.rounds.filter(r => r.total >= 10 && r.correct === r.total).length,
+    streakDays: streakFromDates([...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)]),
+    classCheckins: o.checkins,
+    activeDays: [...new Set([...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)].map(iso => localDayKey(new Date(iso))))],
+  };
+  return {
+    stats,
+    doneIds: o.lessons.map(l => l.topic_id),
+    displayName: o.display_name ?? "",
+    classes: o.classes.map(c => ({ classId: c.class_id, className: c.class_name, topicIds: c.topic_ids })),
+  };
 }

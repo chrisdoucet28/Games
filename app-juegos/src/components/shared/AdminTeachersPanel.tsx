@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ADMIN_COLORS as C } from "./adminColors";
-import { listTeachers, listMarketingOptIns, type AdminTeacher, type MarketingOptIn } from "../../lib/adminDashboard";
+import { listTeachers, listMarketingOptIns, listStudents, getStudentView, type AdminTeacher, type AdminStudent, type MarketingOptIn } from "../../lib/adminDashboard";
+import { StudentHome, type StudentPreview } from "../student/StudentHome";
 import { FREE_LAUNCH_ALL_PREMIUM } from "../../data/constants";
 
 // The opted-in email list, as a CSV any email tool (Mailchimp, Brevo, etc.) can import. Quotes
@@ -50,6 +51,67 @@ function EmailListCard() {
   );
 }
 
+// Read-only list of student accounts, each with a "View their home" button that opens that student's
+// real home page (their own numbers) behind a banner. Nothing on that page can change the account.
+function StudentsCard() {
+  const [students, setStudents] = useState<AdminStudent[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [viewing, setViewing] = useState<StudentPreview | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => { listStudents().then(setStudents).catch(() => setStudents(null)); }, []);
+
+  const view = async (st: AdminStudent) => {
+    setError("");
+    try {
+      const v = await getStudentView(st.id);
+      setViewing({
+        banner: `Admin view of ${st.display_name || st.email}. These are this student's real numbers. Read-only: nothing here changes their account.`,
+        classes: v.classes,
+        data: { stats: v.stats, doneIds: v.doneIds, displayName: v.displayName || st.display_name || "" },
+        onClose: () => setViewing(null),
+      });
+    } catch {
+      setError("Couldn't load that student.");
+    }
+  };
+
+  if (viewing) {
+    return (
+      <div style={{ position: "fixed", inset: 0, zIndex: 3000, overflowY: "auto", background: "#F0F9FF" }}>
+        <StudentHome onSwitchToTeacher={() => {}} preview={viewing} />
+      </div>
+    );
+  }
+  if (!students) return null;
+
+  const btn: React.CSSProperties = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: "6px 12px", fontSize: 12, fontWeight: 800, color: C.ink, cursor: "pointer", fontFamily: "inherit" };
+  return (
+    <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 13, padding: "12px 16px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: C.ink }}>🎓 Student accounts: {students.length}</div>
+          <div style={{ fontSize: 11.5, fontWeight: 700, color: C.inkFaint, marginTop: 2 }}>Open any student's home page exactly as they see it. Read-only.</div>
+        </div>
+        <button type="button" onClick={() => setOpen(o => !o)} style={btn}>{open ? "Hide" : "Show"}</button>
+      </div>
+      {open && (
+        <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+          {students.length === 0 && <div style={{ color: C.inkFaint, fontSize: 12.5, fontWeight: 700 }}>No student accounts yet.</div>}
+          {students.map(st => (
+            <div key={st.id} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12.5, fontWeight: 700, borderTop: `1px solid ${C.border}`, paddingTop: 6 }}>
+              <div style={{ flex: 1, minWidth: 0, color: C.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{st.display_name || st.email}</div>
+              <div style={{ color: C.inkFaint, fontSize: 11.5 }}>{st.lessons} lessons · {st.rounds} quizzes</div>
+              <button type="button" onClick={() => view(st)} style={btn}>View their home</button>
+            </div>
+          ))}
+          {error && <div role="alert" style={{ color: C.danger, fontSize: 12, fontWeight: 700 }}>{error}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Browse + look-up only for now — no write actions (change a subscription, etc.) yet. The owner
 // wants that eventually, but scoped it out of this first pass; adding it later just means a new
 // action column here calling a new admin-gated RPC, same shape as every other admin function.
@@ -75,6 +137,7 @@ export function AdminTeachersPanel() {
   return (
     <>
       <EmailListCard />
+      <StudentsCard />
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
         <span style={{ fontSize: 11.5, fontWeight: 800, padding: "6px 11px", borderRadius: 999, border: `1px solid ${C.border}`, color: C.inkDim }}>
           {teachers.length} teachers

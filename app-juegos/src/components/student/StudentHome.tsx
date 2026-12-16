@@ -58,7 +58,13 @@ function lastSevenDays(now = new Date()) {
 // class's REAL covered topics, with made-up game points (a few lessons, a short streak) so the page
 // looks lived-in. Nothing is read from or written to any account in this mode, and the buttons that
 // would change an account (name, class join, switch type) are hidden.
-export type StudentPreview = { className: string; classId: string; topicIds: string[]; onClose: () => void };
+// With `data` it shows one real student's numbers (admin only); without it, sample game points.
+export type StudentPreview = {
+  banner: string;
+  classes: CoveredClass[];
+  onClose: () => void;
+  data?: { stats: StudentStats; doneIds: string[]; displayName: string };
+};
 
 function sampleStats(): StudentStats {
   const now = new Date();
@@ -82,10 +88,11 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
 
   useEffect(() => {
     if (preview) {
-      setStats(sampleStats());
-      setDoneIds(new Set(preview.topicIds.slice(0, 2)));
-      setDisplayName("Sample student");
-      setCoveredClasses([{ classId: preview.classId, className: preview.className, topicIds: preview.topicIds }]);
+      const first = preview.classes[0]?.topicIds ?? [];
+      setStats(preview.data?.stats ?? sampleStats());
+      setDoneIds(new Set(preview.data?.doneIds ?? first.slice(0, 2)));
+      setDisplayName(preview.data ? preview.data.displayName : "Sample student");
+      setCoveredClasses(preview.classes);
       return;
     }
     document.title = "My Progress | ClassCade";
@@ -120,13 +127,13 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   // Celebrate badges earned since the student last looked. The very first visit only records what is
   // already earned (a student with history shouldn't get a pile of confetti for old badges).
   useEffect(() => {
-    if (!stats) return;
+    if (!stats || preview) return; // a preview must never touch this device's "seen badges" memory
     const earnedIds = BADGES.filter(b => isBadgeEarned(b, stats, level.level)).map(b => b.id);
     const seen = readSeenBadges();
     if (seen === null) { writeSeenBadges(earnedIds); return; }
     const fresh = earnedIds.filter(id => !seen.includes(id));
     if (fresh.length > 0) { setNewBadges(fresh); writeSeenBadges(earnedIds); }
-  }, [stats, level.level]);
+  }, [stats, level.level, preview]);
 
   const week = useMemo(() => lastSevenDays(), []);
   const activeDays = useMemo(() => new Set(stats?.activeDays ?? []), [stats]);
@@ -198,7 +205,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
       {preview && (
         <div style={{ position: "sticky", top: 0, zIndex: 50, background: "#FEF3C7", borderBottom: "3px solid #F59E0B", padding: "10px 16px", display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", justifyContent: "space-between" }}>
           <span style={{ color: "#92400E", fontWeight: 800, fontSize: "13.5px" }}>
-            Preview for {preview.className}. This is what your students see. The game points are samples, and the covered topics are real.
+            {preview.banner}
           </span>
           <button type="button" onClick={preview.onClose} style={{ background: "#0C1E3D", color: "#FFFFFF", border: "none", borderRadius: "10px", padding: "8px 16px", fontWeight: 800, cursor: "pointer" }}>Close preview</button>
         </div>

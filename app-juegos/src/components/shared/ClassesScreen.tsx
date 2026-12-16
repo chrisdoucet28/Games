@@ -101,7 +101,11 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
     return (
       <StudentHome
         onSwitchToTeacher={() => {}}
-        preview={{ className: previewFor.cls.name, classId: previewFor.cls.id, topicIds: previewFor.topicIds, onClose: () => setPreviewFor(null) }}
+        preview={{
+          banner: `Preview for ${previewFor.cls.name}. This is what your students see. The game points are samples, and the covered topics are real.`,
+          classes: [{ classId: previewFor.cls.id, className: previewFor.cls.name, topicIds: previewFor.topicIds }],
+          onClose: () => setPreviewFor(null),
+        }}
       />
     );
   }
