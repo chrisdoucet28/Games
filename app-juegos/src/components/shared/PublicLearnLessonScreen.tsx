@@ -8,6 +8,7 @@ import { getLessonsDone, markLessonDone, unmarkLessonDone } from "../../lib/stud
 import { Icon } from "./Icon";
 import { TopicDiagram } from "./diagrams/GrammarDiagram";
 import { MascotDuo, pickMascotPair } from "./MascotDuo";
+import { LearnNavBar, LearnBreadcrumb, PlayAsGameCard, RelatedLessons, PrevNextButtons } from "./LearnNav";
 
 type Props = { topicId: string };
 
@@ -75,10 +76,12 @@ export function PublicLearnLessonScreen({ topicId }: Props) {
   return (
     <div style={{ minHeight: "100vh", background: "#F0F9FF", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 45%,#0EA5E9 100%)", padding: "32px 20px", textAlign: "center" }}>
-        <a href="/learn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#BAE6FD", fontSize: "12px", fontWeight: "700", textDecoration: "none" }}><Icon name="back" size={11} /> All Learn lessons</a>
+        <LearnBreadcrumb topic={topic} />
         <Icon name="joystick" size={32} color="#FCD34D" style={{ margin: "10px 0 4px" }} />
         <div style={{ color: "#7DB8DB", fontSize: "13px", fontWeight: "700" }}>Class<span style={{ color: "#FCD34D" }}>Cade</span> Learn</div>
       </div>
+
+      <LearnNavBar currentId={topic.id} />
 
       <div style={{ maxWidth: "640px", margin: "0 auto", padding: "24px 20px 60px" }}>
         <div style={{ position: "relative", background: "white", border: "2px solid rgba(3,105,161,0.2)", borderRadius: "16px", padding: "24px" }}>
@@ -119,6 +122,12 @@ export function PublicLearnLessonScreen({ topicId }: Props) {
             </div>
           )}
         </div>
+
+        {/* A signed-in student already has their own Practice card just below, so this is for
+            everyone else: visitors get the solo quiz, a signed-in teacher gets a class game. */}
+        {!isStudent && <PlayAsGameCard topic={topic} isTeacher={loggedIn} />}
+        <PrevNextButtons topic={topic} />
+        <RelatedLessons topic={topic} />
 
         {isStudent && (
           // Practice is the button now, Mark-finished a small link — swapped at the owner's request:

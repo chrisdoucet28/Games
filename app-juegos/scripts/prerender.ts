@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { LESSON_TOPICS, LEVEL_ORDER, FOCUS_ORDER, FOCUS_LABEL, type LearnTopic } from "../src/data/learnTopics.ts";
 import { GAME_MODES } from "../src/data/constants.ts";
+import { menuGroups, prevNext, relatedLessons, focusAnchor, focusIndexHref, focusOf, levelOf } from "../src/data/learnNav.ts";
 import {
   SITE, HOME_TITLE, HOME_H1, homeDescription, homeJsonLd,
   LEARN_TITLE, LEARN_H1, LEARN_DESCRIPTION, learnIndexJsonLd,
@@ -90,21 +91,34 @@ const byLevelFocus = (level: string | null, focus: string | null) =>
 
 function lessonBody(t: LearnTopic): string {
   const l = t.lesson;
-  const related = byLevelFocus(t.meta.level, t.meta.focus).filter(x => x.id !== t.id).slice(0, 8);
+  const related = relatedLessons(t, 8);
+  const { prev, next } = prevNext(t);
   const sections = l.sections.map(s => `
     <h2>${esc(s.heading)}</h2>
     <ul>${s.body.map(b => `<li>${withBold(b)}</li>`).join("")}</ul>
     ${s.examples?.length ? `<p><strong>Examples:</strong></p><ul>${s.examples.map(e => `<li>${withBold(e)}</li>`).join("")}</ul>` : ""}`).join("");
   return wrap(`
-    ${crumbs([{ name: "ClassCade", href: "/" }, { name: "Learn", href: "/learn" }, { name: l.title }])}
+    ${crumbs([{ name: "ClassCade", href: "/" }, { name: "Learn", href: "/learn" }, { name: `${FOCUS_LABEL[focusOf(t)]} ${levelOf(t)}`, href: focusIndexHref(focusOf(t), levelOf(t)) }, { name: l.title }])}
     <h1>${esc(l.title)}</h1>
     <p><strong>${esc(t.meta.level ?? "")}</strong> · ESL ${esc(kindForFocus(t.meta.focus))} lesson</p>
     <p>${esc(l.intro)}</p>
     ${sections}
     ${l.commonMistakes.length ? `<h2>Common mistakes</h2><ul>${l.commonMistakes.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
-    <p><strong>Practice this with a classroom game.</strong> ClassCade turns this exact lesson into a competitive team game. Free to start. <a href="/">Sign up free</a></p>
+    <p><strong>Play it as a game.</strong> <a href="/practice?topic=${t.id}">Take a quick quiz on this topic</a> (no account needed), or <a href="/?playTopic=${t.id}">play it with your class</a>. ClassCade turns this exact lesson into a competitive team game. Free to start. <a href="/">Sign up free</a></p>
+    ${prev || next ? `<p>${prev ? `<a href="${lessonPath(prev.id)}">‹ Previous: ${esc(prev.lesson.title)}</a>` : ""}${prev && next ? " · " : ""}${next ? `<a href="${lessonPath(next.id)}">Next: ${esc(next.lesson.title)} ›</a>` : ""}</p>` : ""}
     ${related.length ? `<h2>More ${esc(t.meta.level ?? "")} ${esc(kindForFocus(t.meta.focus).toLowerCase())} lessons</h2><ul>${related.map(r => `<li><a href="${lessonPath(r.id)}">${esc(r.lesson.title)}</a></li>`).join("")}</ul>` : ""}
-    <p><a href="/learn">Browse all free ESL lessons</a></p>`);
+    <h2>Browse all free ESL lessons</h2>
+    ${lessonDirectory()}
+    <p><a href="/learn">All Learn lessons</a></p>`);
+}
+
+// The same lists the menu bar's dropdowns show, as plain links: every lesson page links to every
+// other lesson, grouped Grammar / Vocabulary / Themes and A1 to C1.
+function lessonDirectory(): string {
+  return FOCUS_ORDER.map(focus => {
+    const groups = menuGroups(focus).map(g => `<h4>${esc(g.level)}</h4><ul>${g.topics.map(x => `<li><a href="${lessonPath(x.id)}">${esc(x.lesson.title)}</a></li>`).join("")}</ul>`).join("");
+    return `<h3>${esc(FOCUS_LABEL[focus])}</h3>${groups}`;
+  }).join("");
 }
 
 function learnIndexBody(): string {
@@ -112,7 +126,7 @@ function learnIndexBody(): string {
     const focuses = FOCUS_ORDER.map(focus => {
       const items = byLevelFocus(level, focus);
       return items.length
-        ? `<h3>${esc(FOCUS_LABEL[focus])}</h3><ul>${items.map(t => `<li><a href="${lessonPath(t.id)}">${esc(t.lesson.title)}</a></li>`).join("")}</ul>`
+        ? `<h3 id="${focusAnchor(focus, level)}">${esc(FOCUS_LABEL[focus])}</h3><ul>${items.map(t => `<li><a href="${lessonPath(t.id)}">${esc(t.lesson.title)}</a></li>`).join("")}</ul>`
         : "";
     }).join("");
     return focuses ? `<h2>${esc(level)} lessons</h2>${focuses}` : "";

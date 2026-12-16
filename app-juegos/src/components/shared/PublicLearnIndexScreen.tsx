@@ -5,6 +5,8 @@ import { LEARN_TITLE, LEARN_DESCRIPTION } from "../../lib/seo";
 import { useStudentSession } from "../../hooks/useStudentSession";
 import { getLessonsDone } from "../../lib/studentProgress";
 import { Icon } from "./Icon";
+import { LearnNavBar } from "./LearnNav";
+import { focusAnchor } from "../../data/learnNav";
 
 // Public, no-login-required index of every Learn lesson — reachable at /learn, linked from the
 // homepage and crawlable by Google (each card is a real <a href>, not a click handler, since
@@ -35,6 +37,13 @@ export function PublicLearnIndexScreen() {
     .map(level => ({ level, topics: searchedTopics.filter(t => t.meta.level === level) }))
     .filter(g => g.topics.length > 0);
 
+  // The breadcrumb on a lesson links to /learn#grammar-b1 etc. The sections only exist once React
+  // has rendered, after the browser already tried to jump, so scroll there ourselves.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <div style={{ minHeight: "100vh", background: "#F0F9FF", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 45%,#0EA5E9 100%)", padding: "48px 20px 40px", textAlign: "center" }}>
@@ -46,6 +55,8 @@ export function PublicLearnIndexScreen() {
           <a href="/" style={{ color: "#FCD34D", fontWeight: "700" }}>ClassCade</a>'s classroom games.
         </p>
       </div>
+
+      <LearnNavBar />
 
       <div style={{ maxWidth: "760px", margin: "0 auto", padding: "32px 20px 60px" }}>
         <div style={{ position: "relative", marginBottom: "24px" }}>
@@ -88,7 +99,7 @@ export function PublicLearnIndexScreen() {
               </span>
             </div>
             {FOCUS_ORDER.filter(focus => group.topics.some(t => (t.meta.focus ?? "grammar") === focus)).map(focus => (
-              <div key={focus} style={{ marginBottom: "16px" }}>
+              <div key={focus} id={focusAnchor(focus, group.level)} style={{ marginBottom: "16px", scrollMarginTop: "70px" }}>
                 <div style={{ color: "#6B7280", fontSize: "12px", fontWeight: "800", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>{FOCUS_LABEL[focus]}</div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: "10px" }}>
                   {group.topics.filter(t => (t.meta.focus ?? "grammar") === focus).map(t => (

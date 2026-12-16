@@ -421,6 +421,24 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   const [level, setLevel] = useState("all");
   const [focus, setFocus] = useState("all");
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
+  // "Play it with your class" on a public lesson page links to "/?playTopic=<id>": start a game for
+  // that one topic, straight to team setup. Read once on mount, then removed from the address so a
+  // refresh does not repeat it. An unknown id is just ignored.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("playTopic");
+    if (!id) return;
+    params.delete("playTopic");
+    const rest = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? "?" + rest : ""));
+    const opt = getTopicOption(id);
+    if (!opt) return;
+    setSelectedTopics([id]);
+    if (opt.level) setLevel(opt.level);
+    if (opt.focus) setFocus(opt.focus);
+    setPendingLessonTopicId(null);
+    setScreen("team-setup");
+  }, []);
   // null = full Learn library (launched from welcome); an array = scoped to a game's chosen
   // topics (launched from game-select) — also tells the Learn screen where "back" should go.
   const [learnFilter, setLearnFilter] = useState<string[] | null>(null);
