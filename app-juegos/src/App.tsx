@@ -144,9 +144,12 @@ function AnonymousTopBar({ theme, onLogIn }: { theme: Theme; onLogIn: () => void
       }}
     >
       {/* Students have their own front page (/students); this is the way there from the teacher site. */}
-      <a href="/students" style={{ color: 'rgba(255,255,255,0.85)', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>
-        Student? Start here
-      </a>
+      {/* The GitHub Pages copy lives under a subpath with no page fallback, so /students only works on the main site. */}
+      {import.meta.env.BASE_URL === '/' && (
+        <a href="/students" style={{ color: 'rgba(255,255,255,0.85)', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>
+          Student? Start here
+        </a>
+      )}
       <button
         onClick={onLogIn}
         style={{

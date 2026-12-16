@@ -166,8 +166,9 @@ export function AuthPromptModal({ reason, onClose }: Props) {
           // is a teacher account. A student who lands here anyway is sent to their own sign-up page,
           // which keeps them off the teacher update-email list and skips the teacher/student question.
           <p style={{ color: "#BAE6FD", fontSize: "12.5px", margin: "-6px 0 16px", lineHeight: 1.45 }}>
-            This creates a <strong>teacher</strong> account. Learning English?{" "}
-            <a href="/students" style={{ color: "#FCD34D", fontWeight: 800 }}>Make a student account instead</a>
+            This creates a <strong>teacher</strong> account.
+            {import.meta.env.BASE_URL === "/" && (<> Learning English?{" "}
+            <a href="/students" style={{ color: "#FCD34D", fontWeight: 800 }}>Make a student account instead</a></>)}
           </p>
         )}
 
