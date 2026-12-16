@@ -68,7 +68,7 @@ function StudentsCard() {
       setViewing({
         banner: `Admin view of ${st.display_name || st.email}. These are this student's real numbers. Read-only: nothing here changes their account.`,
         classes: v.classes,
-        data: { stats: v.stats, doneIds: v.doneIds, displayName: v.displayName || st.display_name || "" },
+        data: { stats: v.stats, doneIds: v.doneIds, displayName: v.displayName || st.display_name || "", wardrobe: v.wardrobe },
         onClose: () => setViewing(null),
       });
     } catch {

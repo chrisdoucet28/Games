@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { LESSON_TOPICS, LEVEL_ORDER, LEVEL_COLOR, FOCUS_ORDER } from "../../data/learnTopics";
-import { BADGES, isBadgeEarned, levelInfo, localDayKey, xpFromStats, type StudentStats } from "../../data/studentRewards";
-import { MASCOT_OPTIONS } from "../../data/constants";
+import { BADGES, isBadgeEarned, levelInfo, localDayKey, xpFromStats, currentWeekDays, studyDaysThisWeek, weekStreak, WEEKLY_GOAL_OPTIONS, DEFAULT_WEEKLY_GOAL, type StudentStats } from "../../data/studentRewards";
+import { EMPTY_WARDROBE, type WardrobeState } from "../../data/studentWardrobe";
+import { getWardrobe, saveWardrobe } from "../../lib/studentWardrobe";
+import { StudentAvatar } from "./StudentAvatar";
+import { WardrobeModal } from "./WardrobeModal";
 import { getLessonsDone, getStudentStats } from "../../lib/studentProgress";
 import { chooseRole, getProfile, updateProfile } from "../../lib/profile";
 import { Icon } from "../shared/Icon";
@@ -26,6 +29,18 @@ const EMPTY_STATS: StudentStats = { lessonsDone: 0, rounds: 0, correctAnswers: 0
 
 const MASCOT_KEY = "classcade.studentMascot";
 const SEEN_BADGES_KEY = "classcade.seenBadges";
+const GOAL_KEY = "classcade.weeklyGoal";
+const LEVEL_KEY = "classcade.studentLevel";
+
+const readGoal = (): number => {
+  try { const n = Number(localStorage.getItem(GOAL_KEY)); return WEEKLY_GOAL_OPTIONS.includes(n) ? n : DEFAULT_WEEKLY_GOAL; } catch { return DEFAULT_WEEKLY_GOAL; }
+};
+const readLevel = (): string => {
+  try { const v = localStorage.getItem(LEVEL_KEY) || ""; return LEVEL_ORDER.includes(v) ? v : ""; } catch { return ""; }
+};
+const remember = (key: string, value: string) => {
+  try { localStorage.setItem(key, value); } catch { /* storage blocked */ }
+};
 
 const readMascot = (): string => {
   try { return localStorage.getItem(MASCOT_KEY) || "🦊"; } catch { return "🦊"; }
@@ -45,15 +60,6 @@ const greeting = () => {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 };
 
-// The last seven calendar days ending today, oldest first, with the weekday initial for each.
-function lastSevenDays(now = new Date()) {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now);
-    d.setDate(d.getDate() - (6 - i));
-    return { key: localDayKey(d), label: d.toLocaleDateString(undefined, { weekday: "narrow" }), isToday: i === 6 };
-  });
-}
-
 // `preview` is the read-only "see what your students see" view a teacher opens from a class card: the
 // class's REAL covered topics, with made-up game points (a few lessons, a short streak) so the page
 // looks lived-in. Nothing is read from or written to any account in this mode, and the buttons that
@@ -63,7 +69,7 @@ export type StudentPreview = {
   banner: string;
   classes: CoveredClass[];
   onClose: () => void;
-  data?: { stats: StudentStats; doneIds: string[]; displayName: string };
+  data?: { stats: StudentStats; doneIds: string[]; displayName: string; wardrobe?: WardrobeState };
 };
 
 function sampleStats(): StudentStats {
@@ -72,14 +78,21 @@ function sampleStats(): StudentStats {
   return { lessonsDone: 4, rounds: 5, correctAnswers: 38, perfectRounds: 1, streakDays: 2, classCheckins: 3, activeDays: [day(0), day(1), day(3)] };
 }
 
+// What the teacher preview shows the mascot wearing, so the wardrobe looks lived-in.
+const SAMPLE_WARDROBE: WardrobeState = { mascot: "🦊", equipped: { hat: "hat_grad", bg: "bg_ocean" }, owned: ["hat_grad", "bg_ocean"], spent: 105 };
+
 export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher: () => void; preview?: StudentPreview }) {
   const [coveredClasses, setCoveredClasses] = useState<CoveredClass[]>([]);
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const [switchError, setSwitchError] = useState("");
-  const [mascot, setMascot] = useState(readMascot);
-  const [pickingMascot, setPickingMascot] = useState(false);
+  const [wardrobe, setWardrobe] = useState<WardrobeState>(EMPTY_WARDROBE);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [goal, setGoal] = useState(readGoal);
+  const [studentLevel, setStudentLevel] = useState(readLevel);
+  const legacyMascot = useMemo(readMascot, []);
+  const mascot = wardrobe.mascot ?? legacyMascot;
   const [displayName, setDisplayName] = useState("");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
@@ -93,8 +106,10 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
       setDoneIds(new Set(preview.data?.doneIds ?? first.slice(0, 2)));
       setDisplayName(preview.data ? preview.data.displayName : "Sample student");
       setCoveredClasses(preview.classes);
+      setWardrobe(preview.data ? (preview.data.wardrobe ?? EMPTY_WARDROBE) : SAMPLE_WARDROBE);
       return;
     }
+    getWardrobe().then(setWardrobe).catch(() => {});
     document.title = "My Progress | ClassCade";
     getMyClasses()
       .then(async mine => {
@@ -135,9 +150,15 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
     if (fresh.length > 0) { setNewBadges(fresh); writeSeenBadges(earnedIds); }
   }, [stats, level.level, preview]);
 
-  const week = useMemo(() => lastSevenDays(), []);
-  const activeDays = useMemo(() => new Set(stats?.activeDays ?? []), [stats]);
-  const doneToday = activeDays.has(week[6].key);
+  // Weekly goal: study on N days this week (a class check-in counts as a study day). No daily streak, so
+  // a student whose class meets three times a week isn't punished for the days in between.
+  const weekDays = useMemo(() => currentWeekDays(), []);
+  const studied = useMemo(() => new Set(stats?.activeDays ?? []), [stats]);
+  const daysDone = studyDaysThisWeek(stats?.activeDays ?? []);
+  const goalMet = daysDone >= goal;
+  const streakWeeks = weekStreak(stats?.activeDays ?? [], goal);
+  const coins = Math.max(0, level.xp - wardrobe.spent);
+  const earnedBadgeSet = useMemo(() => new Set(badgeRows.filter(r => r.earned).map(r => r.badge.id)), [badgeRows]);
 
   const byLevel = useMemo(() => LEVEL_ORDER.map(lv => {
     const topics = LESSON_TOPICS.filter(t => t.meta.level === lv);
@@ -147,15 +168,18 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   // The first not-yet-finished lesson, walking the library in the same level -> focus -> topic order
   // the Learn pages display it in. There is no per-class teacher pacing tracked anywhere in this app,
   // so this is "pick up where you left off in the whole library", not "what your teacher covered".
+  // Starts at the level the student picked (a class may begin mid-B1, so "start at A1" is wrong for them),
+  // then wraps around to the levels below it once everything above is finished.
   const nextTopic = useMemo(() => {
-    for (const lv of LEVEL_ORDER) {
+    const at = Math.max(0, LEVEL_ORDER.indexOf(studentLevel));
+    for (const lv of [...LEVEL_ORDER.slice(at), ...LEVEL_ORDER.slice(0, at)]) {
       for (const focus of FOCUS_ORDER) {
         const match = LESSON_TOPICS.find(t => t.meta.level === lv && (t.meta.focus ?? "grammar") === focus && !doneIds.has(t.id));
         if (match) return { topic: match, level: lv };
       }
     }
     return null;
-  }, [doneIds]);
+  }, [doneIds, studentLevel]);
 
   const isPreview = !!preview;
   const switchToTeacher = async () => {
@@ -168,11 +192,17 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
     }
   };
 
-  const pickMascot = (m: string) => {
-    setMascot(m);
-    setPickingMascot(false);
-    try { localStorage.setItem(MASCOT_KEY, m); } catch { /* storage blocked */ }
+  // Saves a wardrobe change: shown at once, then written to the account; if the write fails the change is
+  // rolled back so what's on screen never claims coins were spent that weren't.
+  const changeWardrobe = (next: WardrobeState) => {
+    const before = wardrobe;
+    setWardrobe(next);
+    if (isPreview) return;
+    if (next.mascot) remember(MASCOT_KEY, next.mascot);
+    saveWardrobe(next).catch(() => { setWardrobe(before); setError("Couldn't save that change. Please try again."); });
   };
+  const pickGoal = (n: number) => { setGoal(n); remember(GOAL_KEY, String(n)); };
+  const pickLevel = (lv: string) => { setStudentLevel(lv); if (!isPreview) remember(LEVEL_KEY, lv); };
 
   const saveName = async () => {
     setNameError("");
@@ -214,7 +244,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 55%,#0EA5E9 100%)", padding: "28px 18px 74px" }}>
         <div style={{ maxWidth: "920px", margin: "0 auto", display: "flex", alignItems: "center", gap: "18px", flexWrap: "wrap" }}>
           <button
-            type="button" onClick={() => setPickingMascot(true)} aria-label="Change your mascot"
+            type="button" onClick={() => setWardrobeOpen(true)} aria-label="Change your mascot and outfit"
             style={{ position: "relative", width: "108px", height: "108px", padding: 0, border: "none", background: "none", cursor: "pointer", flexShrink: 0 }}
           >
             <svg width="108" height="108" viewBox="0 0 108 108" style={{ position: "absolute", inset: 0 }} aria-hidden="true">
@@ -222,7 +252,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
               <circle cx="54" cy="54" r="46" fill="none" stroke="#FCD34D" strokeWidth="7" strokeLinecap="round"
                 strokeDasharray={RING} strokeDashoffset={RING * (1 - level.progress)} transform="rotate(-90 54 54)" />
             </svg>
-            <span style={{ position: "absolute", inset: "14px", borderRadius: "50%", background: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "46px" }}>{mascot}</span>
+            <span style={{ position: "absolute", inset: "14px" }}><StudentAvatar mascot={mascot} equipped={wardrobe.equipped} size={80} /></span>
             <span style={{ position: "absolute", bottom: "-2px", left: "50%", transform: "translateX(-50%)", background: GOLD, color: INK, border: `2px solid ${INK}`, borderRadius: "999px", padding: "1px 10px", fontSize: "12px", fontWeight: 900, whiteSpace: "nowrap" }}>
               Level {level.level}
             </span>
@@ -255,9 +285,11 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
               </div>
             )}
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
-              <span style={chip}><Icon name="flame" size={14} color="#FCD34D" /> {stats?.streakDays ?? 0}-day streak</span>
+              <span style={chip}><Icon name="flame" size={14} color="#FCD34D" /> {daysDone}/{goal} this week</span>
               <span style={chip}><Icon name="bolt" size={14} color="#FCD34D" /> {level.xp} XP</span>
+              <span style={chip}><Icon name="coin" size={14} color="#FCD34D" /> {coins} coins</span>
               <span style={chip}><Icon name="medal" size={14} color="#FCD34D" /> {earnedCount}/{BADGES.length} badges</span>
+              <button type="button" onClick={() => setWardrobeOpen(true)} style={{ ...chip, background: GOLD, color: INK, border: "none", cursor: "pointer" }}>Dress up</button>
             </div>
             <div style={{ color: "#BAE6FD", fontSize: "12px", fontWeight: 700, marginTop: "10px" }}>{level.nextLevelAt - level.xp} XP to level {level.level + 1}</div>
           </div>
@@ -280,19 +312,23 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: "18px", alignItems: "start" }}>
           <div style={card}>
-            <div style={cardTitle}>Today</div>
+            <div style={cardTitle}>This week</div>
             <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
-              <span style={{ width: "40px", height: "40px", borderRadius: "50%", background: doneToday ? "#22C55E" : "#E5E7EB", color: doneToday ? "#FFFFFF" : "#6B7280", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                <Icon name={doneToday ? "check" : "target"} size={20} />
+              <span style={{ width: "40px", height: "40px", borderRadius: "50%", background: goalMet ? "#22C55E" : "#E5E7EB", color: goalMet ? "#FFFFFF" : "#4B5563", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                <Icon name={goalMet ? "check" : "target"} size={20} />
               </span>
               <div>
-                <div style={{ fontWeight: 900, fontSize: "15px" }}>{doneToday ? "Today's goal done!" : "Today's goal"}</div>
-                <div style={{ fontSize: "13px", color: MUTED }}>{doneToday ? "Nice work. Come back tomorrow to keep your streak." : "Finish one lesson or one practice quiz to keep your streak alive."}</div>
+                <div style={{ fontWeight: 900, fontSize: "15px" }}>{goalMet ? "Weekly goal reached!" : `${daysDone} of ${goal} study days`}</div>
+                <div style={{ fontSize: "13px", color: MUTED }}>
+                  {goalMet
+                    ? "Anything extra this week is a bonus."
+                    : `Study on ${goal - daysDone} more day${goal - daysDone === 1 ? "" : "s"} this week. A lesson, a quiz or a class check-in counts.`}
+                </div>
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "6px" }}>
-              {week.map(d => {
-                const on = activeDays.has(d.key);
+              {weekDays.map(d => {
+                const on = studied.has(d.key);
                 return (
                   <div key={d.key} style={{ flex: 1, textAlign: "center" }}>
                     <div style={{
@@ -307,10 +343,28 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
                 );
               })}
             </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap", marginTop: "14px", fontSize: "12.5px", color: MUTED, fontWeight: 700 }}>
+              <span>{streakWeeks > 0 ? `${streakWeeks} week${streakWeeks === 1 ? "" : "s"} in a row` : "A new week, a fresh start."}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                My goal:
+                {WEEKLY_GOAL_OPTIONS.map(n => (
+                  <button key={n} type="button" onClick={() => pickGoal(n)} aria-pressed={n === goal}
+                    style={{ minWidth: "30px", padding: "3px 8px", borderRadius: "8px", border: `2px solid ${n === goal ? SKY : "#E5E7EB"}`, background: n === goal ? "#E0F2FE" : "#FFFFFF", color: n === goal ? SKY : MUTED, fontWeight: 900, cursor: "pointer" }}>{n}</button>
+                ))}
+                days
+              </span>
+            </div>
           </div>
 
           <div style={card}>
             <div style={cardTitle}>Continue learning</div>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap", marginBottom: "12px", fontSize: "12.5px", fontWeight: 700, color: MUTED }}>
+              <span>{studentLevel ? "Your level:" : "Pick your level:"}</span>
+              {LEVEL_ORDER.map(lv => (
+                <button key={lv} type="button" onClick={() => pickLevel(lv)} aria-pressed={lv === studentLevel}
+                  style={{ padding: "3px 10px", borderRadius: "999px", border: `2px solid ${lv === studentLevel ? LEVEL_COLOR[lv] : "#E5E7EB"}`, background: lv === studentLevel ? LEVEL_COLOR[lv] : "#FFFFFF", color: lv === studentLevel ? "#FFFFFF" : MUTED, fontWeight: 900, cursor: "pointer" }}>{lv}</button>
+              ))}
+            </div>
             {nextTopic ? (
               <>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px", flexWrap: "wrap" }}>
@@ -416,21 +470,11 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
         </div>}
       </div>
 
-      {pickingMascot && (
-        <div onClick={() => setPickingMascot(false)} style={{ position: "fixed", inset: 0, background: "rgba(10,15,30,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: "20px" }}>
-          <div onClick={e => e.stopPropagation()} style={{ ...card, maxWidth: "380px", width: "100%" }}>
-            <div style={{ fontWeight: 900, fontSize: "18px", marginBottom: "4px" }}>Pick your mascot</div>
-            <div style={{ fontSize: "13px", color: MUTED, marginBottom: "14px" }}>It shows next to your level.</div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(6,1fr)", gap: "8px" }}>
-              {MASCOT_OPTIONS.map(m => (
-                <button
-                  key={m} type="button" onClick={() => pickMascot(m)} aria-label={`Choose ${m}`}
-                  style={{ fontSize: "28px", padding: "6px 0", borderRadius: "12px", cursor: "pointer", background: m === mascot ? "#E0F2FE" : "#FFFFFF", border: `2px solid ${m === mascot ? SKY : "#E5E7EB"}` }}
-                >{m}</button>
-              ))}
-            </div>
-          </div>
-        </div>
+      {wardrobeOpen && (
+        <WardrobeModal
+          wardrobe={wardrobe} mascot={mascot} coins={coins} earnedBadges={earnedBadgeSet} readOnly={isPreview}
+          onChange={changeWardrobe} onClose={() => setWardrobeOpen(false)}
+        />
       )}
     </div>
   );

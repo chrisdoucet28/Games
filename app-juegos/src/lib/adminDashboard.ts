@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { streakFromDates, localDayKey, type StudentStats } from "../data/studentRewards";
+import { fromRow } from "./studentWardrobe";
 
 export interface GrowthStats {
   total_teachers: number;
@@ -116,6 +117,8 @@ type StudentOverview = {
   lessons: { topic_id: string; completed_at: string }[];
   rounds: { created_at: string; correct: number; total: number }[];
   checkins: number;
+  checkin_days?: string[];
+  wardrobe?: { mascot?: string | null; equipped?: unknown; owned?: unknown; spent?: unknown } | null;
   classes: { class_id: string; class_name: string; topic_ids: string[] }[];
 };
 
@@ -132,12 +135,13 @@ export async function getStudentView(studentId: string) {
     perfectRounds: o.rounds.filter(r => r.total >= 10 && r.correct === r.total).length,
     streakDays: streakFromDates([...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)]),
     classCheckins: o.checkins,
-    activeDays: [...new Set([...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)].map(iso => localDayKey(new Date(iso))))],
+    activeDays: [...new Set([...[...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)].map(iso => localDayKey(new Date(iso))), ...(o.checkin_days ?? [])])],
   };
   return {
     stats,
     doneIds: o.lessons.map(l => l.topic_id),
     displayName: o.display_name ?? "",
+    wardrobe: o.wardrobe ? fromRow(o.wardrobe) : undefined,
     classes: o.classes.map(c => ({ classId: c.class_id, className: c.class_name, topicIds: c.topic_ids })),
   };
 }

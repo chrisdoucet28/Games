@@ -58,6 +58,7 @@ export async function getStudentStats(): Promise<StudentStats> {
     perfectRounds: (totals.data?.perfect_rounds as number | undefined) ?? 0,
     streakDays: streakFromDates(activityDates),
     classCheckins: attendance.error ? 0 : (attendance.data ?? []).length,
-    activeDays: [...new Set(activityDates.map(iso => localDayKey(new Date(iso))))],
+    // Class check-ins count as study days too (a student in class three times a week keeps their goal).
+    activeDays: [...new Set([...activityDates.map(iso => localDayKey(new Date(iso))), ...(attendance.error ? [] : (attendance.data ?? []).map(r => String(r.day)))])],
   };
 }
