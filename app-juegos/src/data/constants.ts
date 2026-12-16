@@ -55,6 +55,10 @@ export const FREE_PLAN_LIMITS = { maxClasses: 1, maxTeams: 2 };
 // to actually charge.
 export const FREE_LAUNCH_ALL_PREMIUM = true;
 
+// ✅ PAUSE LIFTED (see student-unpause branch): the flag below is now false, so the app behaves as it
+// did before the pause: phones get the real app, and the teacher/student choice is back. The notes
+// that follow describe what `true` does, kept so the switch can be flipped back if ever needed.
+//
 // 🛑 TEMPORARY PAUSE on student accounts — the owner's own decision (not a bug, not leftover test
 // code) to hold off on any real student-account activity while they sort out an unrelated conflict
 // at their day job and haven't yet turned on billing. While this is true, in App.tsx:
@@ -70,7 +74,7 @@ export const FREE_LAUNCH_ALL_PREMIUM = true;
 // Supabase changes. It's purely a client-side gate, so flipping this back to false (planned for
 // the same time Stripe/billing goes live) instantly restores every existing student account and
 // the normal teacher/student choice with zero migration needed.
-export const STUDENT_ACCOUNTS_PAUSED = true;
+export const STUDENT_ACCOUNTS_PAUSED = false;
 
 export function teamsGridCols(n: number): string {
   if (n <= 3) return `repeat(${n},1fr)`;
