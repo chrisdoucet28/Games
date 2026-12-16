@@ -361,7 +361,11 @@ export function AdminFeedbackPanel({ rows, error, onSetStatus, onSetPatternIssue
         </div>
       )}
       {resolvedRows.map(row => (
-        <div key={row.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, opacity: 0.75 }}>
+        <div
+          key={row.id}
+          title={row.admin_note ? `What was done:\n${row.admin_note}` : "No note was left for this one."}
+          style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, opacity: 0.75, cursor: "help" }}
+        >
           <div style={{
             width: 18, height: 18, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, flexShrink: 0,
             background: row.status === "done" ? "#12241C" : "#241414",
@@ -376,6 +380,12 @@ export function AdminFeedbackPanel({ rows, error, onSetStatus, onSetPatternIssue
               {row.status === "done" ? "Done" : "Dismissed"}
             </span>
           </div>
+          {/* A note icon whenever one exists, so it's visible at a glance which rows are worth
+              hovering -- otherwise a teacher has no way to tell "has a note" from "doesn't" short
+              of hovering every single resolved row one by one. */}
+          {row.admin_note && (
+            <span style={{ fontSize: 13, flexShrink: 0, opacity: 0.8 }} aria-hidden="true">📝</span>
+          )}
         </div>
       ))}
 

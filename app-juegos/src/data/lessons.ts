@@ -2014,12 +2014,10 @@ export const LESSONS: Record<string, Lesson> = {
         body: [
           "I'd rather + bare infinitive (no 'to') — for a specific choice, not a general habit",
           "I'd rather X than Y (both bare infinitives)",
-          "I'd rather + subject + past simple (a preference about someone else, present meaning)",
         ],
         examples: [
           "I**'d rather stay** home tonight. (this evening specifically, not a general habit)",
           "I**'d rather walk than** take the bus.",
-          "I**'d rather** you **called** me first.",
         ],
       },
       {
@@ -2044,7 +2042,6 @@ export const LESSONS: Record<string, Lesson> = {
       "❌ I'd rather to go by train. → ✅ I'd rather go by train. (no 'to' after 'would rather')",
       "❌ I'd prefer go early. → ✅ I'd prefer to go early. ('prefer' needs 'to' before the infinitive)",
       "❌ She'd prefer coffee than tea. → ✅ She'd prefer coffee to tea. ('prefer X to Y', not 'than')",
-      "❌ I'd rather you don't tell anyone. → ✅ I'd rather you didn't tell anyone. (past simple after 'would rather + subject' for a present request)",
       "❌ We'd rather driving than flying. → ✅ We'd rather drive than fly. (bare infinitive, not '-ing')",
     ],
   },
