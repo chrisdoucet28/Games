@@ -8,7 +8,8 @@ import { Icon } from "./Icon";
 import { ClassStudentsPanel } from "./ClassStudentsPanel";
 import { ClassCoverageSummary } from "./ClassCoverageSummary";
 import { StudentHome } from "../student/StudentHome";
-import { getClassCoverage } from "../../lib/classMembership";
+import { ClassSuggestions } from "./ClassSuggestions";
+import { getClassCoverage, getClassSuggestions } from "../../lib/classMembership";
 import { RoleRestricted } from "./RoleRestricted";
 
 type Props = {
@@ -37,10 +38,11 @@ const gameLabel = (gameId: string | null) => {
 export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, isPaid, onUpgrade, role }: Props) {
   const [classes, setClasses] = useState<SavedClass[] | null>(null);
   // Read-only "see what students see" preview (see StudentHome's `preview` prop).
-  const [previewFor, setPreviewFor] = useState<{ cls: SavedClass; topicIds: string[] } | null>(null);
+  const [previewFor, setPreviewFor] = useState<{ cls: SavedClass; topicIds: string[]; suggestedIds: string[] } | null>(null);
   const openPreview = async (cls: SavedClass) => {
     const topicIds = (await getClassCoverage(cls.id).catch(() => [])).map(r => r.topicId);
-    setPreviewFor({ cls, topicIds });
+    const suggestedIds = await getClassSuggestions(cls.id).catch(() => [] as string[]);
+    setPreviewFor({ cls, topicIds, suggestedIds });
   };
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -104,6 +106,7 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
         preview={{
           banner: `Preview for ${previewFor.cls.name}. This is what your students see. The game points are samples, and the covered topics are real.`,
           classes: [{ classId: previewFor.cls.id, className: previewFor.cls.name, topicIds: previewFor.topicIds }],
+          suggested: [{ classId: previewFor.cls.id, className: previewFor.cls.name, topicIds: previewFor.suggestedIds }],
           onClose: () => setPreviewFor(null),
         }}
       />
@@ -257,6 +260,7 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
                     an account type nobody could actually create right now (feedback b33f4d5c). */}
                 {!STUDENT_ACCOUNTS_PAUSED && <ClassStudentsPanel classId={cls.id} theme={theme} />}
                 <ClassCoverageSummary classId={cls.id} accentColor={theme.accentSolid} />
+                <ClassSuggestions classId={cls.id} accentColor={theme.accentSolid} />
                 <button
                   type="button" onClick={() => openPreview(cls)}
                   style={{ marginTop: "8px", background: "none", border: "none", padding: 0, color: theme.accentSolid, fontSize: "12.5px", fontWeight: 800, cursor: "pointer", textDecoration: "underline" }}

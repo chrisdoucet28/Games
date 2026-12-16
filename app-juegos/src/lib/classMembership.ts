@@ -172,3 +172,28 @@ export async function getClassCoverage(classId: string): Promise<ClassCoverageEn
   if (error) throw error;
   return ((data ?? []) as { topic_id: string; first_covered_at: string }[]).map(row => ({ topicId: row.topic_id, firstCoveredAt: row.first_covered_at }));
 }
+
+// --- Teacher suggestions -------------------------------------------------------------------------
+// Optional "worth reviewing" topics a teacher sets on a class (20261216020000_class_suggestions).
+// Students see them as a skippable card; the teacher sees only counts, never which student.
+
+export const MAX_CLASS_SUGGESTIONS = 8;
+export type SuggestionCount = { topicId: string; done: number; members: number };
+
+export async function getClassSuggestions(classId: string): Promise<string[]> {
+  const { data, error } = await supabase.rpc("get_class_suggestions", { p_class_id: classId });
+  if (error) throw error;
+  return ((data ?? []) as { topic_id: string }[]).map(r => r.topic_id);
+}
+
+export async function setClassSuggestions(classId: string, topicIds: string[]): Promise<void> {
+  const { error } = await supabase.rpc("set_class_suggestions", { p_class_id: classId, p_topic_ids: topicIds });
+  if (error) throw error;
+}
+
+export async function getSuggestionCounts(classId: string): Promise<SuggestionCount[]> {
+  const { data, error } = await supabase.rpc("class_suggestion_counts", { p_class_id: classId });
+  if (error) throw error;
+  return ((data ?? []) as { topic_id: string; done_count: number; member_count: number }[])
+    .map(r => ({ topicId: r.topic_id, done: Number(r.done_count), members: Number(r.member_count) }));
+}

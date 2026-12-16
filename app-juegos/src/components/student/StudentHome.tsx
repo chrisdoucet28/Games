@@ -11,7 +11,8 @@ import { Icon } from "../shared/Icon";
 import { Confetti } from "../shared/Confetti";
 import { MyClassesSection } from "./MyClassesSection";
 import { CoveredForYouCard, type CoveredClass } from "./CoveredForYouCard";
-import { getMyClasses, getClassCoverage } from "../../lib/classMembership";
+import { SuggestedForYouCard } from "./SuggestedForYouCard";
+import { getMyClasses, getClassCoverage, getClassSuggestions } from "../../lib/classMembership";
 
 // What a logged-in student sees instead of the teacher app: who they are (mascot, name), their level,
 // today's goal and weekly streak, the next lesson to do, their classes, badges (with how close each
@@ -68,6 +69,7 @@ const greeting = () => {
 export type StudentPreview = {
   banner: string;
   classes: CoveredClass[];
+  suggested?: CoveredClass[];
   onClose: () => void;
   data?: { stats: StudentStats; doneIds: string[]; displayName: string; wardrobe?: WardrobeState };
 };
@@ -83,6 +85,7 @@ const SAMPLE_WARDROBE: WardrobeState = { mascot: "🦊", equipped: { hat: "hat_g
 
 export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher: () => void; preview?: StudentPreview }) {
   const [coveredClasses, setCoveredClasses] = useState<CoveredClass[]>([]);
+  const [suggestedClasses, setSuggestedClasses] = useState<CoveredClass[]>([]);
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -106,6 +109,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
       setDoneIds(new Set(preview.data?.doneIds ?? first.slice(0, 2)));
       setDisplayName(preview.data ? preview.data.displayName : "Sample student");
       setCoveredClasses(preview.classes);
+      setSuggestedClasses(preview.suggested ?? []);
       setWardrobe(preview.data ? (preview.data.wardrobe ?? EMPTY_WARDROBE) : SAMPLE_WARDROBE);
       return;
     }
@@ -119,6 +123,10 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
           topicIds: (await getClassCoverage(c.class_id).catch(() => [])).map(r => r.topicId),
         })));
         setCoveredClasses(loaded);
+        setSuggestedClasses(await Promise.all(approved.map(async c => ({
+          classId: c.class_id, className: c.class_name,
+          topicIds: await getClassSuggestions(c.class_id).catch(() => [] as string[]),
+        }))));
       })
       .catch(() => {});
     Promise.all([getStudentStats(), getLessonsDone()])
@@ -401,6 +409,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
         </div>
 
         <CoveredForYouCard classes={coveredClasses} doneIds={doneIds} cardStyle={card} />
+        <SuggestedForYouCard classes={suggestedClasses} doneIds={doneIds} cardStyle={card} />
 
         {!isPreview && <MyClassesSection cardStyle={card} doneIds={doneIds} />}
 
