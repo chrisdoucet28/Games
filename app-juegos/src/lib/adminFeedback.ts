@@ -35,7 +35,8 @@ export async function listFeedback(): Promise<FeedbackRow[]> {
   const { data: feedback, error } = await supabase
     .from("feedback")
     .select("id, user_id, kind, message, game_id, question_data, status, created_at, is_pattern_issue, admin_note")
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(300); // a flood of rows must never be able to crash this screen
   if (error) throw error;
   const rows = (feedback ?? []) as Omit<FeedbackRow, "display_name">[];
 
