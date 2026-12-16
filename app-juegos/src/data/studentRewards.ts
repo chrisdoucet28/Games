@@ -13,6 +13,10 @@ export type StudentStats = {
   streakDays: number;
   // Days the student checked in to a class (once per class per day) — see lib/classMembership.ts.
   classCheckins: number;
+  // Class games a student's linked team played in, times that team won, and different games played.
+  classGames?: number;
+  classWins?: number;
+  classGameVariety?: number;
   // Local-calendar days (YYYY-MM-DD, the student's own timezone) with any learning or practice, newest
   // first and limited to what was loaded. Drives the week strip and today's goal on the home screen.
   activeDays?: string[];
@@ -20,6 +24,7 @@ export type StudentStats = {
 
 export const XP_PER_LESSON = 20;
 export const XP_PER_CLASS_CHECKIN = 10;
+export const XP_PER_CLASS_GAME = 5;
 export const XP_PER_CORRECT_ANSWER = 2;
 export const XP_PER_PERFECT_ROUND = 10;
 // A "perfect round" needs at least this many questions, so a 1-question lucky guess doesn't count.
@@ -36,7 +41,7 @@ export function xpForRound(correct: number, total: number): number {
 
 export function xpFromStats(s: StudentStats): number {
   return s.lessonsDone * XP_PER_LESSON + s.correctAnswers * XP_PER_CORRECT_ANSWER + s.perfectRounds * XP_PER_PERFECT_ROUND
-    + s.classCheckins * XP_PER_CLASS_CHECKIN;
+    + s.classCheckins * XP_PER_CLASS_CHECKIN + (s.classGames ?? 0) * XP_PER_CLASS_GAME;
 }
 
 // Level n starts at 50·n·(n−1) XP: level 2 at 100, 3 at 300, 4 at 600, 5 at 1000 — each level asks
@@ -164,6 +169,9 @@ export const BADGES: BadgeDef[] = [
   { id: "perfectionist", name: "Perfectionist", description: "Get 5 perfect rounds", icon: "sparkle", progress: s => count(s.perfectRounds, 5) },
   { id: "level_5", name: "Level 5", description: "Reach level 5", icon: "crown", progress: (_s, level) => count(level, 5) },
   { id: "class_star", name: "Class Star", description: "Check in to your class 10 times", icon: "star", progress: s => count(s.classCheckins, 10) },
+  { id: "team_player", name: "Team Player", description: "Play 5 games with your class team", icon: "controller", progress: s => count(s.classGames ?? 0, 5) },
+  { id: "champions", name: "Champions", description: "Win a game with your class team", icon: "trophy", progress: s => count(s.classWins ?? 0, 1) },
+  { id: "game_explorer", name: "Game Explorer", description: "Play 5 different games in class", icon: "dice", progress: s => count(s.classGameVariety ?? 0, 5) },
   { id: "master", name: "Grammar Master", description: "Finish 50 lessons", icon: "trophy", progress: s => count(s.lessonsDone, 50) },
   { id: "level_10", name: "Level 10", description: "Reach level 10", icon: "gem", progress: (_s, level) => count(level, 10) },
 ];

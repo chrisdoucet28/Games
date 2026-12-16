@@ -118,6 +118,7 @@ type StudentOverview = {
   rounds: { created_at: string; correct: number; total: number }[];
   checkins: number;
   checkin_days?: string[];
+  games?: { played?: number; wins?: number; distinct_games?: number } | null;
   wardrobe?: { mascot?: string | null; equipped?: unknown; owned?: unknown; spent?: unknown } | null;
   classes: { class_id: string; class_name: string; topic_ids: string[] }[];
 };
@@ -135,6 +136,7 @@ export async function getStudentView(studentId: string) {
     perfectRounds: o.rounds.filter(r => r.total >= 10 && r.correct === r.total).length,
     streakDays: streakFromDates([...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)]),
     classCheckins: o.checkins,
+    classGames: o.games?.played ?? 0, classWins: o.games?.wins ?? 0, classGameVariety: o.games?.distinct_games ?? 0,
     activeDays: [...new Set([...[...o.lessons.map(l => l.completed_at), ...o.rounds.map(r => r.created_at)].map(iso => localDayKey(new Date(iso))), ...(o.checkin_days ?? [])])],
   };
   return {

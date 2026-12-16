@@ -32,7 +32,7 @@ import { Icon } from "./components/shared/Icon";
 import { FloatingMascots, GameShowcase, HowItWorks, StatBand, EdTechBadge } from "./components/shared/WelcomeShowcase";
 import { MascotIcon } from "./components/shared/MascotArt";
 import { saveProgress, clearProgress, listClasses, createClass, upsertTeamRoster, deleteFromTeamRoster, saveTeams, getClass } from "./lib/classes";
-import { recordClassCoverage, flushPendingCoverage } from "./lib/classMembership";
+import { recordClassCoverage, flushPendingCoverage, recordClassGame } from "./lib/classMembership";
 import { ClassCoverageAssign } from "./components/shared/ClassCoverageAssign";
 import { isPaidStatus } from "./lib/subscription";
 import { playSound, isSoundEnabled, setSoundEnabled, onSoundEnabledChange } from "./lib/sounds";
@@ -1541,6 +1541,15 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     if (activeClassId) clearProgress(activeClassId, teams).catch(() => {});
     // Reaching Results (not just starting) is "actually taught" — see the migration's own comment.
     if (activeClassId && selectedTopics.length > 0) void recordClassCoverage(activeClassId, selectedTopics);
+    // Quietly note which game and how each saved team ranked, so linked students earn class-game badges.
+    if (activeClassId && selectedGame && teams.length > 0) {
+      const ranked = denseRank(teams, t => t.score);
+      void recordClassGame(activeClassId, selectedGame.id, ranked.map(r => {
+        const bySlot = typeof r.item.id === "number" ? teamRosterIds[r.item.id] : null;
+        const key = r.item.name.trim().toLowerCase();
+        return { rosterId: bySlot ?? teamRoster.find(x => x.name.trim().toLowerCase() === key)?.id ?? null, rank: r.rank };
+      }));
+    }
     // Nothing playable on a checked-in phone until the next game starts — falls back to the
     // "watch the shared screen" placeholder the instant gameplay ends, symmetric with startGame.
     if (classSessionCode) broadcastClassActiveGame(null);

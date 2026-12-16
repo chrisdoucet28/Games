@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { getMyClassGameStats } from "./classMembership";
 import { streakFromDates, localDayKey, type StudentStats } from "../data/studentRewards";
 
 // Student progress — lessons marked done and practice rounds recorded. Both tables are own-rows-only
@@ -35,11 +36,12 @@ export async function recordPracticeRound(round: { id: string; topics: string[];
 }
 
 export async function getStudentStats(): Promise<StudentStats> {
-  const [lessons, totals, recent, attendance] = await Promise.all([
+  const [lessons, totals, recent, attendance, games] = await Promise.all([
     supabase.from("lesson_completions").select("completed_at"),
     supabase.from("my_practice_totals").select("*").maybeSingle(),
     supabase.from("practice_rounds").select("created_at").order("created_at", { ascending: false }).limit(120),
     supabase.from("class_attendance").select("day"),
+    getMyClassGameStats(),
   ]);
   if (lessons.error) throw lessons.error;
   if (totals.error) throw totals.error;
@@ -58,6 +60,7 @@ export async function getStudentStats(): Promise<StudentStats> {
     perfectRounds: (totals.data?.perfect_rounds as number | undefined) ?? 0,
     streakDays: streakFromDates(activityDates),
     classCheckins: attendance.error ? 0 : (attendance.data ?? []).length,
+    classGames: games.played, classWins: games.wins, classGameVariety: games.distinctGames,
     // Class check-ins count as study days too (a student in class three times a week keeps their goal).
     activeDays: [...new Set([...activityDates.map(iso => localDayKey(new Date(iso))), ...(attendance.error ? [] : (attendance.data ?? []).map(r => String(r.day)))])],
   };

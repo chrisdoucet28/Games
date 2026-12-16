@@ -100,7 +100,10 @@ export async function linkMyTeam(classId: string, rosterId: string): Promise<boo
 // Counts today as a check-in. True only the first time each day; false for everything else.
 export async function recordClassAttendance(classId: string): Promise<boolean> {
   try {
-    const { data, error } = await supabase.rpc("record_class_attendance", { p_class_id: classId });
+    // The student's own calendar day, so a late-evening check-in isn't filed under tomorrow (UTC).
+    const now = new Date();
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const { data, error } = await supabase.rpc("record_class_attendance", { p_class_id: classId, p_day: day });
     return !error && data === true;
   } catch {
     return false;
@@ -196,4 +199,22 @@ export async function getSuggestionCounts(classId: string): Promise<SuggestionCo
   if (error) throw error;
   return ((data ?? []) as { topic_id: string; done_count: number; member_count: number }[])
     .map(r => ({ topicId: r.topic_id, done: Number(r.done_count), members: Number(r.member_count) }));
+}
+
+// Teacher side, called quietly when a class-linked game ends: which game, and each saved team's rank
+// (0 = first). Teams that aren't saved class teams are skipped. Never throws; nothing shows on screen.
+export async function recordClassGame(classId: string, gameId: string, results: { rosterId: string | null; rank: number }[]): Promise<void> {
+  const rows = results.filter(r => r.rosterId).map(r => ({ roster_id: r.rosterId, rank: r.rank }));
+  if (rows.length === 0) return;
+  try { await supabase.rpc("record_class_game", { p_class_id: classId, p_game_id: gameId, p_results: rows }); } catch { /* best effort */ }
+}
+
+// Student side: totals from class games their linked team played in. Zeros on any failure.
+export async function getMyClassGameStats(): Promise<{ played: number; wins: number; distinctGames: number }> {
+  try {
+    const { data, error } = await supabase.rpc("my_class_game_stats");
+    if (error || !data) return { played: 0, wins: 0, distinctGames: 0 };
+    const d = data as { played?: number; wins?: number; distinct_games?: number };
+    return { played: d.played ?? 0, wins: d.wins ?? 0, distinctGames: d.distinct_games ?? 0 };
+  } catch { return { played: 0, wins: 0, distinctGames: 0 }; }
 }

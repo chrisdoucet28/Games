@@ -77,7 +77,7 @@ export type StudentPreview = {
 function sampleStats(): StudentStats {
   const now = new Date();
   const day = (back: number) => { const d = new Date(now); d.setDate(d.getDate() - back); return localDayKey(d); };
-  return { lessonsDone: 4, rounds: 5, correctAnswers: 38, perfectRounds: 1, streakDays: 2, classCheckins: 3, activeDays: [day(0), day(1), day(3)] };
+  return { lessonsDone: 4, rounds: 5, correctAnswers: 38, perfectRounds: 1, streakDays: 2, classCheckins: 3, classGames: 3, classWins: 1, classGameVariety: 2, activeDays: [day(0), day(1), day(3)] };
 }
 
 // What the teacher preview shows the mascot wearing, so the wardrobe looks lived-in.
