@@ -7,6 +7,8 @@ import { hexToRgba, type Theme } from "../../data/themes";
 import { Icon } from "./Icon";
 import { ClassStudentsPanel } from "./ClassStudentsPanel";
 import { ClassCoverageSummary } from "./ClassCoverageSummary";
+import { StudentHome } from "../student/StudentHome";
+import { getClassCoverage } from "../../lib/classMembership";
 import { RoleRestricted } from "./RoleRestricted";
 
 type Props = {
@@ -34,6 +36,12 @@ const gameLabel = (gameId: string | null) => {
 
 export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, isPaid, onUpgrade, role }: Props) {
   const [classes, setClasses] = useState<SavedClass[] | null>(null);
+  // Read-only "see what students see" preview (see StudentHome's `preview` prop).
+  const [previewFor, setPreviewFor] = useState<{ cls: SavedClass; topicIds: string[] } | null>(null);
+  const openPreview = async (cls: SavedClass) => {
+    const topicIds = (await getClassCoverage(cls.id).catch(() => [])).map(r => r.topicId);
+    setPreviewFor({ cls, topicIds });
+  };
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newSchool, setNewSchool] = useState("");
@@ -88,6 +96,15 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
   };
 
   if (role === "student") return <RoleRestricted onBack={onBack} theme={theme} />;
+
+  if (previewFor) {
+    return (
+      <StudentHome
+        onSwitchToTeacher={() => {}}
+        preview={{ className: previewFor.cls.name, classId: previewFor.cls.id, topicIds: previewFor.topicIds, onClose: () => setPreviewFor(null) }}
+      />
+    );
+  }
 
   return (
     <div style={{ minHeight: "100vh", background: "#F0F9FF", padding: "20px", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
@@ -236,6 +253,12 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
                     an account type nobody could actually create right now (feedback b33f4d5c). */}
                 {!STUDENT_ACCOUNTS_PAUSED && <ClassStudentsPanel classId={cls.id} theme={theme} />}
                 <ClassCoverageSummary classId={cls.id} accentColor={theme.accentSolid} />
+                <button
+                  type="button" onClick={() => openPreview(cls)}
+                  style={{ marginTop: "8px", background: "none", border: "none", padding: 0, color: theme.accentSolid, fontSize: "12.5px", fontWeight: 800, cursor: "pointer", textDecoration: "underline" }}
+                >
+                  See what students see
+                </button>
               </div>
             ))}
           </div>

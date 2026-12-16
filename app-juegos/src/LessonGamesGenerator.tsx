@@ -32,7 +32,8 @@ import { Icon } from "./components/shared/Icon";
 import { FloatingMascots, GameShowcase, HowItWorks, StatBand, EdTechBadge } from "./components/shared/WelcomeShowcase";
 import { MascotIcon } from "./components/shared/MascotArt";
 import { saveProgress, clearProgress, listClasses, createClass, upsertTeamRoster, deleteFromTeamRoster, saveTeams, getClass } from "./lib/classes";
-import { recordClassCoverage } from "./lib/classMembership";
+import { recordClassCoverage, flushPendingCoverage } from "./lib/classMembership";
+import { ClassCoverageAssign } from "./components/shared/ClassCoverageAssign";
 import { isPaidStatus } from "./lib/subscription";
 import { playSound, isSoundEnabled, setSoundEnabled, onSoundEnabledChange } from "./lib/sounds";
 import { isMusicEnabled, setMusicEnabled, onMusicEnabledChange } from "./lib/music";
@@ -263,6 +264,8 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // whichever one runs always sees the CURRENT value, not whatever it was when first captured.
   const isAnonymousRef = useRef(isAnonymous);
   useEffect(() => { isAnonymousRef.current = isAnonymous; }, [isAnonymous]);
+  // Retry any "topics covered" writes that failed earlier (dropped connection mid-class).
+  useEffect(() => { if (!isAnonymous) void flushPendingCoverage(); }, [isAnonymous]);
   const [screen, setScreen] = useState<"welcome" | "classes" | "profile" | "learn" | "lessonplan" | "lessonplan-play" | "leaderboard" | "billing" | "topic-select" | "team-setup" | "game-select" | "game" | "results">(
     checkoutRedirect ? "billing" : initialScreen ?? "welcome"
   );
@@ -1521,6 +1524,17 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   const [musicEnabled, setMusicEnabledState] = useState(isMusicEnabled);
   useEffect(() => onMusicEnabledChange(setMusicEnabledState), []);
 
+  // A topic counts as covered as soon as a game for a class starts (not only when it reaches Results):
+  // a game that is saved and resumed later, abandoned when class ends, or closed with the tab still
+  // means the class worked on that topic. Re-recording the same topic is a harmless no-op.
+  useEffect(() => {
+    if (screen === "game" && activeClassId && selectedTopics.length > 0) void recordClassCoverage(activeClassId, selectedTopics);
+  }, [screen, activeClassId, selectedTopics]);
+  // Same for a Lesson Plan taught to a class.
+  useEffect(() => {
+    if (screen === "lessonplan-play" && activeClassId && pendingLessonTopicId) void recordClassCoverage(activeClassId, [pendingLessonTopicId]);
+  }, [screen, activeClassId, pendingLessonTopicId]);
+
   const handleGameEnd = () => {
     // The class's running scores persist either way; a naturally-finished game just has nothing
     // left to resume, so the in-progress snapshot gets cleared rather than left stale.
@@ -2497,6 +2511,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <h1 style={{ fontSize: "clamp(24px,5vw,40px)", fontWeight: "900", margin: "0 0 8px", fontFamily: theme.headingFont }}>Game Over!</h1>
         <p style={{ color: theme.accent[1], fontSize: "18px", marginBottom: "28px" }}>{headline} 🎉</p>
 
+        {!activeClassId && !isAnonymous && <ClassCoverageAssign topicIds={selectedTopics} />}
         <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: "20px", padding: "24px", maxWidth: "600px", margin: "0 auto 24px" }}>
           {finalRanking.map(({ item: t, rank, value }, i) => (
             <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "12px 0", borderBottom: i < finalRanking.length - 1 ? "1px solid rgba(255,255,255,0.1)" : "none" }}>

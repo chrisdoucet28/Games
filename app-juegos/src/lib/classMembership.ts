@@ -127,13 +127,43 @@ export type ClassCoverageEntry = { topicId: string; firstCoveredAt: string };
 // Called right when a game reaches its Results screen for a class-linked session (see
 // LessonGamesGenerator's handleGameEnd) — never throws, same "don't disrupt the moment a game ends
 // over a best-effort write" posture as recordClassAttendance's own caller.
-export async function recordClassCoverage(classId: string, topicIds: string[]): Promise<void> {
-  if (topicIds.length === 0) return;
+// A failed write used to vanish silently (supabase-js returns errors instead of throwing, so the old
+// try/catch never saw them). Failures are now parked here and retried the next time the app starts or
+// another coverage write happens, so a dropped connection mid-class doesn't lose the topic.
+const PENDING_COVERAGE_KEY = "classcade.pendingCoverage";
+type PendingCoverage = { classId: string; topicIds: string[] };
+
+function readPending(): PendingCoverage[] {
+  try { return JSON.parse(localStorage.getItem(PENDING_COVERAGE_KEY) || "[]") as PendingCoverage[]; } catch { return []; }
+}
+function writePending(list: PendingCoverage[]) {
+  try { localStorage.setItem(PENDING_COVERAGE_KEY, JSON.stringify(list.slice(-20))); } catch { /* storage blocked */ }
+}
+
+async function writeCoverage(classId: string, topicIds: string[]): Promise<boolean> {
   try {
-    await supabase.rpc("record_class_coverage", { p_class_id: classId, p_topic_ids: topicIds });
+    const { error } = await supabase.rpc("record_class_coverage", { p_class_id: classId, p_topic_ids: topicIds });
+    return !error;
   } catch {
-    // Best-effort — a missed write just means that one game's topics won't show up in either
-    // side's coverage view; nothing else in the app depends on it.
+    return false;
+  }
+}
+
+// Resolves true when the write landed. Never throws, so it can't disrupt a game or a lesson.
+export async function recordClassCoverage(classId: string, topicIds: string[]): Promise<boolean> {
+  if (topicIds.length === 0) return true;
+  const ok = await writeCoverage(classId, topicIds);
+  if (!ok) writePending([...readPending(), { classId, topicIds }]);
+  return ok;
+}
+
+// Retries anything that failed earlier. Called once when a teacher's app loads.
+export async function flushPendingCoverage(): Promise<void> {
+  const list = readPending();
+  if (list.length === 0) return;
+  writePending([]);
+  for (const item of list) {
+    if (!(await writeCoverage(item.classId, item.topicIds))) writePending([...readPending(), item]);
   }
 }
 

@@ -7,6 +7,8 @@ import { chooseRole, getProfile, updateProfile } from "../../lib/profile";
 import { Icon } from "../shared/Icon";
 import { Confetti } from "../shared/Confetti";
 import { MyClassesSection } from "./MyClassesSection";
+import { CoveredForYouCard, type CoveredClass } from "./CoveredForYouCard";
+import { getMyClasses, getClassCoverage } from "../../lib/classMembership";
 
 // What a logged-in student sees instead of the teacher app: who they are (mascot, name), their level,
 // today's goal and weekly streak, the next lesson to do, their classes, badges (with how close each
@@ -52,7 +54,20 @@ function lastSevenDays(now = new Date()) {
   });
 }
 
-export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => void }) {
+// `preview` is the read-only "see what your students see" view a teacher opens from a class card: the
+// class's REAL covered topics, with made-up game points (a few lessons, a short streak) so the page
+// looks lived-in. Nothing is read from or written to any account in this mode, and the buttons that
+// would change an account (name, class join, switch type) are hidden.
+export type StudentPreview = { className: string; classId: string; topicIds: string[]; onClose: () => void };
+
+function sampleStats(): StudentStats {
+  const now = new Date();
+  const day = (back: number) => { const d = new Date(now); d.setDate(d.getDate() - back); return localDayKey(d); };
+  return { lessonsDone: 4, rounds: 5, correctAnswers: 38, perfectRounds: 1, streakDays: 2, classCheckins: 3, activeDays: [day(0), day(1), day(3)] };
+}
+
+export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher: () => void; preview?: StudentPreview }) {
+  const [coveredClasses, setCoveredClasses] = useState<CoveredClass[]>([]);
   const [stats, setStats] = useState<StudentStats | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -66,12 +81,29 @@ export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => vo
   const [newBadges, setNewBadges] = useState<string[]>([]);
 
   useEffect(() => {
+    if (preview) {
+      setStats(sampleStats());
+      setDoneIds(new Set(preview.topicIds.slice(0, 2)));
+      setDisplayName("Sample student");
+      setCoveredClasses([{ classId: preview.classId, className: preview.className, topicIds: preview.topicIds }]);
+      return;
+    }
     document.title = "My Progress | ClassCade";
+    getMyClasses()
+      .then(async mine => {
+        const approved = mine.filter(c => c.status === "approved");
+        const loaded = await Promise.all(approved.map(async c => ({
+          classId: c.class_id, className: c.class_name,
+          topicIds: (await getClassCoverage(c.class_id).catch(() => [])).map(r => r.topicId),
+        })));
+        setCoveredClasses(loaded);
+      })
+      .catch(() => {});
     Promise.all([getStudentStats(), getLessonsDone()])
       .then(([s, lessons]) => { setStats(s); setDoneIds(new Set(lessons.keys())); })
       .catch(() => { setStats(EMPTY_STATS); setError("Couldn't load your progress just now. Try refreshing in a moment."); });
     getProfile().then(p => setDisplayName(p.display_name ?? "")).catch(() => {});
-  }, []);
+  }, [preview]);
 
   const level = useMemo(() => levelInfo(xpFromStats(stats ?? EMPTY_STATS)), [stats]);
   const badgeRows = useMemo(() => BADGES.map(b => {
@@ -118,6 +150,7 @@ export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => vo
     return null;
   }, [doneIds]);
 
+  const isPreview = !!preview;
   const switchToTeacher = async () => {
     setSwitchError("");
     try {
@@ -162,6 +195,14 @@ export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => vo
   return (
     <div style={{ minHeight: "100vh", background: "#F0F9FF", fontFamily: "'Segoe UI',system-ui,sans-serif", color: INK, colorScheme: "light" }}>
       <Confetti active={newBadges.length > 0} />
+      {preview && (
+        <div style={{ position: "sticky", top: 0, zIndex: 50, background: "#FEF3C7", borderBottom: "3px solid #F59E0B", padding: "10px 16px", display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap", justifyContent: "space-between" }}>
+          <span style={{ color: "#92400E", fontWeight: 800, fontSize: "13.5px" }}>
+            Preview for {preview.className}. This is what your students see. The game points are samples, and the covered topics are real.
+          </span>
+          <button type="button" onClick={preview.onClose} style={{ background: "#0C1E3D", color: "#FFFFFF", border: "none", borderRadius: "10px", padding: "8px 16px", fontWeight: 800, cursor: "pointer" }}>Close preview</button>
+        </div>
+      )}
 
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 55%,#0EA5E9 100%)", padding: "28px 18px 74px" }}>
         <div style={{ maxWidth: "920px", margin: "0 auto", display: "flex", alignItems: "center", gap: "18px", flexWrap: "wrap" }}>
@@ -197,13 +238,13 @@ export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => vo
             ) : (
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <h1 style={{ color: "#FFFFFF", fontSize: "26px", fontWeight: 900, margin: 0, overflowWrap: "anywhere" }}>{displayName || "Your progress"}</h1>
-                <button
+                {!isPreview && <button
                   type="button" aria-label={displayName ? "Change your name" : "Add your name"}
                   onClick={() => { setNameDraft(displayName); setEditingName(true); }}
                   style={{ background: "rgba(255,255,255,0.16)", border: "none", borderRadius: "8px", width: "30px", height: "30px", color: "#FFFFFF", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
                 >
                   <Icon name="pencil" size={14} color="#FFFFFF" />
-                </button>
+                </button>}
               </div>
             )}
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "10px" }}>
@@ -298,7 +339,9 @@ export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => vo
           </a>
         </div>
 
-        <MyClassesSection cardStyle={card} doneIds={doneIds} />
+        <CoveredForYouCard classes={coveredClasses} doneIds={doneIds} cardStyle={card} />
+
+        {!isPreview && <MyClassesSection cardStyle={card} doneIds={doneIds} />}
 
         <div style={card}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", marginBottom: "12px" }}>
@@ -358,12 +401,12 @@ export function StudentHome({ onSwitchToTeacher }: { onSwitchToTeacher: () => vo
           </div>
         </div>
 
-        <div style={{ textAlign: "center" }}>
+        {!isPreview && <div style={{ textAlign: "center" }}>
           <button onClick={switchToTeacher} style={{ background: "none", border: "none", color: "#6B7280", fontSize: "12px", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>
             Actually, I'm a teacher. Switch my account type.
           </button>
           {switchError && <div role="alert" style={{ color: "#991B1B", fontSize: "12px", marginTop: "6px" }}>{switchError}</div>}
-        </div>
+        </div>}
       </div>
 
       {pickingMascot && (
