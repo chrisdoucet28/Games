@@ -66,3 +66,20 @@ export const EMPTY_WARDROBE: WardrobeState = { mascot: null, equipped: {}, owned
 export function isAvailable(item: WardrobeItem, w: WardrobeState, earnedBadges: Set<string>): boolean {
   return w.owned.includes(item.id) || (!!item.unlockBadge && earnedBadges.has(item.unlockBadge));
 }
+
+// Where each mascot's head is inside its circle, as percentages of the avatar size, so a hat sits ON the
+// head (x = the centre of the head, top = where the head starts) and glasses land on the eyes (eyes = how
+// far down). Most animals are centred, so the default fits; the table lists the ones that are not.
+export type HeadSpot = { x: number; top: number; eyes: number; tilt?: number };
+export const DEFAULT_HEAD: HeadSpot = { x: 50, top: 30, eyes: 48 };
+export const MASCOT_HEAD: Record<string, HeadSpot> = {
+  "🦄": { x: 43, top: 30, eyes: 47, tilt: -14 },
+  "🐉": { x: 42, top: 33, eyes: 50, tilt: -10 },
+  "🦖": { x: 44, top: 32, eyes: 49 },
+  "🐢": { x: 40, top: 40, eyes: 56 },
+  "🦈": { x: 46, top: 30, eyes: 50 },
+  "🍕": { x: 50, top: 30, eyes: 52 },
+};
+export function headFor(mascot: string): HeadSpot {
+  return MASCOT_HEAD[mascot] ?? DEFAULT_HEAD;
+}
