@@ -275,6 +275,74 @@ function CpuCorrectRevealCard({ team, text }: { team: GameProps["teams"][number]
 // A wanted poster for an open (or being-fixed) bounty. `claimableTeams` already has the exclusion
 // rule (and the solo-play fallback) baked in by the caller — this component just renders whatever
 // list it's handed.
+// Word-level diff for the recap's teacher edit: marks each word of `fixed` that isn't part of the
+// longest run of words it shares, in order, with `original` — i.e. what the teacher changed.
+function markChangedWords(original: string, fixed: string): { word: string; changed: boolean }[] {
+  const a = original.split(/\s+/).filter(Boolean);
+  const b = fixed.split(/\s+/).filter(Boolean);
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out: { word: string; changed: boolean }[] = [];
+  let i = 0, j = 0;
+  while (j < b.length) {
+    if (i < a.length && a[i] === b[j]) { out.push({ word: b[j], changed: false }); i++; j++; }
+    else if (i < a.length && dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else { out.push({ word: b[j], changed: true }); j++; }
+  }
+  return out;
+}
+
+// Round recap only, screen only — the teacher's own corrected version of a sentence that went
+// wrong, typed live in front of the class so they can talk through the differences (teacher
+// request, 2026-12-17). Starts from the student's own first try so only the wrong words need
+// changing, and highlights every word that changed. Never scored and never saved: it lives only
+// as long as this recap card (the next round starts with a fresh recap).
+function RecapTeacherEdit({ firstTry }: { firstTry: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  if (draft === null && shown === null) {
+    return (
+      <button onClick={() => setDraft(firstTry)} className="bb-btn" style={{ marginTop: "8px", display: "inline-flex", alignItems: "center", gap: "5px", background: "#FFFFFF", color: "#92400E", border: "2px solid #D97706", borderRadius: "10px", padding: "6px 10px", fontSize: "12px", fontWeight: "800", cursor: "pointer" }}>
+        <Icon name="pencil" size={12} /> Write the correct version
+      </button>
+    );
+  }
+  if (draft !== null) {
+    return (
+      <div style={{ marginTop: "8px" }}>
+        <div style={{ fontSize: "10px", fontWeight: "800", color: "#1E3A8A", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>Teacher's version</div>
+        <textarea
+          value={draft}
+          autoFocus
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && draft.trim()) { e.preventDefault(); setShown(draft.trim()); setDraft(null); } }}
+          rows={3}
+          style={{ width: "100%", boxSizing: "border-box", border: "2px solid #3B82F6", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "700", fontFamily: "inherit", color: "#1E3A8A", resize: "vertical" }}
+        />
+        <div style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
+          <button onClick={() => { if (draft.trim()) { setShown(draft.trim()); setDraft(null); } }} disabled={!draft.trim()} className="bb-btn" style={{ background: "#3B82F6", color: "white", border: "2px solid #1A1A2E", borderRadius: "8px", padding: "5px 10px", fontSize: "12px", fontWeight: "800", cursor: draft.trim() ? "pointer" : "default", opacity: draft.trim() ? 1 : 0.5 }}>Show it</button>
+          <button onClick={() => setDraft(null)} className="bb-btn" style={{ background: "none", border: "none", color: "#6B7280", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: "8px" }}>
+      <div style={{ fontSize: "10px", fontWeight: "800", color: "#1E3A8A", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
+        <Icon name="pencil" size={10} /> Teacher's version
+      </div>
+      <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#1E3A8A", lineHeight: 1.5 }}>
+        "{markChangedWords(firstTry, shown!).map((w, k) => (
+          <span key={k}>{k > 0 ? " " : ""}{w.changed ? <mark style={{ background: "#FDE68A", color: "#1E3A8A", borderRadius: "3px", padding: "0 2px" }}>{w.word}</mark> : w.word}</span>
+        ))}"
+      </div>
+      <button onClick={() => { setDraft(shown); setShown(null); }} className="bb-btn" style={{ background: "none", border: "none", color: "#6B7280", fontSize: "11px", fontWeight: "700", cursor: "pointer", textDecoration: "underline", marginTop: "2px" }}>Edit</button>
+    </div>
+  );
+}
+
 function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPostFix, onCorrect, onWrong, onReveal, cpuSteal, isCpuFixing, humanExcluded }: {
   bounty: Bounty;
   team: GameProps["teams"][number] | undefined; // the claiming team, once claimed
@@ -1134,6 +1202,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                       )}
                     </>
                   )}
+                  {r.originalWrongText && <RecapTeacherEdit firstTry={r.originalWrongText.replace(/^'(.*)'$/, "$1")} />}
                 </div>
               );
             })}
