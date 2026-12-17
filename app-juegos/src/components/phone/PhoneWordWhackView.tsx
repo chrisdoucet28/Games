@@ -9,7 +9,9 @@ type Props = {
   teamId: string | number;
   deviceId: string;
   onTurnReport: (payload: WhackTurnReportPayload) => void;
-  onTurnClock?: (payload: WhackTurnClockPayload) => void;
+  // Required, so every screen that shows this view has to wire it up — the shared screen's
+  // countdown only moves when it hears this.
+  onTurnClock: (payload: WhackTurnClockPayload) => void;
 };
 
 // How often the playing phone re-tells the screen how far into the turn it is — the screen lines
