@@ -738,6 +738,9 @@ export type Bounty = {
   // ever actually submitted an approved fix. Lets the round recap show this honestly (never as if
   // it were a real student submission) instead of silently treating it like any other resolved one.
   revealed?: boolean;
+  // Solo only — true when the CPU won this bounty. The CPU never writes a real fix for a student's
+  // own sentence, so the recap shows the round's model answer for it, labeled as such.
+  cpuFixed?: boolean;
 };
 
 export type BountyBoardStatePayload = {

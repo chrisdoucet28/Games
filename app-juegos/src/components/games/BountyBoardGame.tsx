@@ -100,6 +100,11 @@ type RoundRecapEntry = {
   // "finalText always got a real Correct click" invariant honest by saying so in the UI instead of
   // quietly breaking it.
   revealed?: boolean;
+  // True when the CPU (solo) won this bounty. The CPU never types a real fix for a student's own
+  // sentence (no answer key exists for freely-typed text), so there is no corrected version of
+  // the student's sentence to show — finalText is then the round's own model answer instead,
+  // labeled as such, never the student's unchanged wrong sentence passed off as a "final version".
+  cpuFixed?: boolean;
 };
 
 const STYLE_TAG = (
@@ -580,15 +585,19 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
         const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
         resolveRoundWrong(cpuId, item.question);
       } else {
-        resolveRoundCorrect(cpuId);
         // Reuses a random item's real `answer` (the fixed sentence), not the same item the wrong
-        // branch would have used — this is a genuinely correct sentence, never fabricated. Skipped
-        // entirely if the topic has no "correct grammar mistakes" content, same graceful fallback
-        // as the wrong branch above.
-        if (cgmPool.length > 0) {
-          const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
+        // branch would have used — this is a genuinely correct sentence, never fabricated. Falls
+        // back to the round prompt's own model answer if the topic has no "correct grammar
+        // mistakes" content. The text is also written into the CPU's own round entry: the recap
+        // reads entry text, and leaving it "" is what showed the CPU's card as an empty quote.
+        const cpuText = cgmPool.length > 0
+          ? cgmPool[Math.floor(Math.random() * cgmPool.length)].answer
+          : (currentPrompt?.answer ?? "");
+        setRoundEntries(prev => prev.map(e => (e.teamId === cpuId ? { ...e, text: cpuText } : e)));
+        resolveRoundCorrect(cpuId);
+        if (cpuText) {
           const key = cpuCorrectRevealIdRef.current++;
-          setCpuCorrectReveal({ text: item.answer, key });
+          setCpuCorrectReveal({ text: cpuText, key });
           setTimeout(() => setCpuCorrectReveal(prev => (prev?.key === key ? null : prev)), CPU_CORRECT_REVEAL_MS);
         }
       }
@@ -685,7 +694,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     if (!bounty) return;
     updateScore(cpuId, bounty.value);
     setGameScoreByTeam(prev => ({ ...prev, [cpuId]: (prev[cpuId] ?? 0) + bounty.value }));
-    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true } : b)));
+    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true, cpuFixed: true } : b)));
     setRoundEntries(prev => prev.map(e => (e.teamId === bounty.originalTeamId ? { ...e, resolved: true } : e)));
     playSound("bounty");
     pushBanner(<><Icon name="robot" size={14} /> CPU fixed it! +{bounty.value} pts</>, "wrong");
@@ -775,6 +784,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
       const bounty = bounties.find(b => b.originalTeamId === e.teamId);
       if (!bounty) return { teamId: e.teamId, finalText: e.text };
       if (bounty.revealed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? bounty.wrongText, originalWrongText: bounty.originalWrongText, revealed: true };
+      if (bounty.cpuFixed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? "", originalWrongText: bounty.originalWrongText, cpuFixed: true };
       return { teamId: e.teamId, finalText: bounty.fixText ?? bounty.wrongText, originalWrongText: bounty.originalWrongText };
     });
 
@@ -1084,6 +1094,23 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                         "{r.finalText}"
                       </div>
                     </>
+                  ) : r.cpuFixed ? (
+                    <>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
+                      <div style={{ background: "#FEF2F2", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", marginBottom: "8px", fontSize: "12px", fontWeight: "600", color: "#7F1D1D", textDecoration: "line-through" }}>
+                        "{r.originalWrongText}"
+                      </div>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
+                        <Icon name="robot" size={10} /> The CPU fixed it — a model answer
+                      </div>
+                      {r.finalText ? (
+                        <div style={{ background: "#FFFBEB", border: "1px dashed #FCD34D", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#92400E" }}>
+                          "{r.finalText}"
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E" }}>Talk through how to fix it together.</div>
+                      )}
+                    </>
                   ) : r.originalWrongText ? (
                     <>
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
@@ -1100,9 +1127,11 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#166534", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
                         <Icon name="check" size={10} /> Got it first try
                       </div>
-                      <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#166534" }}>
-                        "{r.finalText}"
-                      </div>
+                      {r.finalText && (
+                        <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#166534" }}>
+                          "{r.finalText}"
+                        </div>
+                      )}
                     </>
                   )}
                 </div>
