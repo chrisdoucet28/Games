@@ -1,70 +1,116 @@
 import { useEffect, useRef, useState } from "react";
 import { TeamIcon, MascotSprite } from "../shared/TeamIcon";
-import type { WhackStatePayload, WhackTurnReportPayload } from "../../lib/liveSession";
+import type { WhackStatePayload, WhackTurnReportPayload, WhackTurnClockPayload } from "../../lib/liveSession";
 import { useMoleGame, TOTAL_HOLES } from "../../hooks/useMoleGame";
-import { useTurnTimer } from "../../hooks/useTurnTimer";
+import { useTurnClock } from "../../hooks/useTurnClock";
 
 type Props = {
   state: WhackStatePayload;
   teamId: string | number;
   deviceId: string;
   onTurnReport: (payload: WhackTurnReportPayload) => void;
+  onTurnClock?: (payload: WhackTurnClockPayload) => void;
 };
+
+// How often the playing phone re-tells the screen how far into the turn it is — the screen lines
+// its big countdown up with each one, so even a lost message only leaves it off for a few seconds.
+const CLOCK_SYNC_MS = 3000;
+
+// Sideways = the viewport is wider than it is tall. Checked straight from the window size (plus
+// the orientation media query) on every resize/orientation event, rather than trusting
+// orientation-change events alone, which some in-app browsers never fire.
+function readLandscape(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth > window.innerHeight || window.matchMedia("(orientation: landscape)").matches;
+}
+
+// The turn's start moment is kept in sessionStorage too, so reloading the page mid-turn picks the
+// SAME clock back up instead of handing the student a fresh 90s.
+type SavedTurn = { startedAt: number; result?: { score: number; combo: number } };
+const turnStorageKey = (deviceId: string, turnId: string) => `ww-turn:${deviceId}:${turnId}`;
+function loadSavedTurn(deviceId: string, turnId: string): SavedTurn | null {
+  try {
+    const raw = sessionStorage.getItem(turnStorageKey(deviceId, turnId));
+    return raw ? (JSON.parse(raw) as SavedTurn) : null;
+  } catch { return null; }
+}
+function saveTurn(deviceId: string, turnId: string, value: SavedTurn) {
+  try { sessionStorage.setItem(turnStorageKey(deviceId, turnId), JSON.stringify(value)); } catch { /* private mode etc. */ }
+}
 
 // The active team's phone runs the entire mole-spawn/duck/hit loop locally (useMoleGame — the
 // same hook the teacher's screen uses in screen mode) so tapping feels instant, with zero network
-// round-trip in the loop itself. It only ever talks back once per turn, when its own local 90s
-// timer runs out. Every other phone (and the shared screen) just shows a live scoreboard while
-// waiting — no mole content is mirrored anywhere else, deliberately, to avoid a second, harder
-// sync problem for no real benefit (nobody watching can act on it anyway).
+// round-trip in the loop itself. It reports its score once, when its turn clock runs out, and
+// meanwhile tells the screen how far into the turn it is (turnClock) so the screen's countdown
+// shows the same number. Every other phone (and the shared screen) just shows a live scoreboard
+// while waiting — no mole content is mirrored anywhere else.
+//
+// The turn clock starts the first moment the phone is sideways, and only then. From that moment
+// it's one fixed start time (useTurnClock): turning the phone back upright, rotating again,
+// re-rendering or even reloading the page can't pause, restart or extend it.
 //
 // Checking activeDeviceId (not just activeTeamId) matters whenever a team has more than one phone
-// connected: without it, EVERY one of that team's phones would independently believe it's their
-// turn, each run its own full round, and the screen would add every report it got together —
-// stacking the team's score instead of counting it once. Only the ONE device the screen actually
-// picked sees isMyTurn; the rest of the team spectates like any other team would.
-export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport }: Props) {
+// connected: only the ONE device the screen actually picked sees isMyTurn; the rest of the team
+// spectates like any other team would.
+export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTurnClock }: Props) {
   const isMyTurn = state.phase === "turn" && state.activeTeamId === teamId && state.activeDeviceId === deviceId;
   const team = state.roster.find(t => t.id === teamId);
+  const turnId = state.turnId ?? `${state.startRoundIdx}-${String(state.activeTeamId)}`;
 
-  // Flips once this phone has already reported its turn's result, so it shows a "nice work" card
-  // instead of a dead mole grid while waiting for the screen to broadcast the next team's turn.
-  const [reported, setReported] = useState(false);
-  const [lastResult, setLastResult] = useState<{ score: number; combo: number } | null>(null);
-
-  // The 3-column mole grid has real breathing room in landscape that it doesn't in portrait —
-  // prompted once per turn, not just once ever, since a student might rotate back between turns.
-  // A student whose device doesn't fire orientation-change events (some in-app browsers) isn't
-  // stuck behind it — "Continue in portrait" always gets them straight into the game.
-  const [isPortrait, setIsPortrait] = useState(() => window.matchMedia("(orientation: portrait)").matches);
-  const [rotateDismissed, setRotateDismissed] = useState(false);
-
+  const [isLandscape, setIsLandscape] = useState(readLandscape);
   useEffect(() => {
-    const mq = window.matchMedia("(orientation: portrait)");
-    const handler = () => setIsPortrait(mq.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
+    const update = () => setIsLandscape(readLandscape());
+    const mq = window.matchMedia("(orientation: landscape)");
+    mq.addEventListener("change", update);
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      mq.removeEventListener("change", update);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
   }, []);
 
+  // Per-turn state, tagged with the turn it belongs to so a value left over from an earlier turn
+  // can never leak into a new one (it's simply ignored until the new turn's own state is loaded).
+  // `startedAt` stays null until the student first turns the phone sideways during their turn.
+  // `result` is set once this phone has reported its score, so it shows a "nice work" card
+  // instead of a dead mole grid until the screen broadcasts the next turn — kept up even after
+  // the screen's turn-end broadcast clears activeTeamId, since the turnId only changes once a
+  // genuinely new turn starts.
+  type TurnState = { turnId: string; startedAt: number | null; result: { score: number; combo: number } | null };
+  const [turnState, setTurnState] = useState<TurnState>(() => {
+    const saved = loadSavedTurn(deviceId, turnId);
+    return { turnId, startedAt: saved?.startedAt ?? null, result: saved?.result ?? null };
+  });
   useEffect(() => {
-    // A fresh turn for this team (new startRoundIdx) means the previous "reported" flag no longer
-    // applies — without this a team's second turn (round 2) would never show its own mole grid.
-    setReported(false);
-    setRotateDismissed(false);
-  }, [state.startRoundIdx, state.activeTeamId]);
+    if (turnState.turnId === turnId) return;
+    const saved = loadSavedTurn(deviceId, turnId);
+    setTurnState({ turnId, startedAt: saved?.startedAt ?? null, result: saved?.result ?? null });
+  }, [turnId, deviceId, turnState.turnId]);
+  const current = turnState.turnId === turnId ? turnState : { turnId, startedAt: null, result: null };
+  const startedAt = current.startedAt;
+  const reported = current.result !== null;
+  const lastResult = current.result;
 
-  // Held off entirely while the rotate prompt is showing, so a team doesn't lose real seconds off
-  // their 90s just for fumbling to turn their phone — the clock only starts once they've rotated
-  // (or explicitly chosen to continue in portrait).
-  const showRotatePrompt = isMyTurn && !reported && isPortrait && !rotateDismissed;
-  const gameplayActive = isMyTurn && !reported && !showRotatePrompt;
+  // The one and only place a turn clock starts: this phone's turn, not yet started, and sideways.
+  useEffect(() => {
+    if (!isMyTurn || reported || startedAt !== null || !isLandscape || turnState.turnId !== turnId) return;
+    const now = Date.now();
+    setTurnState({ turnId, startedAt: now, result: null });
+    saveTurn(deviceId, turnId, { startedAt: now });
+  }, [isMyTurn, reported, startedAt, isLandscape, deviceId, turnId, turnState.turnId]);
+
+  const showRotatePrompt = isMyTurn && !reported && startedAt === null;
+  const gameplayActive = isMyTurn && !reported && startedAt !== null;
 
   const turnTimeLeftRef = useRef(state.turnSeconds);
 
   const handleTurnEnd = () => {
-    if (reported) return;
-    setReported(true);
-    setLastResult({ score: game.turnScore, combo: game.bestCombo });
+    if (reported || !isMyTurn) return;
+    const result = { score: game.turnScore, combo: game.bestCombo };
+    setTurnState({ turnId, startedAt, result });
+    if (startedAt !== null) saveTurn(deviceId, turnId, { startedAt, result });
     onTurnReport({
       teamId,
       deviceId,
@@ -75,15 +121,26 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport }: Pr
     });
   };
 
-  const { timeLeft } = useTurnTimer(state.turnSeconds, gameplayActive, handleTurnEnd, state.startRoundIdx);
+  const { timeLeft } = useTurnClock(state.turnSeconds, gameplayActive ? startedAt : null, handleTurnEnd);
   useEffect(() => { turnTimeLeftRef.current = timeLeft; }, [timeLeft]);
+
+  // Keeps the shared screen's countdown on the same number as this phone's.
+  const onTurnClockRef = useRef(onTurnClock);
+  useEffect(() => { onTurnClockRef.current = onTurnClock; }, [onTurnClock]);
+  useEffect(() => {
+    if (!gameplayActive || startedAt === null) return;
+    const send = () => onTurnClockRef.current?.({ teamId, deviceId, turnId, elapsedMs: Date.now() - startedAt });
+    send();
+    const id = setInterval(send, CLOCK_SYNC_MS);
+    return () => clearInterval(id);
+  }, [gameplayActive, startedAt, teamId, deviceId, turnId]);
 
   const game = useMoleGame({
     pool: state.pool,
     difficulty: state.difficulty,
     startRoundIdx: state.startRoundIdx,
     active: gameplayActive,
-    resetKey: state.startRoundIdx,
+    resetKey: turnId,
     turnTimeLeftRef,
   });
 
@@ -145,15 +202,9 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport }: Pr
         <style>{`@keyframes wwRotatePhone{0%,15%{transform:rotate(0deg)}45%,65%{transform:rotate(-90deg)}85%,100%{transform:rotate(-90deg)}}`}</style>
         <div style={{ fontSize: "56px", marginBottom: "18px", display: "inline-block", animation: "wwRotatePhone 2.2s ease-in-out infinite" }}>📱</div>
         <div style={{ fontWeight: "900", fontSize: "20px", color: "#BEF264", marginBottom: "8px" }}>Turn your phone sideways!</div>
-        <div style={{ fontSize: "14px", color: "#D9F99D", lineHeight: 1.6, marginBottom: "22px" }}>
-          The game looks best in landscape — rotate your phone to see the full mole grid before your turn starts.
+        <div style={{ fontSize: "14px", color: "#D9F99D", lineHeight: 1.6 }}>
+          Your {state.turnSeconds} seconds start the moment your phone is sideways.
         </div>
-        <button
-          onClick={() => setRotateDismissed(true)}
-          style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "13px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}
-        >
-          Continue in portrait
-        </button>
       </div>
     );
   }

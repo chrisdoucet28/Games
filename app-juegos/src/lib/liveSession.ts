@@ -199,6 +199,10 @@ export type WhackStatePayload = {
   // team's turns actually take turns too, not just its people. Null whenever nobody's playing yet.
   activeDeviceId: string | null;
   startRoundIdx: number;
+  // Names one specific turn (round + team) — the phone keys its turn clock on this, so a fresh
+  // turn always gets a fresh clock and the same turn never does. Optional only so an older
+  // screen build's broadcasts still parse.
+  turnId?: string;
   scores: Record<string, number>;
   connectedTeamIds: (string | number)[];
   // Only populated once phase is "review"/"final" — every question that came up this game, for
@@ -219,6 +223,18 @@ export type WhackTurnReportPayload = {
   bestCombo: number;
   endRoundIdx: number;
   playedRounds: ParsedMCQ[];
+};
+
+// Broadcast phone -> teacher's screen while a phone-driven turn is running: once the moment the
+// student turns the phone sideways (which is what starts their turn clock), then every few seconds
+// until the turn ends. Carries how long ago the turn started by the PHONE's own clock, not a
+// timestamp, so the screen can line its big countdown up with the phone's without the two
+// devices' clocks having to agree. The repeats let the screen catch up if one message is lost.
+export type WhackTurnClockPayload = {
+  teamId: string | number;
+  deviceId: string;
+  turnId: string;
+  elapsedMs: number;
 };
 
 function whackChannelName(code: string): string {
