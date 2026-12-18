@@ -25,6 +25,7 @@ import {
   PRACTICE_TITLE, PRACTICE_DESCRIPTION, ABOUT_TITLE, ABOUT_DESCRIPTION,
   lessonTitle, lessonDescription, lessonJsonLd, lessonPath, kindForFocus,
 } from "../src/lib/seo.ts";
+import { OUR_STORY, OUR_STORY_HEADING, OUR_STORY_SIGNATURE } from "../src/data/ourStory.ts";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(ROOT, "dist");
@@ -150,14 +151,50 @@ function homeBody(): string {
     <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>`);
 }
 
+// /about and /practice used to get only `simple()` below: a title and one line, about 30 words,
+// which Ahrefs' Site Audit flagged as "Low word count" (Dec 2026). They now carry the real page:
+// the full story (same words as OurStoryScreen, from data/ourStory.ts), and how the quiz works
+// plus every topic it covers.
+function aboutBody(): string {
+  return wrap(`
+    ${crumbs([{ name: "ClassCade", href: "/" }, { name: "Our Story" }])}
+    <h1>Our Story</h1>
+    <p>${esc(ABOUT_DESCRIPTION)}</p>
+    <h2>${esc(OUR_STORY_HEADING)}</h2>
+    ${OUR_STORY.map(p => (p.callout ? `<blockquote><p>${esc(p.text)}</p></blockquote>` : `<p>${esc(p.text)}</p>`)).join("\n    ")}
+    <p><strong>${esc(OUR_STORY_SIGNATURE)}</strong></p>
+    <p><a href="/">Try the ${GAME_MODES.length} free ESL games</a> · <a href="/learn">Browse ${LESSON_TOPICS.length} free lessons</a></p>`);
+}
+
+// Facts here must match PracticeScreen.tsx: level + focus filters, 10/15/25 questions per round,
+// no account needed. If the quiz changes how it works, update this text too.
+function practiceBody(): string {
+  return wrap(`
+    ${crumbs([{ name: "ClassCade", href: "/" }, { name: "Free English Practice Quiz" }])}
+    <h1>Free English Practice Quiz</h1>
+    <p>${esc(PRACTICE_DESCRIPTION)}</p>
+    <h2>How it works</h2>
+    <ul>
+      <li>Pick your level, from A1 beginner to C1 advanced, and choose grammar, vocabulary or themes.</li>
+      <li>Choose one or more topics. You can search by name.</li>
+      <li>Pick how many questions you want in a round: 10, 15 or 25.</li>
+      <li>Answer each question and check yourself straight away. When you finish, start another round any time.</li>
+    </ul>
+    <p>You don't need an account, and it works on any phone, tablet or computer.</p>
+    <h2>Topics you can practice</h2>
+    <p>The quiz covers the same ${LESSON_TOPICS.length} topics as ClassCade's classroom games. Every topic has a free lesson with clear rules, examples and common mistakes, so you can read it first and then test yourself.</p>
+    ${lessonDirectory()}
+    <p><a href="/learn">All free ESL lessons</a> · <a href="/">ClassCade games for teachers</a></p>`);
+}
+
 const simple = (description: string, h1: string) =>
   wrap(`${crumbs([{ name: "ClassCade", href: "/" }, { name: h1 }])}<h1>${esc(h1)}</h1><p>${esc(description)}</p><p><a href="/">Go to ClassCade</a></p>`);
 
 const pages: Page[] = [
   { route: "/", title: HOME_TITLE, description: homeDescription(), body: homeBody(), jsonLd: homeJsonLd() },
   { route: "/learn", title: LEARN_TITLE, description: LEARN_DESCRIPTION, body: learnIndexBody(), jsonLd: learnIndexJsonLd() },
-  { route: "/practice", title: PRACTICE_TITLE, description: PRACTICE_DESCRIPTION, body: simple(PRACTICE_DESCRIPTION, "Free English Practice Quiz"), jsonLd: [] },
-  { route: "/about", title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, body: simple(ABOUT_DESCRIPTION, "Our Story"), jsonLd: [] },
+  { route: "/practice", title: PRACTICE_TITLE, description: PRACTICE_DESCRIPTION, body: practiceBody(), jsonLd: [] },
+  { route: "/about", title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, body: aboutBody(), jsonLd: [] },
   { route: "/privacy", title: "Privacy Policy - ClassCade", description: "The privacy policy for ClassCade, the free classroom game website for English teachers: what data is collected and how it is used.", body: simple("The privacy policy for ClassCade, the free classroom game website for English teachers.", "Privacy Policy"), jsonLd: [] },
   { route: "/terms", title: "Terms of Service - ClassCade", description: "The terms of service for ClassCade, the free classroom game website for English teachers: accounts, plans and billing, your content, and ending your account.", body: simple("The terms of service for using ClassCade, the free classroom game website for English teachers.", "Terms of Service"), jsonLd: [] },
   ...LESSON_TOPICS.map<Page>(t => ({
