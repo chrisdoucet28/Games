@@ -145,6 +145,12 @@ function validateSpySnapshot(raw: unknown, teamCount: number, roundCount: number
   };
 }
 
+function spyTopicExplanation(round: SpyRound, spyRound: SpyRound, samePair: boolean): string {
+  return samePair
+    ? round.explanation ?? ""
+    : `Crewmates talked about ${round.crewmateTopic}. The spy talked about ${spyRound.spyTopic}.`;
+}
+
 export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const DISCUSS_SECONDS = 120;
   // Solo play makes the teacher the second live participant — Spy Among Us already has a
@@ -378,7 +384,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             crewmatePrompt: currentRound.crewmatePrompt ?? "",
             spyTopic: currentSpyRound?.spyTopic ?? currentRound.spyTopic ?? "",
             spyPrompt: currentSpyRound?.spyPrompt ?? currentRound.spyPrompt ?? "",
-            explanation: currentRound.explanation ?? "",
+            explanation: spyTopicExplanation(currentRound, currentSpyRound ?? currentRound, spyRiRef.current === riRef.current),
             spyGuess: spyGuessRef.current,
           }
         : null;
@@ -518,6 +524,13 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
       if (freshSpyId !== undefined) setTimesWasSpy({ [freshSpyId]: 1 });
       setSpeakOrder([...teams]);
       setRollDice(teams.map(() => null));
+      // spyRi was drawn at mount too, while `teams` was still the 2 real teams — so a separate
+      // same-topic round was picked for the spy (the 1v1 rule). Once the teacher has joined as a
+      // 3rd player that draw must go, or round 1's spy gets one prompt while the reveal and "The
+      // difference" describe the authored pair (caught live: phone said "Cleaning", screen said
+      // "Next Week"). Re-drawn here with the final team count; for 3 players this is just `ri`.
+      usedSpyRisRef.current.clear();
+      setSpyRi(pickSpyRi(ri));
     }
     enterRoundStartPhase();
   };
@@ -533,6 +546,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
 
   // The round the spy's own prompt/topic come from — identical to `round` except in 2-team games.
   const spyRound = (questions[spyRi] as SpyRound | undefined) ?? round;
+  // round.explanation describes the authored crew/spy pair — only true when the spy's round is
+  // that same round. Shared by the screen's reveal and the phones' reveal so they never differ.
+  const revealExplanation = spyTopicExplanation(round, spyRound, spyRi === ri);
   const spyTeam = teams[spyTeamIdx];
   const peekTeam = teams[peekIdx];
   const speakTeam = speakOrder[speakIdx] ?? speakOrder[0] ?? teams[0];
@@ -1618,8 +1634,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               </div>
               <div style={{ background: "#7F1D1D", border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "12px", padding: "14px" }}>
                 <div style={{ fontWeight: "800", fontSize: "12px", color: "#FCA5A5", marginBottom: "8px" }}>SPY TOPIC</div>
-                <div style={{ fontWeight: "900", fontSize: "16px", color: "white", marginBottom: "8px" }}>{round.spyTopic}</div>
-                <div style={{ fontSize: "13px", color: "#FECACA", lineHeight: 1.5, fontStyle: "italic" }}>"{round.spyPrompt}"</div>
+                <div style={{ fontWeight: "900", fontSize: "16px", color: "white", marginBottom: "8px" }}>{spyRound.spyTopic}</div>
+                <div style={{ fontSize: "13px", color: "#FECACA", lineHeight: 1.5, fontStyle: "italic" }}>"{spyRound.spyPrompt}"</div>
               </div>
             </div>
 
@@ -1628,7 +1644,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 <FlagPromptButton gameId="spy" questionData={round} />
               </div>
               <div style={{ fontWeight: "800", fontSize: "13px", color: "#7DD3FC", marginBottom: "4px" }}>The difference</div>
-              <div style={{ color: "#E2E8F0", fontSize: "14px" }}>{round.explanation}</div>
+              <div style={{ color: "#E2E8F0", fontSize: "14px" }}>{revealExplanation}</div>
             </div>
 
             {spyGuess && (
@@ -1868,9 +1884,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             const spyGuessedRight = tp2Guesses[spyPlayer.id] === round.crewmateTopic;
             const crewGuessedRight = tp2Guesses[crewPlayer.id] === spyRound.spyTopic;
             // round.explanation describes the authored crew/spy pair — wrong once the spy's round was drawn independently.
-            const explanation = spyRi === ri
-              ? round.explanation
-              : `Crewmates talked about ${round.crewmateTopic}. The spy talked about ${spyRound.spyTopic}.`;
+            const explanation = revealExplanation;
 
             return (
               <div style={{ position: "relative" }}>
