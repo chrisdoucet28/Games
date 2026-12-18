@@ -43,6 +43,7 @@ import { PhoneJoinPanel } from "./components/shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "./components/shared/PhoneReconnectBadge";
 import { generateSessionCode, openClassSessionChannel, closeChannel, type ClassSessionStatePayload } from "./lib/liveSession";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import { loadTopicLibrary } from "./data/loadTopicLibrary";
 // Code-split: each game only ever needed once a teacher actually picks it, but the plain static
 // imports above put all 15 games (plus everything each one pulls in) into the one shared bundle
 // every visitor downloads before ever seeing a game — most of a 7MB chunk. lazy() defers each
@@ -1330,7 +1331,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     try {
       // The one place this file ever needs the actual question content, not just topic metadata —
       // loaded on demand right here instead of a top-level import (see the import comment above).
-      const { TOPIC_LIBRARY } = await import("./data/topics");
+      const TOPIC_LIBRARY = await loadTopicLibrary();
       const selectedEntries = getSelectedTopicEntries(selectedTopics, TOPIC_LIBRARY);
       if (selectedEntries.length === 0) {
         setLoadError("Topic data not found.");

@@ -5,6 +5,7 @@ import { TOPIC_OPTIONS } from "../../data/topicOptions";
 import type { FeedbackRow, FeedbackStatus } from "../../lib/adminFeedback";
 import { AdminAutoFixActivity } from "./AdminAutoFixActivity";
 import { getArraySections, itemsMatch, primaryText } from "./AdminTopicBrowser";
+import { loadTopicLibrary } from "../../data/loadTopicLibrary";
 
 type Tab = "all" | "flag" | "general" | "pattern";
 
@@ -72,7 +73,7 @@ export function formatQuestionData(data: unknown): string | null {
 async function findTopicByContent(questionData: unknown): Promise<string | null> {
   if (!questionData || typeof questionData !== "object") return null;
   const target = questionData as Record<string, unknown>;
-  const { TOPIC_LIBRARY } = await import("../../data/topics");
+  const TOPIC_LIBRARY = await loadTopicLibrary();
   for (const [topicId, entry] of Object.entries(TOPIC_LIBRARY as Record<string, Record<string, unknown>>)) {
     for (const section of getArraySections(entry)) {
       const arr = entry[section] as unknown[];
