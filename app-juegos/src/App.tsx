@@ -24,6 +24,7 @@ import { RoleChooserScreen } from './components/shared/RoleChooserScreen';
 import { StudentHome } from './components/student/StudentHome';
 import { StudentLanding } from './components/student/StudentLanding';
 import { PhoneFrontDoor } from './components/shared/PhoneFrontDoor';
+import { TeacherPhoneHome } from './components/teacher/TeacherPhoneHome';
 import { AdminScreen } from './components/shared/AdminScreen';
 import { StudentAccountsPausedScreen } from './components/shared/StudentAccountsPausedScreen';
 import { FREE_LAUNCH_ALL_PREMIUM, STUDENT_ACCOUNTS_PAUSED } from './data/constants';
@@ -340,6 +341,10 @@ function AuthenticatedApp() {
   const [teacherSiteOnPhone, setTeacherSiteOnPhone] = useState(false);
   // On a phone the first screen asks "teacher or student?" instead of guessing from the device.
   const [phoneStudentChosen, setPhoneStudentChosen] = useState(false);
+  // A teacher on a phone gets the stripped-down TeacherPhoneHome; "Use the full site" turns that off
+  // for the rest of this browser tab.
+  const [fullSiteOnPhone, setFullSiteOnPhone] = useState(() => { try { return sessionStorage.getItem('classcade.fullSiteOnPhone') === '1'; } catch { return false; } });
+  const useFullSiteOnPhone = () => { try { sessionStorage.setItem('classcade.fullSiteOnPhone', '1'); } catch { /* private mode */ } setFullSiteOnPhone(true); };
   // Someone already signed in who opens /students just gets their own home at "/".
   useEffect(() => {
     if (session && window.location.pathname === '/students') window.history.replaceState(null, '', '/');
@@ -428,6 +433,19 @@ function AuthenticatedApp() {
           />
           <Analytics />
         </>
+      );
+    }
+    if (teacherSiteOnPhone && isPhoneWidth() && !fullSiteOnPhone) {
+      return (
+        <div>
+          <TeacherPhoneHome
+            email={null} theme={DEFAULT_THEME} onThemeChange={() => {}}
+            subscription={FREE_SUBSCRIPTION} onSubscriptionChange={() => {}}
+            onLogin={() => requireAuth("to your account", () => {})} onLogout={() => {}} onFullSite={useFullSiteOnPhone}
+          />
+          {authPromptReason && <AuthPromptModal reason={authPromptReason} onClose={() => { authPromptResumeRef.current = null; setAuthPromptReason(null); }} />}
+          <Analytics />
+        </div>
       );
     }
     // The real app, not a marketing mockup — welcome/topic-select/team-setup/game-select all work
@@ -539,6 +557,21 @@ function AuthenticatedApp() {
         ) : (
           <PlanIntroScreen theme={theme} onSubscriptionChange={setSubscription} onDismiss={() => setPlanIntroSeen(true)} />
         )}
+      </div>
+    );
+  }
+
+  // A logged-in teacher on a phone gets the stripped-down home (unless they chose the full site, or
+  // are mid-way through a checkout return / a deep link into a specific screen).
+  if (effectiveRoleInfo.role === 'teacher' && isPhoneWidth() && !fullSiteOnPhone && !initialScreen) {
+    return (
+      <div>
+        <TeacherPhoneHome
+          email={session.user.email ?? ''} theme={theme} onThemeChange={setTheme}
+          subscription={subscription} onSubscriptionChange={setSubscription}
+          checkoutReturn={checkoutRedirect}
+          onLogin={() => {}} onLogout={() => supabase.auth.signOut()} onFullSite={useFullSiteOnPhone}
+        />
       </div>
     );
   }

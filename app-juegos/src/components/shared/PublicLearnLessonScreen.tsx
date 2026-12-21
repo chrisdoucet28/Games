@@ -17,6 +17,24 @@ type Props = { topicId: string };
 // authenticated-app affordances (print pulls the teacher's org logo via getProfile(); flagging
 // inserts into a Supabase table whose anonymous-insert RLS behavior hasn't been verified, so it's
 // deliberately omitted rather than assumed safe on a logged-out page).
+// Teachers on a phone can't print, but they can send a lesson to their students: uses the phone's own
+// share sheet where there is one, otherwise copies the link.
+function ShareLessonButton({ title }: { title: string }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (typeof navigator.share === "function") { await navigator.share({ title: `${title} | ClassCade`, url }); return; }
+    } catch { return; /* closed the share sheet */ }
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* nothing to do */ }
+  };
+  return (
+    <button type="button" onClick={share} style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#FFFFFF", color: "#0369A1", border: "2px solid #0369A1", borderRadius: "999px", padding: "8px 16px", fontWeight: 800, fontSize: "13.5px", cursor: "pointer", fontFamily: "inherit", margin: "0 0 18px" }}>
+      <Icon name="phone" size={14} /> {copied ? "Link copied" : "Share this lesson"}
+    </button>
+  );
+}
+
 export function PublicLearnLessonScreen({ topicId }: Props) {
   const topic = LESSON_TOPICS.find(t => t.id === topicId);
 
@@ -89,6 +107,8 @@ export function PublicLearnLessonScreen({ topicId }: Props) {
           <span style={{ background: LEVEL_COLOR[topic.meta.level ?? "A2"], color: "white", borderRadius: "999px", padding: "3px 12px", fontSize: "12px", fontWeight: "800" }}>{topic.meta.level}</span>
           <h1 style={{ fontSize: "26px", fontWeight: "900", color: "#0C1E3D", margin: "10px 0 8px" }}>{topic.lesson.title}</h1>
           <p style={{ color: "#4B5563", fontSize: "15px", lineHeight: 1.6, margin: "0 0 20px" }}>{topic.lesson.intro}</p>
+
+          <ShareLessonButton title={topic.lesson.title} />
 
           <TopicDiagram topicId={topic.id} variant="screen" accentColor="#0369A1" />
 
