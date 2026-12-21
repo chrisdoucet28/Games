@@ -443,6 +443,15 @@ handout) with no guarantee they've seen any other specific lesson first.
   analogous double-approval race condition fixed previously in this repo; that fix's approach is
   worth checking first before re-deriving one from scratch.
 
+- **Lesson dates for Google (`src/data/lessonDates.ts`)**: each public lesson page's JSON-LD carries
+  `datePublished`/`dateModified`, read from a generated file. After adding or editing lessons in
+  `lessons.ts`, run `node scripts/update-lesson-dates.js` from `app-juegos/` (needs full git
+  history, not a shallow clone) and commit the regenerated file. A lesson missing from it simply
+  ships without dates, never with a made-up one. Added 2026-12 after Ahrefs' Site Audit flagged
+  "Article page missing machine-readable dates" on all 140 lessons.
+- **About page text lives in `src/data/ourStory.ts`**, shared by `OurStoryScreen.tsx` and the static
+  copy `scripts/prerender.ts` writes for Google. Edit the story there, not in the screen.
+
 ## Git workflow (multiple concurrent focus areas)
 
 Work on this repo is split across parallel conversation threads by concern, each on its own

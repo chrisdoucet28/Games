@@ -100,6 +100,11 @@ type RoundRecapEntry = {
   // "finalText always got a real Correct click" invariant honest by saying so in the UI instead of
   // quietly breaking it.
   revealed?: boolean;
+  // True when the CPU (solo) won this bounty. The CPU never types a real fix for a student's own
+  // sentence (no answer key exists for freely-typed text), so there is no corrected version of
+  // the student's sentence to show — finalText is then the round's own model answer instead,
+  // labeled as such, never the student's unchanged wrong sentence passed off as a "final version".
+  cpuFixed?: boolean;
 };
 
 const STYLE_TAG = (
@@ -270,6 +275,74 @@ function CpuCorrectRevealCard({ team, text }: { team: GameProps["teams"][number]
 // A wanted poster for an open (or being-fixed) bounty. `claimableTeams` already has the exclusion
 // rule (and the solo-play fallback) baked in by the caller — this component just renders whatever
 // list it's handed.
+// Word-level diff for the recap's teacher edit: marks each word of `fixed` that isn't part of the
+// longest run of words it shares, in order, with `original` — i.e. what the teacher changed.
+function markChangedWords(original: string, fixed: string): { word: string; changed: boolean }[] {
+  const a = original.split(/\s+/).filter(Boolean);
+  const b = fixed.split(/\s+/).filter(Boolean);
+  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out: { word: string; changed: boolean }[] = [];
+  let i = 0, j = 0;
+  while (j < b.length) {
+    if (i < a.length && a[i] === b[j]) { out.push({ word: b[j], changed: false }); i++; j++; }
+    else if (i < a.length && dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else { out.push({ word: b[j], changed: true }); j++; }
+  }
+  return out;
+}
+
+// Round recap only, screen only — the teacher's own corrected version of a sentence that went
+// wrong, typed live in front of the class so they can talk through the differences (teacher
+// request, 2026-12-17). Starts from the student's own first try so only the wrong words need
+// changing, and highlights every word that changed. Never scored and never saved: it lives only
+// as long as this recap card (the next round starts with a fresh recap).
+function RecapTeacherEdit({ firstTry }: { firstTry: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  if (draft === null && shown === null) {
+    return (
+      <button onClick={() => setDraft(firstTry)} className="bb-btn" style={{ marginTop: "8px", display: "inline-flex", alignItems: "center", gap: "5px", background: "#FFFFFF", color: "#92400E", border: "2px solid #D97706", borderRadius: "10px", padding: "6px 10px", fontSize: "12px", fontWeight: "800", cursor: "pointer" }}>
+        <Icon name="pencil" size={12} /> Write the correct version
+      </button>
+    );
+  }
+  if (draft !== null) {
+    return (
+      <div style={{ marginTop: "8px" }}>
+        <div style={{ fontSize: "10px", fontWeight: "800", color: "#1E3A8A", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>Teacher's version</div>
+        <textarea
+          value={draft}
+          autoFocus
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && draft.trim()) { e.preventDefault(); setShown(draft.trim()); setDraft(null); } }}
+          rows={3}
+          style={{ width: "100%", boxSizing: "border-box", border: "2px solid #3B82F6", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "700", fontFamily: "inherit", color: "#1E3A8A", resize: "vertical" }}
+        />
+        <div style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
+          <button onClick={() => { if (draft.trim()) { setShown(draft.trim()); setDraft(null); } }} disabled={!draft.trim()} className="bb-btn" style={{ background: "#3B82F6", color: "white", border: "2px solid #1A1A2E", borderRadius: "8px", padding: "5px 10px", fontSize: "12px", fontWeight: "800", cursor: draft.trim() ? "pointer" : "default", opacity: draft.trim() ? 1 : 0.5 }}>Show it</button>
+          <button onClick={() => setDraft(null)} className="bb-btn" style={{ background: "none", border: "none", color: "#6B7280", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: "8px" }}>
+      <div style={{ fontSize: "10px", fontWeight: "800", color: "#1E3A8A", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
+        <Icon name="pencil" size={10} /> Teacher's version
+      </div>
+      <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#1E3A8A", lineHeight: 1.5 }}>
+        "{markChangedWords(firstTry, shown!).map((w, k) => (
+          <span key={k}>{k > 0 ? " " : ""}{w.changed ? <mark style={{ background: "#FDE68A", color: "#1E3A8A", borderRadius: "3px", padding: "0 2px" }}>{w.word}</mark> : w.word}</span>
+        ))}"
+      </div>
+      <button onClick={() => { setDraft(shown); setShown(null); }} className="bb-btn" style={{ background: "none", border: "none", color: "#6B7280", fontSize: "11px", fontWeight: "700", cursor: "pointer", textDecoration: "underline", marginTop: "2px" }}>Edit</button>
+    </div>
+  );
+}
+
 function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPostFix, onCorrect, onWrong, onReveal, cpuSteal, isCpuFixing, humanExcluded }: {
   bounty: Bounty;
   team: GameProps["teams"][number] | undefined; // the claiming team, once claimed
@@ -580,15 +653,19 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
         const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
         resolveRoundWrong(cpuId, item.question);
       } else {
-        resolveRoundCorrect(cpuId);
         // Reuses a random item's real `answer` (the fixed sentence), not the same item the wrong
-        // branch would have used — this is a genuinely correct sentence, never fabricated. Skipped
-        // entirely if the topic has no "correct grammar mistakes" content, same graceful fallback
-        // as the wrong branch above.
-        if (cgmPool.length > 0) {
-          const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
+        // branch would have used — this is a genuinely correct sentence, never fabricated. Falls
+        // back to the round prompt's own model answer if the topic has no "correct grammar
+        // mistakes" content. The text is also written into the CPU's own round entry: the recap
+        // reads entry text, and leaving it "" is what showed the CPU's card as an empty quote.
+        const cpuText = cgmPool.length > 0
+          ? cgmPool[Math.floor(Math.random() * cgmPool.length)].answer
+          : (currentPrompt?.answer ?? "");
+        setRoundEntries(prev => prev.map(e => (e.teamId === cpuId ? { ...e, text: cpuText } : e)));
+        resolveRoundCorrect(cpuId);
+        if (cpuText) {
           const key = cpuCorrectRevealIdRef.current++;
-          setCpuCorrectReveal({ text: item.answer, key });
+          setCpuCorrectReveal({ text: cpuText, key });
           setTimeout(() => setCpuCorrectReveal(prev => (prev?.key === key ? null : prev)), CPU_CORRECT_REVEAL_MS);
         }
       }
@@ -685,7 +762,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     if (!bounty) return;
     updateScore(cpuId, bounty.value);
     setGameScoreByTeam(prev => ({ ...prev, [cpuId]: (prev[cpuId] ?? 0) + bounty.value }));
-    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true } : b)));
+    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true, cpuFixed: true } : b)));
     setRoundEntries(prev => prev.map(e => (e.teamId === bounty.originalTeamId ? { ...e, resolved: true } : e)));
     playSound("bounty");
     pushBanner(<><Icon name="robot" size={14} /> CPU fixed it! +{bounty.value} pts</>, "wrong");
@@ -775,6 +852,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
       const bounty = bounties.find(b => b.originalTeamId === e.teamId);
       if (!bounty) return { teamId: e.teamId, finalText: e.text };
       if (bounty.revealed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? bounty.wrongText, originalWrongText: bounty.originalWrongText, revealed: true };
+      if (bounty.cpuFixed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? "", originalWrongText: bounty.originalWrongText, cpuFixed: true };
       return { teamId: e.teamId, finalText: bounty.fixText ?? bounty.wrongText, originalWrongText: bounty.originalWrongText };
     });
 
@@ -1084,6 +1162,23 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                         "{r.finalText}"
                       </div>
                     </>
+                  ) : r.cpuFixed ? (
+                    <>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
+                      <div style={{ background: "#FEF2F2", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", marginBottom: "8px", fontSize: "12px", fontWeight: "600", color: "#7F1D1D", textDecoration: "line-through" }}>
+                        "{r.originalWrongText}"
+                      </div>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
+                        <Icon name="robot" size={10} /> The CPU fixed it — a model answer
+                      </div>
+                      {r.finalText ? (
+                        <div style={{ background: "#FFFBEB", border: "1px dashed #FCD34D", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#92400E" }}>
+                          "{r.finalText}"
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E" }}>Talk through how to fix it together.</div>
+                      )}
+                    </>
                   ) : r.originalWrongText ? (
                     <>
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
@@ -1100,11 +1195,14 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#166534", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
                         <Icon name="check" size={10} /> Got it first try
                       </div>
-                      <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#166534" }}>
-                        "{r.finalText}"
-                      </div>
+                      {r.finalText && (
+                        <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#166534" }}>
+                          "{r.finalText}"
+                        </div>
+                      )}
                     </>
                   )}
+                  {r.originalWrongText && <RecapTeacherEdit firstTry={r.originalWrongText.replace(/^'(.*)'$/, "$1")} />}
                 </div>
               );
             })}

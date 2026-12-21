@@ -4,7 +4,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
   openAuctionChannel, openSpyChannel, openWhackChannel, openHotSeatChannel, openOrderUpChannel, openRaceTrackChannel, openHillChannel, openBountyBoardChannel, openRelayChannel, openRocketChannel, closeChannel, getDeviceId,
   type AuctionStatePayload, type AuctionBetPayload, type AuctionCorrectionPayload, type SpyStatePayload, type SpyVoteActionPayload,
-  type WhackStatePayload, type WhackTurnReportPayload,
+  type WhackStatePayload, type WhackTurnReportPayload, type WhackTurnClockPayload,
   type HotSeatStatePayload, type HotSeatActionPayload,
   type OrderUpStatePayload, type OrderUpActionPayload,
   type RaceTrackStatePayload, type RaceTrackActionPayload,
@@ -285,6 +285,10 @@ export function PhoneJoinScreen({ code, game }: Props) {
     channelRef.current?.send({ type: "broadcast", event: "turnReport", payload });
   };
 
+  const sendTurnClock = (payload: WhackTurnClockPayload) => {
+    channelRef.current?.send({ type: "broadcast", event: "turnClock", payload });
+  };
+
   const sendSpyVote = (payload: SpyVoteActionPayload) => {
     channelRef.current?.send({ type: "broadcast", event: "action", payload });
   };
@@ -420,7 +424,7 @@ export function PhoneJoinScreen({ code, game }: Props) {
     return <PhoneSpyView state={state as SpyStatePayload} teamId={claimedTeamId} onAction={sendSpyVote} />;
   }
   if (game === "whack") {
-    return <PhoneWordWhackView state={state as WhackStatePayload} teamId={claimedTeamId} deviceId={getDeviceId()} onTurnReport={sendTurnReport} />;
+    return <PhoneWordWhackView state={state as WhackStatePayload} teamId={claimedTeamId} deviceId={getDeviceId()} onTurnReport={sendTurnReport} onTurnClock={sendTurnClock} />;
   }
   if (game === "hotseat") {
     return <PhoneHotSeatView state={state as HotSeatStatePayload} teamId={claimedTeamId} deviceId={getDeviceId()} onAction={sendHotSeatAction} />;

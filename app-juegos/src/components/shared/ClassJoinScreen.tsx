@@ -6,7 +6,7 @@ import {
   type ClassSessionStatePayload,
   openAuctionChannel, openSpyChannel, openWhackChannel, openHotSeatChannel, openOrderUpChannel, openRaceTrackChannel, openHillChannel, openBountyBoardChannel, openRelayChannel, openRocketChannel,
   type AuctionStatePayload, type AuctionBetPayload, type AuctionCorrectionPayload, type SpyStatePayload, type SpyVoteActionPayload,
-  type WhackStatePayload, type WhackTurnReportPayload,
+  type WhackStatePayload, type WhackTurnReportPayload, type WhackTurnClockPayload,
   type HotSeatStatePayload, type HotSeatActionPayload,
   type OrderUpStatePayload, type OrderUpActionPayload,
   type RaceTrackStatePayload, type RaceTrackActionPayload,
@@ -288,6 +288,7 @@ export function ClassJoinScreen({ code }: Props) {
   const sendCorrection = (payload: AuctionCorrectionPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "correction", payload });
   const sendSpyVote = (payload: SpyVoteActionPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "action", payload });
   const sendTurnReport = (payload: WhackTurnReportPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "turnReport", payload });
+  const sendTurnClock = (payload: WhackTurnClockPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "turnClock", payload });
   const sendHotSeatAction = (payload: HotSeatActionPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "action", payload });
   const sendOrderUpAction = (payload: OrderUpActionPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "action", payload });
   const sendRaceTrackAction = (payload: RaceTrackActionPayload) => innerChannelRef.current?.send({ type: "broadcast", event: "action", payload });
@@ -486,7 +487,7 @@ export function ClassJoinScreen({ code }: Props) {
     return <PhoneSpyView state={innerState as SpyStatePayload} teamId={claimedTeamId} onAction={sendSpyVote} />;
   }
   if (activeGame === "whack") {
-    return <PhoneWordWhackView state={innerState as WhackStatePayload} teamId={claimedTeamId} deviceId={getDeviceId()} onTurnReport={sendTurnReport} />;
+    return <PhoneWordWhackView state={innerState as WhackStatePayload} teamId={claimedTeamId} deviceId={getDeviceId()} onTurnReport={sendTurnReport} onTurnClock={sendTurnClock} />;
   }
   if (activeGame === "hotseat") {
     return <PhoneHotSeatView state={innerState as HotSeatStatePayload} teamId={claimedTeamId} deviceId={getDeviceId()} onAction={sendHotSeatAction} />;

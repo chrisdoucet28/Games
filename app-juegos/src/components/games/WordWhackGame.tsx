@@ -4,6 +4,7 @@ import { Icon } from "../shared/Icon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { GameProps } from "../../types";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
+import { useTurnClock } from "../../hooks/useTurnClock";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import {
   useMoleGame, parseChoices, mergeUniqueRounds, DIFFICULTY_OPTIONS, TOTAL_HOLES,
@@ -21,7 +22,7 @@ import { playSound } from "../../lib/sounds";
 import { stopMusic, setMusicGame } from "../../lib/music";
 import {
   generateSessionCode, openWhackChannel, closeChannel,
-  type WhackPhase, type WhackStatePayload, type WhackTurnReportPayload,
+  type WhackPhase, type WhackStatePayload, type WhackTurnReportPayload, type WhackTurnClockPayload,
 } from "../../lib/liveSession";
 
 const GM = GAME_MODES.find(g => g.id === "whack")!;
@@ -101,10 +102,22 @@ function validateWordWhackSnapshot(raw: unknown, teamCount: number): WordWhackSn
 // status card, not a spectacle. Everyone finds out the score the moment that team's phone reports
 // it — but the countdown itself is worth showing big, so the rest of the class watching from
 // across the room can still see how much of that team's turn is left.
-function PhoneTurnSpectator({ activeTeam, timeLeft, totalSeconds }: {
+// Until that team's phone says its turn clock has started (the student turned it sideways), the
+// card says so instead of counting down — the screen's countdown only ever runs off the phone's.
+function PhoneTurnSpectator({ activeTeam, timeLeft, totalSeconds, started }: {
   activeTeam: { name: string; mascot?: string | null; color: { emoji: string; bg: string; dark: string } };
-  timeLeft: number; totalSeconds: number;
+  timeLeft: number; totalSeconds: number; started: boolean;
 }) {
+  if (!started) {
+    return (
+      <div style={{ textAlign: "center", padding: "40px 20px", background: activeTeam.color.dark, border: "3px solid #1A1A2E", boxShadow: "5px 5px 0 #1A1A2E", borderRadius: "16px" }}>
+        <div style={{ fontSize: "40px", marginBottom: "10px" }}><TeamIcon team={activeTeam} size={40} /></div>
+        <div style={{ fontWeight: "900", fontSize: "18px", color: "white", marginBottom: "14px", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="phone" size={16} /> {activeTeam.name}, turn your phone sideways!</div>
+        <div style={{ fontWeight: "900", fontSize: "56px", color: "#BEF264", fontVariantNumeric: "tabular-nums", lineHeight: 1 }}>{totalSeconds}s</div>
+        <div style={{ fontSize: "13px", color: "#D9F99D", marginTop: "14px" }}>The clock starts the moment their phone is sideways.</div>
+      </div>
+    );
+  }
   const timeColor = timeLeft > totalSeconds * 0.5 ? "#BEF264" : timeLeft > totalSeconds * 0.25 ? "#F59E0B" : "#EF4444";
   return (
     <div style={{ textAlign: "center", padding: "40px 20px", background: activeTeam.color.dark, border: "3px solid #1A1A2E", boxShadow: "5px 5px 0 #1A1A2E", borderRadius: "16px" }}>
@@ -293,7 +306,17 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   // Starts at the same moment the phone's own local timer does (both keyed off the same
   // phase === "playing" transition), so the two stay close enough in sync for a shared-screen
   // display with nobody's actual gameplay depending on it down to the second.
-  const { timeLeft: spectatorTimeLeft } = useTurnTimer(TURN_SECONDS, phase === "playing" && turnOwnedByPhoneRef.current, () => {}, `${round}-${teamIdx}`);
+  //
+  // Driven by the phone's own turn clock, not a separate one: the phone tells the screen (turnClock,
+  // see the channel below) how long ago its clock started, and this countdown starts from that same
+  // moment as measured on this screen. It doesn't start at all until the phone's clock does (the
+  // student turning the phone sideways), holds at 0 instead of springing back to full, and is
+  // nudged back in line by each repeat message, so the two numbers match to within about a second.
+  const currentTurnId = `${round}-${teamIdx}`;
+  const [spectatorClock, setSpectatorClock] = useState<{ turnId: string; startedAt: number } | null>(null);
+  const spectatorStartedAt = phase === "playing" && turnOwnedByPhoneRef.current && spectatorClock?.turnId === currentTurnId
+    ? spectatorClock.startedAt : null;
+  const { timeLeft: spectatorTimeLeft } = useTurnClock(TURN_SECONDS, spectatorStartedAt, () => {});
 
   const game = useMoleGame({
     pool, difficulty, startRoundIdx: globalRoundIdxRef.current,
@@ -316,6 +339,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   // same pattern as every other phone-mode game.
   const phaseRef = useRef(phase);
   const teamIdxRef = useRef(teamIdx);
+  const roundRef = useRef(round);
   const finalScoresRef = useRef(finalScores);
   const playedRoundsRef = useRef(playedRounds);
   const connectedTeamIdsRef = useRef<Set<string | number>>(new Set());
@@ -323,9 +347,10 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   useEffect(() => {
     phaseRef.current = phase;
     teamIdxRef.current = teamIdx;
+    roundRef.current = round;
     finalScoresRef.current = finalScores;
     playedRoundsRef.current = playedRounds;
-  }, [phase, teamIdx, finalScores, playedRounds]);
+  }, [phase, teamIdx, round, finalScores, playedRounds]);
 
   // Opens/closes the realtime channel only when phone mode itself is toggled on/off. Bidirectional
   // — unlike Spy Among Us, phones here talk back, but only once per turn (a `turnReport` when
@@ -362,6 +387,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
         activeTeamId,
         activeDeviceId,
         startRoundIdx: globalRoundIdxRef.current,
+        turnId: `${roundRef.current}-${teamIdxRef.current}`,
         scores: Object.fromEntries(teams.map(t => [String(t.id), finalScoresRef.current[t.id] ?? 0])),
         connectedTeamIds: Array.from(connectedTeamIdsRef.current),
         playedRounds: rawPhase === "final" ? playedRoundsRef.current : [],
@@ -395,6 +421,22 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
       setConnectedTeamIds(ids);
       setConnectedDeviceIds(allDeviceIds);
       sendState();
+    });
+
+    // The playing phone's turn clock — see WhackTurnClockPayload. Same "only the device this turn
+    // was handed to, only this turn" checks as turnReport below.
+    channel.on("broadcast", { event: "turnClock" }, ({ payload }) => {
+      const clock = payload as WhackTurnClockPayload;
+      if (phaseRef.current !== "playing") return;
+      if (clock.teamId !== teams[teamIdxRef.current]?.id) return;
+      if (clock.turnId !== `${roundRef.current}-${teamIdxRef.current}`) return;
+      const expectedDevice = activeDeviceByTeamRef.current[String(clock.teamId)];
+      if (expectedDevice && clock.deviceId !== expectedDevice) return;
+      const startedAt = Date.now() - Math.max(0, clock.elapsedMs);
+      // Only moves the screen's start point when it's actually off by a noticeable amount, so
+      // ordinary network wobble doesn't make the big number flicker back and forth.
+      setSpectatorClock(prev => prev && prev.turnId === clock.turnId && Math.abs(prev.startedAt - startedAt) < 700
+        ? prev : { turnId: clock.turnId, startedAt });
     });
 
     channel.on("broadcast", { event: "turnReport" }, ({ payload }) => {
@@ -695,7 +737,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             pastDisconnectGrace && phoneMissingMidTurn ? (
               <DisconnectedTurnOverride activeTeam={activeTeam} onSkip={skipDisconnectedTurn} />
             ) : (
-              <PhoneTurnSpectator activeTeam={activeTeam} timeLeft={spectatorTimeLeft} totalSeconds={TURN_SECONDS} />
+              <PhoneTurnSpectator activeTeam={activeTeam} timeLeft={spectatorTimeLeft} totalSeconds={TURN_SECONDS} started={spectatorStartedAt !== null} />
             )
           ) : (
           <>

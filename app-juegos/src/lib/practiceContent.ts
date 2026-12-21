@@ -1,5 +1,6 @@
 import type { QuestionData } from "../types";
 import { parseChoices } from "../hooks/useMoleGame";
+import { loadTopicLibrary } from "../data/loadTopicLibrary";
 
 // Practice Mode's content-building utility — reads straight from topics.ts's per-topic `questions`
 // and `auctionSentences` arrays, independent of which of the 17 classroom games normally displays
@@ -63,7 +64,7 @@ type LibraryEntry = { questions?: QuestionData[]; auctionSentences?: QuestionDat
 // actually starts — same reasoning as startGame() in LessonGamesGenerator.tsx, keeps it out of the
 // public /practice page's initial bundle.
 export async function getPracticeQuestions(topicIds: string[]): Promise<PracticeItem[]> {
-  const { TOPIC_LIBRARY } = await import("../data/topics");
+  const TOPIC_LIBRARY = await loadTopicLibrary();
   const library = TOPIC_LIBRARY as unknown as Record<string, LibraryEntry>;
 
   const buckets: PracticeItem[][] = topicIds.map(topicId => {

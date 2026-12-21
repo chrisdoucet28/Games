@@ -84,6 +84,7 @@ export function PracticeScreen() {
 
   const [items, setItems] = useState<PracticeItem[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
 
@@ -107,7 +108,18 @@ export function PracticeScreen() {
     roundIdRef.current = crypto.randomUUID();
     // The pool is already shuffled (and interleaved across topics), so the first N is a fair random
     // sample — a session is a quick lesson check, not the topic's entire question bank.
-    const pool = (await getPracticeQuestions(selectedTopics)).slice(0, sessionLength);
+    // If the question bank can't be downloaded (a dropped phone connection, and the one automatic
+    // reload in main.tsx already used up), say so instead of leaving "Loading questions…" up forever.
+    let pool: PracticeItem[];
+    try {
+      pool = (await getPracticeQuestions(selectedTopics)).slice(0, sessionLength);
+    } catch (error) {
+      console.error("Practice questions failed to load", error);
+      setLoadFailed(true);
+      setLoading(false);
+      return;
+    }
+    setLoadFailed(false);
     setItems(pool);
     setCurrentIndex(0);
     setCorrectCount(0);
@@ -199,6 +211,7 @@ export function PracticeScreen() {
         {screen === "quiz" && (
           <PracticeQuiz
             loading={loading}
+            loadFailed={loadFailed}
             items={items}
             currentIndex={currentIndex}
             correctCount={correctCount}
@@ -340,6 +353,7 @@ function chipStyle(active: boolean, activeColor: string): React.CSSProperties {
 
 interface PracticeQuizProps {
   loading: boolean;
+  loadFailed: boolean;
   items: PracticeItem[];
   currentIndex: number;
   correctCount: number;
@@ -348,9 +362,24 @@ interface PracticeQuizProps {
   onBackToPicker: () => void;
 }
 
-function PracticeQuiz({ loading, items, currentIndex, correctCount, onAnswered, onNext, onBackToPicker }: PracticeQuizProps) {
+function PracticeQuiz({ loading, loadFailed, items, currentIndex, correctCount, onAnswered, onNext, onBackToPicker }: PracticeQuizProps) {
   if (loading) {
     return <p style={{ textAlign: "center", color: "#6B7280", fontWeight: 700 }}>Loading questions…</p>;
+  }
+
+  if (loadFailed) {
+    return (
+      <div style={{ textAlign: "center" }}>
+        <p style={{ color: "#6B7280", fontSize: "14px", marginBottom: "16px" }}>
+          The questions didn't load. Check your internet connection and try again.
+          {/* A reload, not another import(): Chrome remembers a failed module download for the rest of
+              the page's life, so asking again without reloading would fail the same way. */}
+        </p>
+        <button onClick={() => window.location.reload()} style={{ background: SKY, color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "14px", fontWeight: 800, cursor: "pointer" }}>
+          Try Again
+        </button>
+      </div>
+    );
   }
 
   if (items.length === 0) {
