@@ -191,6 +191,15 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
 
   // CPU auto-picks a random unrevealed tile on its own turn, after a short "thinking" delay —
   // reuses the exact same pickTile() path a human's click would take.
+  // Depend on `t?.id` (a stable primitive), never on `t` itself -- `t = teams[activeTeam]` comes
+  // from a `teams` array that's rebuilt (new object, same id) every time cpuScore/teacherScore
+  // changes, which includes the very score update a CPU's own mine hit or correct answer makes to
+  // itself. With `t` in the deps, that score update alone made this effect think the turn had
+  // changed and re-arm a brand new timer mid-turn -- on a mine hit specifically, combined with the
+  // boom hold above, a second (and sometimes third) stale timer could end up firing afterJudge/
+  // advance again later, after the player's own next turn had already started, silently resetting
+  // their phase and wiping their selected tile -- the "glitches and resets, forcing a second click"
+  // a teacher reported live. Same fix King of the Hill's analogous CPU effects already use.
   useEffect(() => {
     if (!isSolo || phase !== "pick" || t?.id !== cpuRef.current?.id) return;
     const unrevealed = Array.from({ length: TOTAL }, (_, i) => i).filter(i => !revealed.has(i));
@@ -199,30 +208,34 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
       pickTileRef.current(unrevealed[Math.floor(Math.random() * unrevealed.length)]);
     }, CPU_THINK_MS);
     return () => clearTimeout(timer);
-  }, [isSolo, phase, t, revealed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSolo, phase, t?.id, revealed]);
 
   // Once the CPU has "picked" a tile, resolve it via a tunable random success chance instead of a
   // real sentence and teacher judgment — drives the exact same afterJudge() path a teacher's
-  // Correct/Wrong click would.
+  // Correct/Wrong click would. See the stable-dependency note on the effect above.
   useEffect(() => {
     if (!isSolo || phase !== "speaking" || t?.id !== cpuRef.current?.id) return;
     const timer = setTimeout(() => {
       afterJudgeRef.current(Math.random() < CPU_SUCCESS_CHANCE);
     }, CPU_JUDGE_MS);
     return () => clearTimeout(timer);
-  }, [isSolo, phase, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSolo, phase, t?.id]);
 
   // A teacher picks their own tile for real (the click handler below is already ungated by team
   // identity), but never produces or is judged on a sentence — only the student ever is. There's
   // no real opponent to lose to, so it always resolves as correct; the shared mine risk is still
-  // fully real either way, since a mine hit is independent of this correctness roll.
+  // fully real either way, since a mine hit is independent of this correctness roll. See the
+  // stable-dependency note two effects above.
   useEffect(() => {
     if (!isSolo || phase !== "speaking" || t?.id !== teacherRef.current?.id) return;
     const timer = setTimeout(() => {
       afterJudgeRef.current(true);
     }, CPU_JUDGE_MS);
     return () => clearTimeout(timer);
-  }, [isSolo, phase, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSolo, phase, t?.id]);
 
   useEffect(() => {
     const el = gridScrollRef.current;
@@ -334,6 +347,13 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
   const TILE_H = 58;
   const GAP = 5;
   const selData = selectedTile !== null ? getSentence(selectedTile) : null;
+  // Neither solo opponent ever actually speaks a sentence -- both auto-resolve themselves straight
+  // from "speaking" via their own effects above (CPU_JUDGE_MS later) without ever going through a
+  // real "Teacher judges" click or the judging phase at all. The render below didn't know this and
+  // showed that button (and would have shown the real Correct!/Wrong judging card too, had anyone
+  // actually clicked it) on every one of their turns regardless -- confusing on its own, and once
+  // clicked would have opened a judging screen for a turn nobody actually spoke.
+  const isSoloOpponentTurn = isSolo && (t?.id === cpuRef.current?.id || t?.id === teacherRef.current?.id);
 
   // How to Play video: shared/HowToPlayModal.tsx — if this intro's rules change, the video (Desktop\classcade-videos) needs a re-make.
   if (phase === "intro") {
@@ -492,7 +512,10 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
         </div>
       )}
 
-      {phase === "speaking" && selData && (
+      {/* Boom's own banner above already says everything there is to say about this pick --
+          suppressed here (and in the judging card below) so a mine hit shows ONLY that message,
+          not a lingering judging card/button left over from before the hold started. */}
+      {phase === "speaking" && selData && !boom && !isSoloOpponentTurn && (
         <div style={{ background: "#FDE68A", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "16px", padding: "20px", marginBottom: "14px", textAlign: "center" }}>
           <div style={{ fontSize: "13px", fontWeight: "700", color: "#92400E", marginBottom: "10px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
             {t.name} - Combine these and complete the sentence:
@@ -508,7 +531,16 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
         </div>
       )}
 
-      {phase === "judging" && selData && (
+      {/* The solo opponent (CPU or the "teacher" stand-in) never actually speaks a sentence -- it
+          resolves itself automatically a little after this shows up (see the CPU/teacher
+          "speaking"-phase effects above), so there's nothing here for anyone to click. */}
+      {phase === "speaking" && selData && !boom && isSoloOpponentTurn && (
+        <div style={{ background: "#FDE68A", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "16px", padding: "20px", marginBottom: "14px", textAlign: "center" }}>
+          <div style={{ fontWeight: "800", fontSize: "16px", color: "#92400E" }}><TeamIcon team={t} /> {t.name} is thinking…</div>
+        </div>
+      )}
+
+      {phase === "judging" && selData && !boom && (
         <div style={{ position: "relative", background: "#F8F7FF", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "16px", padding: "20px", marginBottom: "14px", textAlign: "center" }}>
           <div style={{ position: "absolute", top: "10px", right: "10px" }}>
             <FlagPromptButton gameId="minefield" questionData={selData} />
