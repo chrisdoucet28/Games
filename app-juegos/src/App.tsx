@@ -23,6 +23,7 @@ import { PracticeScreen } from './components/shared/PracticeScreen';
 import { RoleChooserScreen } from './components/shared/RoleChooserScreen';
 import { StudentHome } from './components/student/StudentHome';
 import { StudentLanding } from './components/student/StudentLanding';
+import { PhoneFrontDoor } from './components/shared/PhoneFrontDoor';
 import { AdminScreen } from './components/shared/AdminScreen';
 import { StudentAccountsPausedScreen } from './components/shared/StudentAccountsPausedScreen';
 import { FREE_LAUNCH_ALL_PREMIUM, STUDENT_ACCOUNTS_PAUSED } from './data/constants';
@@ -337,6 +338,8 @@ function AuthenticatedApp() {
   // Log in / Sign up page, `teacherSiteOnPhone` is a teacher choosing the full site on a phone.
   const [showStudentAuth, setShowStudentAuth] = useState(false);
   const [teacherSiteOnPhone, setTeacherSiteOnPhone] = useState(false);
+  // On a phone the first screen asks "teacher or student?" instead of guessing from the device.
+  const [phoneStudentChosen, setPhoneStudentChosen] = useState(false);
   // Someone already signed in who opens /students just gets their own home at "/".
   useEffect(() => {
     if (session && window.location.pathname === '/students') window.history.replaceState(null, '', '/');
@@ -404,6 +407,17 @@ function AuthenticatedApp() {
     // too, through the link at the bottom of the student page.
     if (showStudentAuth) {
       return <AuthScreen studentMode onBack={() => setShowStudentAuth(false)} />;
+    }
+    if (window.location.pathname !== '/students' && isPhoneWidth() && !teacherSiteOnPhone && !phoneStudentChosen) {
+      return (
+        <>
+          <PhoneFrontDoor
+            onTeacher={() => setTeacherSiteOnPhone(true)}
+            onStudent={() => { window.history.replaceState(null, '', '/students'); setPhoneStudentChosen(true); }}
+          />
+          <Analytics />
+        </>
+      );
     }
     if (window.location.pathname === '/students' || (isPhoneWidth() && !teacherSiteOnPhone)) {
       return (
