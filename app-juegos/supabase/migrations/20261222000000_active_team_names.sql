@@ -1,0 +1,13 @@
+-- Bug: "Start New Game"/"Resume" auto-loaded EVERY team ever named on a class (11 teams for one
+-- teacher, blowing past the 5-team UI cap) instead of just today's actual lineup. Root cause:
+-- classes.teams is a permanent, ever-growing ledger by design (mergeTeamsForPersist never drops a
+-- name, on purpose -- see lib/classes.ts -- and the leaderboard sync trigger depends on exactly
+-- that to keep every team's entry alive), but hydrateTeamsFromClass/resumeClass wrongly treated
+-- `cls.teams` wholesale as "today's active roster". This column is the fix: a small, ALWAYS-
+-- replaced (never merged) snapshot of just the current session's team names, written by
+-- saveProgress/clearProgress/saveTeams alongside their existing merge-into-teams update, and read
+-- by hydrateTeamsFromClass/resumeClass to know which handful of names (out of the permanent
+-- ledger) were actually playing most recently. classes.teams and the leaderboard trigger are
+-- completely untouched by this migration.
+-- Rollback: supabase/rollbacks/20261222000000_active_team_names.rollback.sql
+alter table public.classes add column active_team_names jsonb;

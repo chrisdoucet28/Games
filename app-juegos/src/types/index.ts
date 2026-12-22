@@ -195,6 +195,14 @@ export interface TeamColor {
     // Every team ever actually played under this class, accumulated automatically — a separate,
     // persistent library `teams` above isn't: `teams` is just the live/current session's set.
     team_roster: TeamRosterEntry[];
+    // Which of `teams` (by name) were actually active in the MOST RECENT session — unlike `teams`
+    // itself (a permanent, ever-growing ledger the leaderboard sync trigger depends on, never
+    // pruned) this is wholesale-replaced on every save, so it's always just today's handful of
+    // names, never the class's whole history. null on a class saved before this field existed.
+    // See hydrateTeamsFromClass/resumeClass in LessonGamesGenerator.tsx for why this exists: they
+    // used to auto-load ALL of `teams` as "today's" lineup, which grew past the 5-team cap for any
+    // class that had ever used more than 5 differently-named teams across its history.
+    active_team_names: string[] | null;
     in_progress: boolean;
     selected_topics: string[] | null;
     selected_game: string | null;
