@@ -152,6 +152,17 @@ type TopicLibraryEntry = {
 
 type MinefieldGridData = NonNullable<TopicLibraryEntry["minefieldGrid"]>;
 
+type UnsavedSession = {
+  teams: Team[];
+  selectedTopics: string[];
+  selectedGame: string;
+  level: string;
+  focus: string;
+  questionsSnapshot: QuestionData[];
+  minefieldGridData: MinefieldGridData | MinefieldGridData[] | null;
+  gameState: unknown;
+};
+
 const realTopicOptions = TOPIC_OPTIONS.filter(o => o.value !== "ai") as TopicOption[];
 
 const shuffle = <T,>(items: T[]) => {
@@ -351,6 +362,24 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     getClass(stored).then(cls => { if (cls) setLastClassCandidate(cls); }).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Local-only safety net for a session that was NEVER linked to a class at all -- a quick "Start
+  // a Game" with no class picked has nowhere in the database to autosave to (see the class-linked
+  // autosave effect further down), so a genuine crash there used to lose everything with zero
+  // recovery (teacher report: a full black screen/browser disappearing mid-class, no class linked).
+  // Mirrors lastClassCandidate's "offer, never auto-apply" UX one section up, but reads/writes a
+  // local JSON snapshot instead of a class row, since there's no class id to key off of here.
+  const UNSAVED_SESSION_STORAGE_KEY = "classcade_unsaved_session";
+  const [unsavedSessionCandidate, setUnsavedSessionCandidate] = useState<UnsavedSession | null>(null);
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(UNSAVED_SESSION_STORAGE_KEY);
+      if (stored) setUnsavedSessionCandidate(JSON.parse(stored));
+    } catch { /* malformed/unavailable storage -- nothing to offer */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const clearUnsavedSession = () => {
+    try { localStorage.removeItem(UNSAVED_SESSION_STORAGE_KEY); } catch { /* ignore */ }
+  };
   // "Class Check-In" — one persistent join code/channel for a whole class-linked sitting, so a
   // student scans once and their phone auto-follows every later game switch (see startGame/
   // handleGameEnd below), instead of re-scanning a fresh per-game code every time. Only ever set
@@ -882,6 +911,33 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     setScreen("game");
   };
 
+  // Same idea as resumeClass above, but for the local-only unlinked-session snapshot (see
+  // unsavedSessionCandidate's own comment) — no class row to re-link, just the raw game state.
+  const resumeUnsavedSession = (snap: UnsavedSession) => {
+    setActiveClassId(null);
+    setActiveClassName(null);
+    setTeams(snap.teams);
+    setSelectedTopics(snap.selectedTopics);
+    setLevel(snap.level);
+    setFocus(snap.focus);
+    const matchedGame = GAME_MODES.find(g => g.id === snap.selectedGame) ?? null;
+    setSelectedGame(matchedGame);
+    setQuestions(snap.questionsSnapshot);
+    setMinefieldGridData(snap.minefieldGridData);
+    setResumeGameState(snap.gameState ?? null);
+    setUnsavedSessionCandidate(null);
+    clearUnsavedSession();
+    // Same dead-end guard as resumeClass: a renamed/retired game still lands with teams/topics
+    // loaded and a clear way forward instead of a blank "game" screen.
+    if (!matchedGame) {
+      setLoadError("That saved game isn't available anymore, but your teams and topics are still here — pick a game to keep going.");
+      setScreen("game-select");
+      return;
+    }
+    setLoadError("");
+    setScreen("game");
+  };
+
   // One button for the "sorry class, that's all the time we have today" moment — saves the exact
   // in-progress state, then backs out to My Classes so there's nothing left to accidentally keep
   // playing (and scoring) against an already-saved snapshot. A save that fails leaves the teacher
@@ -902,6 +958,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         gameState: serializeStateRef.current?.() ?? null,
       });
       upsertTeamRoster(classId, teams).then(({ roster }) => setTeamRoster(roster)).catch(() => {});
+      // This session is now class-linked, so the Supabase-backed autosave above takes over --
+      // the local unlinked-session snapshot would otherwise sit there offering to "restore" a
+      // game that's actually already saved for real.
+      clearUnsavedSession();
+      setUnsavedSessionCandidate(null);
       setSaveStatus("saved");
       setTimeout(() => { setSaveStatus("idle"); setScreen("classes"); }, 900);
     } catch {
@@ -1330,6 +1391,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     // over from an earlier resume in this same session so it can never leak into an unrelated game.
     setResumeGameState(null);
     setPaused(false);
+    // Starting a brand-new game abandons whatever unlinked-session snapshot was sitting in
+    // localStorage (if any) -- it's about to be overwritten with this new game's own progress, and
+    // keeping the old one around would offer the WRONG game back on a later crash/reload.
+    clearUnsavedSession();
+    setUnsavedSessionCandidate(null);
 
     try {
       // The one place this file ever needs the actual question content, not just topic metadata —
@@ -1536,10 +1602,71 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     if (screen === "lessonplan-play" && activeClassId && pendingLessonTopicId) void recordClassCoverage(activeClassId, [pendingLessonTopicId]);
   }, [screen, activeClassId, pendingLessonTopicId]);
 
+  // Background autosave while a class-linked game is actually being played. Before this, scores
+  // only ever persisted at a game's natural end (clearProgress) or an explicit "Save & Exit"
+  // (saveProgress) -- a genuine crash (browser/OS dying outright, not just closing the tab) mid-game
+  // lost everything scored since the last of those checkpoints, with no way for a teacher to get it
+  // back (reported live: a full black screen/browser disappearing mid-class with 5 teams playing).
+  // Debounced after each score change so a quick run of points fires one write, not one per point,
+  // but a crash now loses at most a couple of seconds of play rather than a whole session. Silent by
+  // design -- no saveStatus/UI, no roster upsert -- this runs constantly as a safety net, it isn't
+  // the teacher-facing "Save & Exit" action. `screen`/`activeClassId` are in the dependency array
+  // (not just `teams`) specifically so leaving the game screen or unlinking the class cancels any
+  // still-pending save via the cleanup below -- without that, a save queued right before a natural
+  // game end could still land afterward and overwrite clearProgress's "nothing to resume" state with
+  // a stale in-progress snapshot.
+  useEffect(() => {
+    if (screen !== "game" || !selectedGame || !activeClassId) return;
+    const classId = activeClassId;
+    const timer = setTimeout(() => {
+      saveProgress(classId, {
+        teams,
+        selectedTopics,
+        selectedGame: selectedGame.id,
+        level,
+        focus,
+        questionsSnapshot: questions,
+        minefieldGridData,
+        gameState: serializeStateRef.current?.() ?? null,
+      }).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teams, screen, activeClassId, selectedGame, selectedTopics, level, focus, questions, minefieldGridData]);
+
+  // Same safety net as the class-linked autosave above, but for a session with NO class linked at
+  // all -- see unsavedSessionCandidate's own comment further up for why that case has nowhere in
+  // the database to save to. Writes to localStorage instead of Supabase; same 1500ms debounce, same
+  // "cancel on leaving the game screen" guard via the dependency array, so it never clobbers
+  // clearUnsavedSession's cleanup with a stale snapshot after a natural game end.
+  useEffect(() => {
+    if (screen !== "game" || !selectedGame || activeClassId) return;
+    const timer = setTimeout(() => {
+      try {
+        const snapshot: UnsavedSession = {
+          teams,
+          selectedTopics,
+          selectedGame: selectedGame.id,
+          level,
+          focus,
+          questionsSnapshot: questions,
+          minefieldGridData,
+          gameState: serializeStateRef.current?.() ?? null,
+        };
+        localStorage.setItem(UNSAVED_SESSION_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch { /* private browsing / storage full -- nothing to persist, nothing to break */ }
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teams, screen, activeClassId, selectedGame, selectedTopics, level, focus, questions, minefieldGridData]);
+
   const handleGameEnd = () => {
     // The class's running scores persist either way; a naturally-finished game just has nothing
     // left to resume, so the in-progress snapshot gets cleared rather than left stale.
     if (activeClassId) clearProgress(activeClassId, teams).catch(() => {});
+    // Same idea for the unlinked-session local snapshot -- a naturally-finished game has nothing
+    // left to recover, whether or not a class was ever linked.
+    clearUnsavedSession();
     // Reaching Results (not just starting) is "actually taught" — see the migration's own comment.
     if (activeClassId && selectedTopics.length > 0) void recordClassCoverage(activeClassId, selectedTopics);
     // Quietly note which game and how each saved team ranked, so linked students earn class-game badges.
@@ -1615,6 +1742,36 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
               >Continue</button>
               <button
                 onClick={() => setLastClassCandidate(null)}
+                title="Dismiss"
+                style={{ background: "none", border: "1px solid rgba(255,255,255,0.35)", color: "white", borderRadius: "10px", padding: "9px 14px", fontSize: "13px", fontWeight: "800", cursor: "pointer" }}
+              >✕</button>
+            </div>
+          </div>
+        )}
+        {/* Same "offer, never auto-apply" banner as lastClassCandidate above, but for a quick-play
+            session that was never linked to a class at all (see unsavedSessionCandidate's own
+            comment) — covers the crash-recovery gap lastClassCandidate can't, since there's no
+            class row to re-fetch here. Only one of the two banners can show at a time in practice:
+            starting any game clears this one, and a class-linked game uses the other path. */}
+        {!lastClassCandidate && unsavedSessionCandidate && (
+          <div style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.25)", borderRadius: "16px", padding: "14px 18px", marginBottom: "20px", display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap", justifyContent: "center", backdropFilter: "blur(8px)" }}>
+            <div style={{ textAlign: "left" }}>
+              <div style={{ color: "white", fontWeight: "800", fontSize: "14px" }}>
+                You didn't save "{GAME_MODES.find(g => g.id === unsavedSessionCandidate.selectedGame)?.name ?? "your last game"}" last time — continue?
+              </div>
+              <div style={{ color: "rgba(255,255,255,0.75)", fontSize: "12.5px", marginTop: "2px" }}>
+                {unsavedSessionCandidate.teams.length > 0
+                  ? unsavedSessionCandidate.teams.map(t => `${t.name} (${t.score})`).join(" · ")
+                  : "No teams saved yet"}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button
+                onClick={() => resumeUnsavedSession(unsavedSessionCandidate)}
+                style={{ background: "white", color: theme.heroBg[0], border: "none", borderRadius: "10px", padding: "9px 18px", fontSize: "13px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont }}
+              >Continue</button>
+              <button
+                onClick={() => { setUnsavedSessionCandidate(null); clearUnsavedSession(); }}
                 title="Dismiss"
                 style={{ background: "none", border: "1px solid rgba(255,255,255,0.35)", color: "white", borderRadius: "10px", padding: "9px 14px", fontSize: "13px", fontWeight: "800", cursor: "pointer" }}
               >✕</button>
