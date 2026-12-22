@@ -2583,4 +2583,20 @@ export const REAL_WORLD_READINGS: Record<string, RealWorldReading> = {
       { type: "reading comprehension", question: "What is the 'continued influence effect'?", answer: "When people continue to be subtly influenced by a debunked claim even after accepting the correction." },
     ],
   },
+
+  predictions_impressions: {
+    title: "The Old Cinema on Mill Street",
+    passage: [
+      "For almost twenty years, the old cinema on Mill Street has been empty. Most people walk past it without looking. Last month, however, workers put up a large fence around the building, and since then the whole town has been talking. Something is happening, and everyone seems to have an opinion about it.",
+      "The building is believed to be about a hundred years old. Our town is known for its market and its stone bridge, but older residents say the cinema was once just as famous. It is widely considered the most beautiful building on the street, although at the moment it appears to be falling down. Part of the roof is missing, and pigeons tend to sit in the broken windows.",
+      "So what comes next? The new owners have not said much yet. According to the local paper, the building is expected to open again next spring. It is likely to have a small screen for films, a café and a room that clubs can rent in the evenings. It is unlikely to be a large cinema again, because the big one near the motorway takes most of the customers.",
+      "Not everyone is pleased. Some neighbours think the café is likely to bring noise and more cars. People who live nearby tend to worry about parking, which is already difficult at weekends. Others see the project in a very different way. For them, it is a chance to bring life back to a quiet part of town. New cafés are often seen as a sign that an area is improving, and two shop owners on Mill Street say they are already getting more visitors, who stop to look at the work.",
+      "Nobody can be sure how it will end. Still, the fence is up, the builders arrive at seven every morning, and for the first time in many years, the old cinema does not seem to be forgotten.",
+    ],
+    questions: [
+      { type: "reading comprehension", question: "How old is the cinema believed to be?", answer: "About a hundred years old." },
+      { type: "reading comprehension", question: "When is the building expected to open again?", answer: "Next spring." },
+      { type: "reading comprehension", question: "What do people who live nearby tend to worry about?", answer: "Parking." },
+    ],
+  },
 };

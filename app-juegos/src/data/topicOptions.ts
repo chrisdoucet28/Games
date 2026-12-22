@@ -149,6 +149,7 @@ export const TOPIC_OPTIONS: { value: string; label: string; level: string | null
   { value: "modals_obligation", label: "Modals of Obligation", level: "A2", focus: "grammar" , order: 28 },
   { value: "modals_possibility", label: "Modals of Possibility", level: "A2", focus: "grammar" , order: 29 },
   { value: "past_modals_deduction", label: "Past Modals of Deduction", level: "B2", focus: "grammar" , order: 3 },
+  { value: "predictions_impressions", label: "Predictions & Impressions", level: "B2", focus: "grammar" , order: 25 },
   { value: "cleft_sentences", label: "Cleft Sentences", level: "C1", focus: "grammar" , order: 11 },
   { value: "business_professional_vocabulary", label: "Business & Professional Vocabulary", level: "C1", focus: "vocabulary" , order: 7 },
   { value: "media_misinformation", label: "Media & Misinformation", level: "C1", focus: "theme" , order: 4 },

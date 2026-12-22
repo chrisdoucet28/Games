@@ -7865,4 +7865,84 @@ export const LESSONS: Record<string, Lesson> = {
       "❌ If the source verified the claim, the rumour wouldn't have spread so quickly. → ✅ If the source **had verified** the claim... (third conditional needs past perfect in the if-clause)",
     ],
   },
+
+  predictions_impressions: {
+    title: "Predictions & Impressions",
+    intro: "Often you don't want to say something is 100% true. These ten phrases let you say what usually happens, what will probably happen, what seems true and what people think. The meaning is the easy part: the thing to watch is how each sentence is built.",
+    sections: [
+      {
+        heading: "Building the sentence",
+        body: [
+          "Most of these phrases are followed by 'to' + the base verb. Keep this order: subject + phrase + to + verb.",
+          "If the phrase has 'be' in it, 'be' changes with the subject (I am, she is, they are). 'Tend', 'seem' and 'appear' are normal verbs, so they take an 's' with he, she and it.",
+          "Before an adjective or a noun, use 'to be': 'He seems to be tired.'",
+        ],
+        examples: [
+          "She **tends to arrive** late.",
+          "They **are likely to win**.",
+          "The shop **appears to be** closed.",
+        ],
+      },
+      {
+        heading: "Habits and impressions: tend to, seem to, appear to",
+        body: [
+          "'Tend to' = what usually happens. 'Seem to' and 'appear to' = how something looks to you. These two are very close; 'appear' sounds a bit more formal.",
+        ],
+        examples: [
+          "My dad **tends to snore**.",
+          "You **seem to be** worried.",
+          "The road **appears to be** blocked.",
+          "You can also say **it seems that** + a sentence: 'It seems that you are worried.'",
+        ],
+      },
+      {
+        heading: "Predictions: be likely to, be unlikely to, be expected to",
+        body: [
+          "'Likely' = it will probably happen. 'Unlikely' = it probably won't happen. 'Expected' = people think it will happen.",
+        ],
+        examples: [
+          "It **is likely to rain** tonight.",
+          "We **are unlikely to finish** today.",
+          "The train **is expected to arrive** at six.",
+        ],
+      },
+      {
+        heading: "What people think: be believed to, be known for, be seen as, be considered",
+        body: [
+          "'Be believed to' + verb = people think it is true, but nobody is sure.",
+          "'Be known for' + noun or -ing = what something or someone is famous for.",
+          "'Be seen as' + noun or adjective = a common way of looking at it.",
+          "'Be considered' + noun or adjective = what people judge it to be. No 'as' is needed. 'Considered to be' is also correct.",
+          "'Often' and 'widely' go between 'be' and the next word: 'is often seen as', 'is widely considered'.",
+        ],
+        examples: [
+          "The house **is believed to be** very old.",
+          "Belgium **is known for** its chocolate.",
+          "My grandma **is known for making** great soup.",
+          "Exercise **is often seen as** a way to relax.",
+          "She **is widely considered** the best in the team.",
+        ],
+      },
+      {
+        heading: "Negatives and questions",
+        body: [
+          "With 'be' phrases, put 'not' after 'be', and start questions with 'be'.",
+          "With 'tend', 'seem' and 'appear', use don't / doesn't and do / does. You can also put 'not' before 'to': 'I tend not to cook.'",
+        ],
+        examples: [
+          "He **isn't likely to** come. / **Is** he **likely to** come?",
+          "I **don't tend to** eat breakfast. / **Do** you **tend to** eat breakfast?",
+          "What **is** your town **known for**?",
+        ],
+      },
+    ],
+    commonMistakes: [
+      "❌ She tends arrive late. → ✅ She tends to arrive late. (don't forget 'to')",
+      "❌ He likely to win. → ✅ He is likely to win. ('likely' needs 'be')",
+      "❌ Is likely he to come? → ✅ Is he likely to come? (be + subject + likely to)",
+      "❌ I not tend to drink coffee. → ✅ I don't tend to drink coffee.",
+      "❌ Italy is known of its food. → ✅ Italy is known for its food.",
+      "❌ It is seen like a problem. → ✅ It is seen as a problem.",
+    ],
+  },
 };

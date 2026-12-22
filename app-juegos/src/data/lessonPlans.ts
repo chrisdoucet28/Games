@@ -13,7 +13,7 @@
 // each other — see CLAUDE.md's Learn/topics parity rule).
 export type RoundOut =
   | { kind: "paragraphCloze"; segments: (string | { blank: string; base: string })[] }
-  | { kind: "matching"; pairs: { term: string; definition: string }[] }
+  | { kind: "matching"; heading?: string; instruction?: string; pairs: { term: string; definition: string }[] }
   | { kind: "errorPassage"; text: string; corrected: string; fixes: string[] }
   | { kind: "scenario"; prompts: { situation: string; instruction: string; sample: string }[] }
   | { kind: "unscramble" };
@@ -1686,6 +1686,24 @@ export const LESSON_PLANS: Record<string, RoundOut> = {
       "'The platform have been criticised' → 'The platform has been criticised' (singular subject 'platform')",
       "'Not only the story was false' → 'Not only was the story false' ('not only' triggers inversion)",
       "'headlines which spread fastest' → 'headlines that spread fastest' (it-clefts use 'that')",
+    ],
+  },
+
+  predictions_impressions: {
+    kind: "matching",
+    heading: "Match the Two Halves of the Sentence",
+    instruction: "Tap the start of a sentence, then tap its ending — each start shows whose pair it is.",
+    pairs: [
+      { term: "My little brother tends", definition: "to leave his socks on the floor." },
+      { term: "Look at those black clouds! It is likely", definition: "to rain this afternoon." },
+      { term: "We have lost every match, so we are unlikely", definition: "to win the cup." },
+      { term: "The new phone is expected", definition: "to go on sale in May." },
+      { term: "This old house is believed", definition: "to be over 300 years old." },
+      { term: "He keeps yawning. He seems", definition: "to be very tired." },
+      { term: "All the lights are off, so the shop appears", definition: "to be closed." },
+      { term: "Belgium is known", definition: "for its chocolate." },
+      { term: "Online shopping is often seen", definition: "as a way to save time." },
+      { term: "Our goalkeeper is widely considered", definition: "the best player in the team." },
     ],
   },
 };

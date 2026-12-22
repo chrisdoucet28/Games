@@ -571,8 +571,8 @@ function MatchingRoundOut({ roundOut, theme, onDone, assignedTeams }: { roundOut
   const allMatched = matched.size === roundOut.pairs.length;
   return (
     <div>
-      <div style={headerStyle}><Icon name="handshake" size={14} /> Match the Word to Its Meaning</div>
-      <p style={{ textAlign: "center", color: "#6B7280", fontSize: "13px", marginBottom: "14px" }}>Tap a word, then tap its meaning — each word shows whose pair it is.</p>
+      <div style={headerStyle}><Icon name="handshake" size={14} /> {roundOut.heading ?? "Match the Word to Its Meaning"}</div>
+      <p style={{ textAlign: "center", color: "#6B7280", fontSize: "13px", marginBottom: "14px" }}>{roundOut.instruction ?? "Tap a word, then tap its meaning — each word shows whose pair it is."}</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {terms.map(term => {
