@@ -1503,6 +1503,38 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   const [musicEnabled, setMusicEnabledState] = useState(isMusicEnabled);
   useEffect(() => onMusicEnabledChange(setMusicEnabledState), []);
 
+  // Background autosave while a class-linked game is actually being played. Before this, scores
+  // only ever persisted at a game's natural end (clearProgress) or an explicit "Save & Exit"
+  // (saveProgress) -- a genuine crash (browser/OS dying outright, not just closing the tab) mid-game
+  // lost everything scored since the last of those checkpoints, with no way for a teacher to get it
+  // back (reported live: a full black screen/browser disappearing mid-class with 5 teams playing).
+  // Debounced after each score change so a quick run of points fires one write, not one per point,
+  // but a crash now loses at most a couple of seconds of play rather than a whole session. Silent by
+  // design -- no saveStatus/UI, no roster upsert -- this runs constantly as a safety net, it isn't
+  // the teacher-facing "Save & Exit" action. `screen`/`activeClassId` are in the dependency array
+  // (not just `teams`) specifically so leaving the game screen or unlinking the class cancels any
+  // still-pending save via the cleanup below -- without that, a save queued right before a natural
+  // game end could still land afterward and overwrite clearProgress's "nothing to resume" state with
+  // a stale in-progress snapshot.
+  useEffect(() => {
+    if (screen !== "game" || !selectedGame || !activeClassId) return;
+    const classId = activeClassId;
+    const timer = setTimeout(() => {
+      saveProgress(classId, {
+        teams,
+        selectedTopics,
+        selectedGame: selectedGame.id,
+        level,
+        focus,
+        questionsSnapshot: questions,
+        minefieldGridData,
+        gameState: serializeStateRef.current?.() ?? null,
+      }).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teams, screen, activeClassId, selectedGame, selectedTopics, level, focus, questions, minefieldGridData]);
+
   const handleGameEnd = () => {
     // The class's running scores persist either way; a naturally-finished game just has nothing
     // left to resume, so the in-progress snapshot gets cleared rather than left stale.
