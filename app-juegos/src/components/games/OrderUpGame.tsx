@@ -231,20 +231,22 @@ function generateTicket(
   const excludedGrammar = new Set<string>();
   const items: TicketItem[] = [];
   let grammarCount = 0;
-  // A 1-item ticket has nothing else on it to anchor a bare form against — "write a positive
-  // sentence" alone gives a student no concrete content to write about. Bare forms stay available
-  // as the (single, capped) grammar slot on 2-3 item tickets, where they're always paired with at
-  // least one vocab word already; a solo ticket's lone slot is restricted to vocab or a specific
-  // named structure instead.
+  // A 1-item ticket has nothing else on it to anchor ANY grammar item against — even a specific
+  // named structure like "relative clause" sitting completely alone gives a student no concrete
+  // content to build a sentence around (teacher report, live in class: a solo "relative clause"
+  // dish with nothing else on it). This used to only exclude the bare positive/negative/question
+  // forms, on the theory that a named structure was concrete enough by itself — it isn't. Grammar
+  // (any of it) now stays available as the (single, capped) slot on 2-3 item tickets, where it's
+  // always paired with at least one vocab word already; a solo ticket's lone slot is restricted to
+  // vocab, falling back to grammar-alone only if this topic selection's vocab pool is empty (so a
+  // ticket can still be generated at all rather than silently producing nothing).
   const soloTicket = itemCount === 1;
   for (let i = 0; i < itemCount; i++) {
     const grammarCandidates = grammarCount >= MAX_GRAMMAR_ITEMS_PER_TICKET
       ? []
       : grammarPool.filter(t => !usedGrammar.has(t) && !excludedGrammar.has(t));
-    const grammarLeft = soloTicket
-      ? grammarCandidates.filter(t => !(SIMPLE_FORMS as readonly string[]).includes(t))
-      : grammarCandidates;
     const vocabLeft = vocabWordPool.filter(w => !usedVocab.has(w));
+    const grammarLeft = soloTicket && vocabLeft.length > 0 ? [] : grammarCandidates;
     if (!grammarLeft.length && !vocabLeft.length) break;
     const wantGrammar = Math.random() < 0.5;
     const useGrammar = wantGrammar ? grammarLeft.length > 0 : !vocabLeft.length && grammarLeft.length > 0;
@@ -658,7 +660,14 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         // teacher mid-judgment (reading a typed answer, listening to a spoken one) shouldn't come
         // back to a countdown that quietly ran out while their attention was elsewhere. It picks
         // back up exactly where it left off once judging closes (resolved, skipped, or released).
-        if (t.id === judgingRef.current?.ticketId) { survivors.push(t); return; }
+        // A ticket carrying a genuine phone submission is frozen the same way, even before the
+        // teacher has opened judging on it — a team that pressed Submit has done everything asked
+        // of them, and from that moment the only remaining delay is the teacher's bandwidth (other
+        // tickets, other teams), not theirs. Without this, a ticket could still expire out from
+        // under a team that submitted on time, just because the teacher hadn't gotten to it yet
+        // (teacher report, live in class). Screen-mode tickets never set submittedSentence at all
+        // (see submitSentence's own comment — typing mode only), so a spoken answer is unaffected.
+        if (t.submittedSentence !== undefined || t.id === judgingRef.current?.ticketId) { survivors.push(t); return; }
         const secondsLeft = t.secondsLeft - 1;
         if (secondsLeft <= 0) expiredTickets.push(t);
         else survivors.push({ ...t, secondsLeft });
