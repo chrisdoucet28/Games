@@ -142,4 +142,5 @@ export const LESSON_DATES: Record<string, { published: string; modified: string 
   cleft_sentences: { published: "2026-08-27", modified: "2026-08-27" },
   business_professional_vocabulary: { published: "2026-08-27", modified: "2026-08-27" },
   media_misinformation: { published: "2026-08-27", modified: "2026-09-16" },
+  predictions_impressions: { published: "2026-12-22", modified: "2026-12-22" },
 };
