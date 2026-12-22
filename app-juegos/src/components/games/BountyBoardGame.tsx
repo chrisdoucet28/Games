@@ -577,15 +577,29 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     const goWrong = cgmPool.length > 0 && Math.random() < CPU_WRONG_CHANCE_BY_DIFFICULTY[difficulty];
     const timer = setTimeout(() => {
       if (goWrong) {
-        const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
+        // Prefer a "correct grammar mistakes" item from the SAME topic as the round's own prompt,
+        // so the CPU's submitted (wrong) sentence is at least topic-relevant instead of a totally
+        // unrelated grammar point from wherever else cgmPool happened to draw from — falls back to
+        // the full pool only when this round's own topic has no such content at all.
+        const topicMatches = cgmPool.filter(item => item.sourceTopic === currentPrompt?.sourceTopic);
+        const wrongCandidates = topicMatches.length > 0 ? topicMatches : cgmPool;
+        const item = wrongCandidates[Math.floor(Math.random() * wrongCandidates.length)];
         resolveRoundWrong(cpuId, item.question);
       } else {
         resolveRoundCorrect(cpuId);
-        // Reuses a random item's real `answer` (the fixed sentence), not the same item the wrong
-        // branch would have used — this is a genuinely correct sentence, never fabricated. Skipped
-        // entirely if the topic has no "correct grammar mistakes" content, same graceful fallback
-        // as the wrong branch above.
-        if (cgmPool.length > 0) {
+        // The CPU's "correct" sentence is now the CURRENT ROUND's own example answer — the exact
+        // same vocabulary/grammar point every human team is being asked to use right now, not a
+        // random grab from cgmPool's unrelated "correct grammar mistakes" content (reported live: a
+        // "good/bad" irregular-superlative round revealed an unrelated "fastest" sentence, since
+        // cgmPool is a separate, round-independent pool with no connection to the active prompt).
+        // Still a genuinely real, pre-authored sentence, never fabricated — only falls back to the
+        // old cgmPool-based reveal if this round's own prompt is somehow missing its own answer.
+        const ownAnswer = currentPrompt?.answer;
+        if (ownAnswer) {
+          const key = cpuCorrectRevealIdRef.current++;
+          setCpuCorrectReveal({ text: ownAnswer, key });
+          setTimeout(() => setCpuCorrectReveal(prev => (prev?.key === key ? null : prev)), CPU_CORRECT_REVEAL_MS);
+        } else if (cgmPool.length > 0) {
           const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
           const key = cpuCorrectRevealIdRef.current++;
           setCpuCorrectReveal({ text: item.answer, key });

@@ -335,7 +335,15 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
     questions.forEach(q => {
       const t = q.type || "unknown";
       if (map[t] !== undefined) map[t].push(q);
-      if (t === "speaking task" || (q as any).task) {
+      // Only reformat a RAW cardTask-shaped object (one that arrived with some other type but
+      // still has a `.task` string) into a speaking-task entry here — an item that's already
+      // type "speaking task" (the normal path: LessonGamesGenerator's cardTasksAsQuestions
+      // converts cardTasks before they ever reach this component) was just pushed into
+      // map["speaking task"] by the line above, so re-pushing it here duplicated every single
+      // speaking task in its own pool, making it (and only it) show up roughly twice as often
+      // as everything else — reproduced live as a teacher report of the exact same task
+      // "repeating" mid-game.
+      if (t !== "speaking task" && (q as any).task) {
         map["speaking task"].push({
           ...q, type: "speaking task", question: (q as any).task || q.question, answer: "Open — teacher judges", hint: undefined
         });
