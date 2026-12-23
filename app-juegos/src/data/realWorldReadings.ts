@@ -2600,4 +2600,20 @@ export const REAL_WORLD_READINGS: Record<string, RealWorldReading> = {
       { type: "reading comprehension", question: "What do people who live nearby tend to worry about?", answer: "Parking." },
     ],
   },
+
+  present_continuous_plans: {
+    title: "My Busy Week",
+    passage: [
+      "Hi Sam! Thanks for your message. I would love to see you, but I have a very busy week, so here is my diary.",
+      "On Monday I'm starting a cooking class after work. On Tuesday I'm seeing the dentist at five o'clock. On Wednesday my cousin Leo is coming for dinner, and we're making pizza together.",
+      "I'm not going out on Thursday, because I'm working until nine. On Friday we're having a small party for my boss. She's leaving the company next month.",
+      "This weekend I'm flying to the coast with my sister. Our plane is leaving early on Saturday, and we're staying in a little hotel near the beach. We're coming home on Sunday night.",
+      "What are you doing next weekend? I'm not working, and I'm not going anywhere. Are you free on Saturday? Let's have lunch!",
+    ],
+    questions: [
+      { type: "reading comprehension", question: "Who is coming for dinner on Wednesday?", answer: "The writer's cousin Leo." },
+      { type: "reading comprehension", question: "Why isn't the writer going out on Thursday?", answer: "Because they are working until nine." },
+      { type: "reading comprehension", question: "Where is the writer going this weekend, and who with?", answer: "To the coast, with their sister." },
+    ],
+  },
 };

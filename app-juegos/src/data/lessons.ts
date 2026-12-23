@@ -7957,4 +7957,86 @@ export const LESSONS: Record<string, Lesson> = {
       "❌ It is seen like a problem. → ✅ It is seen as a problem.",
     ],
   },
+
+  present_continuous_plans: {
+    title: "Making Plans (Present Continuous)",
+    intro: "You can use am/is/are + verb-ing to talk about the future. Use it for plans that are already organised: you have agreed a time, bought a ticket or written it in your diary.",
+    sections: [
+      {
+        heading: "When to use it",
+        body: [
+          "The plan is arranged: often with another person, and often with a day or a time.",
+        ],
+        examples: [
+          "I'm **meeting** Sara at six. (we agreed on the time)",
+          "We're **flying** to Rome on Monday. (we have the tickets)",
+          "He's **seeing** the dentist tomorrow. (he has an appointment)",
+        ],
+      },
+      {
+        heading: "Building the sentence: the order matters",
+        body: [
+          "Subject + am/is/are + verb-ing + what or who + where + when.",
+          "The time usually goes at the end. It can also go at the start, but never between 'am/is/are' and the -ing verb.",
+        ],
+        examples: [
+          "I'm **meeting** Ana at the café on Friday.",
+          "We're **having** dinner at my aunt's house tonight.",
+          "On Saturday, they're **moving** house.",
+        ],
+      },
+      {
+        heading: "Negatives and questions",
+        body: [
+          "Negative: am/is/are + not + verb-ing.",
+          "Question: am/is/are goes before the subject. A question word (what, where, who, what time) goes first.",
+        ],
+        examples: [
+          "I'm **not working** tomorrow.",
+          "**Are** you **doing** anything tonight?",
+          "What **are** you **doing** this weekend?",
+          "Who **are** you **having** lunch with?",
+        ],
+      },
+      {
+        heading: "Show that you mean the future",
+        body: [
+          "The same words can describe now or later, so say when, unless it is already clear from the conversation.",
+          "Useful time words: tonight, tomorrow, this weekend, next week, on Friday, at six o'clock, in June.",
+        ],
+        examples: [
+          "I'm **playing** tennis. (now)",
+          "I'm **playing** tennis **on Sunday**. (a plan)",
+        ],
+      },
+      {
+        heading: "Invitations: saying you are busy",
+        body: [
+          "This is a friendly and natural way to explain why you can't do something.",
+        ],
+        examples: [
+          "'Are you free on Friday?' 'Sorry, I'm **visiting** my grandma.'",
+          "'Come on Sunday!' 'I'd love to, but we're **having** people for lunch.'",
+        ],
+      },
+      {
+        heading: "'Going to' is also correct",
+        body: [
+          "For plans you can also say 'am/is/are going to' + base verb. Both are correct. The present continuous often sounds more organised, with the details already fixed.",
+        ],
+        examples: [
+          "I'm **meeting** Ana on Friday.",
+          "I'm **going to meet** Ana on Friday.",
+        ],
+      },
+    ],
+    commonMistakes: [
+      "❌ I meeting Ana on Friday. → ✅ I'm meeting Ana on Friday. (don't forget am/is/are)",
+      "❌ She is fly tomorrow. → ✅ She is flying tomorrow. (the verb needs -ing)",
+      "❌ What you are doing tonight? → ✅ What are you doing tonight? ('are' goes before 'you')",
+      "❌ Do you coming on Saturday? → ✅ Are you coming on Saturday? (questions use am/is/are, not do)",
+      "❌ I'm tomorrow seeing the doctor. → ✅ I'm seeing the doctor tomorrow. (the time goes at the end)",
+      "❌ He not is coming. → ✅ He isn't coming. ('not' goes after 'is')",
+    ],
+  },
 };

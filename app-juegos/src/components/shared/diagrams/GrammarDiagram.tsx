@@ -21,6 +21,7 @@ import { ZeroConditionalDiagram } from "./ZeroConditionalDiagram";
 import { UsedToPastDiagram } from "./UsedToPastDiagram";
 import { MakingQuestionsDiagram } from "./MakingQuestionsDiagram";
 import { PresentContinuousA2Diagram } from "./PresentContinuousA2Diagram";
+import { PresentContinuousPlansDiagram } from "./PresentContinuousPlansDiagram";
 import { ComparativesSuperlativesDiagram } from "./ComparativesSuperlativesDiagram";
 import { ComparativesDiagram } from "./ComparativesDiagram";
 import { SuperlativesDiagram } from "./SuperlativesDiagram";
@@ -169,6 +170,7 @@ const TOPIC_DIAGRAMS: Record<string, ComponentType<DiagramProps>> = {
   used_to_past: UsedToPastDiagram,
   making_questions: MakingQuestionsDiagram,
   present_continuous_a2: PresentContinuousA2Diagram,
+  present_continuous_plans: PresentContinuousPlansDiagram,
   comparatives_superlatives: ComparativesSuperlativesDiagram,
   comparatives: ComparativesDiagram,
   superlatives: SuperlativesDiagram,

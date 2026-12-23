@@ -24,7 +24,7 @@ const TOPICS_PATH = path.join(__dirname, "..", "src", "data", "topics.ts");
 
 const CONTINUOUS_TOPICS = new Set([
   "present_simple_vs_continuous", "present_continuous_a1", "present_continuous_a2",
-  "past_continuous", "present_perfect_continuous", "future_continuous",
+  "past_continuous", "present_perfect_continuous", "future_continuous", "present_continuous_plans",
 ]);
 const AUX_CHOICE_RE = /\((am\/is\/are|am\/are\/is|is\/are|was\/were|will be)\)/;
 

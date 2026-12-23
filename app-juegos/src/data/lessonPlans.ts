@@ -1706,5 +1706,9 @@ export const LESSON_PLANS: Record<string, RoundOut> = {
       { term: "Our goalkeeper is widely considered", definition: "the best player in the team." },
     ],
   },
+
+  present_continuous_plans: {
+    kind: "unscramble",
+  },
 };
 
