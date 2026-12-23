@@ -2603,6 +2603,7 @@ export const REAL_WORLD_READINGS: Record<string, RealWorldReading> = {
 
   present_continuous_plans: {
     title: "My Busy Week",
+    audioUrl: `${MEDIA_BASE}/audio/real-world/present_continuous_plans.mp3`,
     passage: [
       "Hi Sam! Thanks for your message. I would love to see you, but I have a very busy week, so here is my diary.",
       "On Monday I'm starting a cooking class after work. On Tuesday I'm seeing the dentist at five o'clock. On Wednesday my cousin Leo is coming for dinner, and we're making pizza together.",
