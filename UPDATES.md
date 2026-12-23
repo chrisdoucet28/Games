@@ -27,6 +27,10 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) New A2 grammar topic: Making Plans (Present Continuous).** Talking about arranged
+  plans and weekends, turning down invitations, and getting the word order right. Comes with a
+  lesson, a word-order diagram, a lesson plan, a listening and all the games. The other present
+  continuous topics now only cover things happening now or around now.
 - **(Dec 23) New B2 grammar topic: Predictions & Impressions.** Ten phrases students often struggle
   to build sentences with (*tends to, is likely to, is known for, seems to…*), with its own Learn
   lesson, lesson plan and a narrated reading, ready to play in the games.
