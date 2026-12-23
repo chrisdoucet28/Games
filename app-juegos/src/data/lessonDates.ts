@@ -42,7 +42,7 @@ export const LESSON_DATES: Record<string, { published: string; modified: string 
   used_to_past: { published: "2026-08-27", modified: "2026-08-27" },
   reported_speech: { published: "2026-08-27", modified: "2026-08-27" },
   indefinite_pronouns: { published: "2026-08-27", modified: "2026-08-27" },
-  relative_clauses: { published: "2026-08-27", modified: "2026-08-27" },
+  relative_clauses: { published: "2026-08-27", modified: "2026-12-22" },
   adverbs: { published: "2026-08-27", modified: "2026-08-27" },
   intensifiers_so_such_enough: { published: "2026-08-27", modified: "2026-08-27" },
   double_comparatives: { published: "2026-08-27", modified: "2026-08-27" },
