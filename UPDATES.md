@@ -27,6 +27,10 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) My Classes is easier to use.** Each class has three tabs: Play, Students and Progress.
+  Deleting a class now asks first.
+- **(Dec 23) Clearer Team Setup.** The phone code explains what it does, and teams you add or rename
+  show up on students' phones right away.
 - **(Dec 23) Topics are added to a class by themselves.** Play first and save your teams to a class
   afterwards, and the topics you played are marked as covered. The "Was this game for one of your
   classes?" box after a game is gone.

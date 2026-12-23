@@ -47,10 +47,10 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   "team-setup": {
     title: "Team Setup",
     items: [
-      { name: "Choose a class", body: "Brings back the teams and points from last time, and saves today's topics. You can skip it.", target: "setup-class" },
+      { name: "Saved Teams", body: "Pick one of your classes here. It brings back the teams and points from last time, and saves today's topics. You can skip it.", target: "setup-class" },
       { name: "Teams", body: "Pick how many teams. Then type names and choose a color and mascot for each one.", target: "setup-teams" },
       { name: "Reset", body: "Puts names, colors and mascots back to normal, with 0 points.", target: "setup-reset" },
-      { name: "Phones", body: "With a class chosen, students scan one code and stay connected for every phone game.", target: "setup-phones" },
+      { name: "Phones", body: "With a class loaded, students scan one code and stay connected for every phone game.", target: "setup-phones" },
       { name: "Ready?", body: "Tap here when your teams are set.", target: "setup-go" },
     ],
   },
