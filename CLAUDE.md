@@ -429,19 +429,16 @@ handout) with no guarantee they've seen any other specific lesson first.
   core rules/scoring/phases, flag that its video is now stale and needs a re-make — nothing keeps
   it in sync automatically. A stale video is a UX papercut, not wrong grammar content, so this is
   a reminder rather than an enforced rule.
-- **Known pending bug — Word Relay can skip a person in the asking order**: reported live
-  (2026-12) — when two teammates' phones both tap "They guessed it!" (`PhoneRelayView.tsx` sends
-  `send("guessed")`/`send("next")`) within a short window of each other, the turn-order rotation
-  can advance by two instead of one, skipping the next person who should have come up to ask
-  questions. `RelayGame.tsx`'s together-mode action handler (~line 715-745) already has a 500ms
-  per-team debounce (`lastActionAtByTeamRef`) meant to guard exactly this, gated on
-  `live.teamPhaseOf(key)` — the likely cause is that `live`'s phase doesn't flip synchronously the
-  instant the first tap's handler calls `live.continueTogether(key)`/`resolveTogether(key, ...)`,
-  so a second near-simultaneous broadcast event can still read the stale pre-advance phase and
-  pass the same guard before the first advance is reflected back. Not yet investigated or fixed —
-  logged here so it isn't lost (teacher asked for a note now, fix later). Hot Seat had an
-  analogous double-approval race condition fixed previously in this repo; that fix's approach is
-  worth checking first before re-deriving one from scratch.
+- **Monthly updates log (`UPDATES.md`, repo root)**: whenever a change merged to `main` is a
+  genuinely new feature or a real player/teacher-facing bug fix (not a single wording tweak),
+  add a dated one-liner to that month's "Customer-facing" list in `UPDATES.md` before ending your
+  turn — plain language a teacher or the marketing conversation can use without translation. This
+  is the one place that stays in sync across `new-topics`/`game-lesson-changes`/`new-features`/
+  `vault-heist` since no single chat sees what the others ship; read it to catch up, and keep it
+  current rather than letting another session discover the gap. A batch of content-only edits
+  (topic wording, single-item answer-key fixes) goes in that same month's "Internal /
+  content-quality work" list instead, kept brief — that list is not meant to feed customer emails.
+  See the file's own header for the full rule.
 
 ## Git workflow (multiple concurrent focus areas)
 
