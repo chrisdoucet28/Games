@@ -148,13 +148,11 @@ export const LESSONS: Record<string, Lesson> = {
         body: [
           "Something happening right now.",
           "A temporary situation around now, not necessarily this exact second.",
-          "A fixed future arrangement, already planned.",
           "A changing or developing situation.",
         ],
         examples: [
           "She's **reading** a book (at this moment).",
           "I'm **studying** French this year.",
-          "We're **meeting** him on Friday.",
           "The climate **is getting** warmer.",
         ],
       },

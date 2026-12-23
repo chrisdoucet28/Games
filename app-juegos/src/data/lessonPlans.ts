@@ -246,7 +246,7 @@ export const LESSON_PLANS: Record<string, RoundOut> = {
       " at the table, and he ", { blank: "is writing", base: "write" },
       " a letter to his grandmother. My mother ", { blank: "is cooking", base: "cook" },
       " lunch in the kitchen, and she ", { blank: "isn't watching", base: "not watch" },
-      " the news today because she's too busy. I ", { blank: "am sitting", base: "sit" },
+      " the news right now because she's too busy. I ", { blank: "am sitting", base: "sit" },
       " on the sofa, and I ", { blank: "am reading", base: "read" },
       " a very interesting book.",
     ],
