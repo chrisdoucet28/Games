@@ -14,6 +14,8 @@ type Props = {
   onClear: () => void;
   visibleCount: number;
   totalCount: number;
+  // The Surprise Me! button — it picks from whatever this bar is filtered to.
+  children?: React.ReactNode;
 };
 
 function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -27,9 +29,9 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
         color: active ? "white" : "#374151",
         border: `2px solid ${active ? "#0C1E3D" : "#D1D5DB"}`,
         borderRadius: "999px",
-        padding: "5px 14px",
+        padding: "8px 15px",
         fontWeight: 700,
-        fontSize: "12.5px",
+        fontSize: "13.5px",
         cursor: "pointer",
         display: "inline-flex",
         alignItems: "center",
@@ -42,33 +44,34 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-export function GameFilterBar({ activeCategoryIds, onToggleCategory, onClear, visibleCount, totalCount }: Props) {
+export function GameFilterBar({ activeCategoryIds, onToggleCategory, onClear, visibleCount, totalCount, children }: Props) {
   const hasFilters = activeCategoryIds.size > 0;
 
   return (
-    <div style={{ background: "white", border: "2px solid #E5E7EB", borderRadius: "16px", padding: "14px 18px", marginBottom: "22px", display: "flex", flexDirection: "column", gap: "10px" }}>
+    <div data-help="game-filter" style={{ background: "white", border: "2px solid #CBD5E1", borderRadius: "16px", padding: "14px 18px", marginBottom: "22px", display: "flex", flexDirection: "column", gap: "10px" }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-        <span style={{ fontSize: "11px", fontWeight: 800, color: "#6B7280", textTransform: "uppercase", letterSpacing: "0.06em", marginRight: "2px" }}>I need</span>
+        <span style={{ fontSize: "16px", fontWeight: 900, color: "#0C1E3D", marginRight: "4px" }}>What does your class need?</span>
         {GAME_CATEGORIES.map(cat => (
           <Chip key={cat.id} active={activeCategoryIds.has(cat.id)} onClick={() => onToggleCategory(cat.id)}>
             {CATEGORY_SHORT_LABELS[cat.id] ?? cat.id}
           </Chip>
         ))}
       </div>
-      {hasFilters && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", paddingTop: "4px", borderTop: "1px solid #F3F4F6" }}>
-          <span style={{ fontSize: "12.5px", color: "#6B7280", fontWeight: 600 }}>
-            Showing {visibleCount} of {totalCount} games — Surprise Me! only picks from these.
-          </span>
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingTop: "12px", borderTop: "1px solid #E5E7EB" }}>
+        {children}
+        <span style={{ fontSize: "14px", color: "#374151", fontWeight: 600 }}>
+          {hasFilters ? `Picks a random game from the ${visibleCount} below.` : `Picks a random game from all ${totalCount}, or tap a need above to narrow it down.`}
+        </span>
+        {hasFilters && (
           <button
             type="button"
             onClick={onClear}
-            style={{ background: "none", border: "none", color: "#4F46E5", fontWeight: 700, fontSize: "12.5px", cursor: "pointer", textDecoration: "underline", padding: 0 }}
+            style={{ background: "none", border: "none", color: "#4F46E5", fontWeight: 700, fontSize: "14px", cursor: "pointer", textDecoration: "underline", padding: 0 }}
           >
-            Clear filters
+            Show all games
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

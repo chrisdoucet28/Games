@@ -95,7 +95,7 @@ export function GameSelectPanel({ theme, loadingGame, randomSpinIndex, onPick, a
                     </div>
                     {PHONE_CAPABLE_GAME_IDS.has(g.id) && (
                       <div
-                        title="Students can play this one on their phones"
+                        data-help="phone-label" title="Students can play this one on their phones"
                         style={{ display: "flex", alignItems: "center", gap: "3px", background: "#0C1E3D", color: "white", borderRadius: "999px", padding: "4px 8px 4px 6px", flexShrink: 0 }}
                       >
                         <Icon name="phone" size={11} color="white" />

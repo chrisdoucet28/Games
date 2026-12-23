@@ -6,6 +6,7 @@ import { TEAM_COLORS, GAME_MODES, GAME_ICONS, MASCOT_OPTIONS, LEVELS_META, FREE_
 import { filteredGameModes } from "./data/gameCategories";
 import { GameSelectPanel } from "./components/shared/GameSelectPanel";
 import { GameFilterBar } from "./components/shared/GameFilterBar";
+import { HelpButton } from "./components/shared/HelpButton";
 // TOPIC_OPTIONS (lightweight metadata, needed immediately for topic-select) lives in its own
 // module now, separate from topics.ts's TOPIC_LIBRARY (the ~5MB actual question content) — see
 // data/topicOptions.ts's header comment. TOPIC_LIBRARY itself is loaded via a dynamic import()
@@ -440,7 +441,6 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // teams & settings) — collapsed in here since they're all "tidy up between classes" actions, not
   // ones a teacher reaches for every lesson, unlike Save teams to class / Change topics which stay
   // as their own buttons.
-  const [moreTeamOptionsOpen, setMoreTeamOptionsOpen] = useState(false);
   // Game-select's filter bar — narrows which game cards show (and what Surprise Me! picks from)
   // by "I need…" category. Empty set = no restriction, the default, same as before this existed.
   const [categoryFilter, setCategoryFilter] = useState<Set<string>>(new Set());
@@ -2534,6 +2534,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             )}
             {selectedTopics.some(id => LESSONS[id]) && (
               <button
+                data-help="review-topics"
                 onClick={() => { setLearnFilter(selectedTopics.filter(id => LESSONS[id])); setLearnReturnTo("game-select"); setScreen("learn"); }}
                 style={{ background: "white", color: theme.heroBg[0], border: "none", borderRadius: "16px", padding: "18px 36px", fontSize: "19px", fontWeight: "900", cursor: "pointer", marginTop: "16px", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "10px", boxShadow: "0 6px 20px rgba(0,0,0,0.25)" }}
               >
@@ -2544,71 +2545,39 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         </div>
 
         <ScoreBoard teams={teams} headingFont={theme.headingFont} />
-        {/* Only 2 persistent buttons now (Save teams to class / Change topics) — the ones a
-            teacher reaches for most lessons — plus a "More options" menu for the 3 rarer
-            "tidy up between classes" actions (reset scores, reset teams, edit teams & settings).
-            Below ~480px they still pack into a row instead of each wrapping onto its own line. */}
+        {/* All four actions stay visible and look like real buttons. They used to be pale 12px pills
+            with half of them inside a "More options" menu, and teachers told us they never knew they
+            could reset points or change topics (2026-12). "Reset teams to normal" lives on Team Setup,
+            one tap away through Edit teams. */}
         <style>{`
-          @media (max-width: 480px) {
-            .cc-team-actions-row { display: grid !important; grid-template-columns: repeat(2,1fr) !important; }
-            .cc-team-actions-row > button { width: 100%; box-sizing: border-box; justify-content: center; }
-            /* The "More options" trigger sits in a wrapping div (it needs position:relative for its
-               dropdown) — spanning both grid columns keeps that wrapper (and so the dropdown's
-               right:0 anchor) flush with the row's own right edge, instead of wherever a single
-               1fr column happens to land it, which could be the LEFT column with no room for a
-               220px-wide dropdown to open without running off the screen's left edge. */
-            .cc-team-actions-row > div { grid-column: 1 / -1; display: flex; justify-content: center; }
+          .cc-team-action { background: white; color: #0C1E3D; border: 2px solid #64748B; border-radius: 12px; padding: 10px 18px; font-size: 14px; font-weight: 800; font-family: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+          .cc-team-action:hover { background: #E0F2FE; border-color: #0C1E3D; }
+          .cc-team-action:focus-visible { outline: 3px solid #0C1E3D; outline-offset: 2px; }
+          @media (max-width: 560px) {
+            .cc-team-actions-row { display: grid !important; grid-template-columns: repeat(2,1fr); }
+            .cc-team-action { padding: 10px 8px; }
           }
         `}</style>
-        <div className="cc-team-actions-row" style={{ textAlign: "center", marginTop: "10px", display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "20px" }}>
-            <button
-              onClick={handleSaveTeamsToClass} disabled={teamsSaveStatus === "saving"}
-              title={activeClassId ? "Save current scores and teams to this class, in case you stop before finishing another game" : "Pick or create a class to save these teams to"}
-              style={{
-                background: teamsSaveStatus === "saved" ? "#DCFCE7" : "none",
-                border: `2px solid ${teamsSaveStatus === "saved" ? "#22C55E" : "#D1D5DB"}`,
-                borderRadius: "20px", padding: "4px 16px", fontWeight: "700", fontSize: "12px",
-                color: teamsSaveStatus === "saved" ? "#166534" : "#9CA3AF",
-                cursor: teamsSaveStatus === "saving" ? "default" : "pointer",
-                display: "inline-flex", alignItems: "center", gap: "5px",
-              }}
-            >
-              {teamsSaveStatus === "saving" ? "Saving…" : teamsSaveStatus === "saved" ? <><Icon name="check" size={12} /> Saved!</> : <><Icon name="save" size={12} /> Save teams to class</>}
-            </button>
-            <button onClick={() => setScreen("topic-select")} style={{ background: "none", border: "2px solid #D1D5DB", borderRadius: "20px", padding: "4px 16px", fontWeight: "700", fontSize: "12px", color: "#9CA3AF", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="target" size={12} /> Change topics</button>
-            <div style={{ position: "relative" }}>
-              <button
-                onClick={() => setMoreTeamOptionsOpen(o => !o)}
-                aria-expanded={moreTeamOptionsOpen}
-                style={{ background: moreTeamOptionsOpen ? "#F3F4F6" : "none", border: "2px solid #D1D5DB", borderRadius: "20px", padding: "4px 16px", fontWeight: "700", fontSize: "12px", color: "#9CA3AF", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "5px" }}
-              >
-                <Icon name="options" size={12} /> More options
-              </button>
-              {moreTeamOptionsOpen && (
-                <>
-                  <div onClick={() => setMoreTeamOptionsOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 20 }} />
-                  <div style={{ position: "absolute", top: "calc(100% + 6px)", right: 0, background: "white", border: "2px solid #D1D5DB", borderRadius: "14px", boxShadow: "0 10px 30px rgba(0,0,0,0.15)", padding: "6px", display: "flex", flexDirection: "column", gap: "2px", zIndex: 21, minWidth: "220px", maxWidth: "calc(100vw - 24px)" }}>
-                    <button onClick={() => { setTeams(ts => ts.map(t => ({ ...t, score: 0 }))); setMoreTeamOptionsOpen(false); }} style={{ background: "none", border: "none", borderRadius: "8px", padding: "8px 10px", fontWeight: "700", fontSize: "13px", color: "#374151", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", textAlign: "left", width: "100%" }} onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"} onMouseLeave={e => e.currentTarget.style.background = "none"}><Icon name="refresh" size={13} /> Reset all scores to 0</button>
-                    <button onClick={() => { resetTeamsToNormal(); setMoreTeamOptionsOpen(false); }} title="0 points, no mascots, original colors and names" style={{ background: "none", border: "none", borderRadius: "8px", padding: "8px 10px", fontWeight: "700", fontSize: "13px", color: "#374151", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", textAlign: "left", width: "100%" }} onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"} onMouseLeave={e => e.currentTarget.style.background = "none"}><Icon name="refresh" size={13} /> Reset teams to normal</button>
-                    <button onClick={() => { setScreen("team-setup"); setMoreTeamOptionsOpen(false); }} style={{ background: "none", border: "none", borderRadius: "8px", padding: "8px 10px", fontWeight: "700", fontSize: "13px", color: "#374151", cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", textAlign: "left", width: "100%" }} onMouseEnter={e => e.currentTarget.style.background = "#F3F4F6"} onMouseLeave={e => e.currentTarget.style.background = "none"}><Icon name="gear" size={13} /> Edit teams & settings</button>
-                  </div>
-                </>
-              )}
-            </div>
+        <div className="cc-team-actions-row" style={{ margin: "14px 0 20px", display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
+          <button data-help="change-topics" className="cc-team-action" onClick={() => setScreen("topic-select")}><Icon name="target" size={15} /> Change topics</button>
+          <button data-help="edit-teams" className="cc-team-action" onClick={() => setScreen("team-setup")}><Icon name="people" size={15} /> Edit teams</button>
+          <button
+            data-help="reset-scores" className="cc-team-action"
+            onClick={() => {
+              if (teams.some(t => t.score !== 0) && !window.confirm("Put every team back to 0 points?")) return;
+              setTeams(ts => ts.map(t => ({ ...t, score: 0 })));
+            }}
+          ><Icon name="refresh" size={15} /> Reset scores</button>
+          <button
+            data-help="save-teams" className="cc-team-action"
+            onClick={handleSaveTeamsToClass} disabled={teamsSaveStatus === "saving"}
+            style={teamsSaveStatus === "saved" ? { background: "#DCFCE7", borderColor: "#22C55E", color: "#166534" } : undefined}
+          >
+            {teamsSaveStatus === "saving" ? "Saving…" : teamsSaveStatus === "saved" ? <><Icon name="check" size={15} /> Saved!</> : <><Icon name="save" size={15} /> Save teams to class</>}
+          </button>
         </div>
 
         {loadError && <div style={{ color: "red", fontWeight: "bold", textAlign: "center" }}>{loadError}</div>}
-
-        <div style={{ textAlign: "center" }}>
-          <button
-            onClick={playRandomGame}
-            disabled={loadingGame || randomSpinIndex !== null || filteredCount === 0}
-            title={filteredCount === 0 ? "No games match the current filters" : "Not sure which game to pick? Let us choose for you."}
-            style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "12px 28px", fontSize: "15px", fontWeight: "800", cursor: (loadingGame || randomSpinIndex !== null || filteredCount === 0) ? "not-allowed" : "pointer", opacity: (loadingGame || randomSpinIndex !== null || filteredCount === 0) ? 0.6 : 1, fontFamily: theme.headingFont, boxShadow: `0 6px 20px ${hexToRgba(theme.cta[1], 0.35)}`, display: "inline-flex", alignItems: "center", gap: "6px" }}
-          >
-            <Icon name="dice" size={15} /> {randomSpinIndex !== null ? "Picking..." : "Surprise Me! (Random Game)"}
-          </button>
-        </div>
 
       </div>
 
@@ -2621,7 +2590,17 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
           activeCategoryIds={categoryFilter}
           onToggleCategory={toggleCategoryFilter} onClear={clearGameFilters}
           visibleCount={filteredCount} totalCount={GAME_MODES.length}
-        />
+        >
+          {/* Inside the filter box on purpose: teachers didn't know the filter applied to it. */}
+          <button
+            data-help="surprise"
+            onClick={playRandomGame}
+            disabled={loadingGame || randomSpinIndex !== null || filteredCount === 0}
+            style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "13px 26px", fontSize: "16px", fontWeight: "800", cursor: (loadingGame || randomSpinIndex !== null || filteredCount === 0) ? "not-allowed" : "pointer", opacity: (loadingGame || randomSpinIndex !== null || filteredCount === 0) ? 0.6 : 1, fontFamily: theme.headingFont, boxShadow: `0 6px 20px ${hexToRgba(theme.cta[1], 0.35)}`, display: "inline-flex", alignItems: "center", gap: "8px" }}
+          >
+            <Icon name="dice" size={17} /> {randomSpinIndex !== null ? "Picking..." : "Surprise Me!"}
+          </button>
+        </GameFilterBar>
         <GameSelectPanel
           theme={theme} loadingGame={loadingGame} randomSpinIndex={randomSpinIndex}
           onPick={g => startGame(g)}
@@ -2629,6 +2608,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         />
       </div>
       <div style={{ height: "50px" }} />
+      <HelpButton screenId="game-select" />
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </div>
@@ -2644,16 +2624,19 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       <div ref={appRef} style={{ minHeight: "100vh", background: "#0F0A2E", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
         {renderSavePicker()}
         {renderClassCheckInBadge()}
-        <div style={{ background: `linear-gradient(90deg,${theme.accent[0]},${theme.accent[1]})`, padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <HelpButton screenId={`game:${selectedGame.id}`} />
+        <div style={{ background: `linear-gradient(90deg,${theme.accent[0]},${theme.accent[1]})`, padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: "8px 14px", justifyContent: "space-between", alignItems: "center" }}>
           <h2 style={{ color: "white", margin: 0, fontSize: "20px", fontFamily: theme.headingFont, display: "flex", alignItems: "center", gap: "8px" }}><Icon name={GAME_ICONS[selectedGame.id]} size={20} color="white" /> {selectedGame.name}</h2>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
             <button
+              data-help="save-exit"
               onClick={handleSaveAndExit} disabled={saveStatus === "saving"}
               title="Save exactly where you are and come back to it next class"
               style={{ background: saveStatus === "saved" ? "#22C55E" : saveStatus === "error" ? "#EF4444" : "rgba(255,255,255,0.15)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", cursor: saveStatus === "saving" ? "default" : "pointer", fontWeight: "700", fontFamily: theme.headingFont }}
             >
               {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? <><Icon name="check" size={13} /> Saved!</> : saveStatus === "error" ? <><Icon name="warning" size={13} /> Failed — try again</> : <><Icon name="save" size={13} /> Save & Exit</>}
             </button>
+            <div data-help="music-sound" style={{ display: "flex", gap: "10px" }}>
             <button
               onClick={() => setMusicEnabled(!musicEnabled)}
               title={musicEnabled ? "Music is on — click to mute background music" : "Music is off — click to play background music"}
@@ -2664,8 +2647,9 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
               title={soundEnabled ? "Sound effects are on — click to mute" : "Sound effects are off — click to unmute"}
               style={{ background: soundEnabled ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont }}
             ><Icon name={soundEnabled ? "soundOn" : "soundOff"} size={13} /> Sound</button>
+            </div>
             <button onClick={toggleFullscreen} style={{ background: "rgba(255,255,255,0.15)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont }}><Icon name="fullscreen" size={13} /> Fullscreen</button>
-            <button onClick={handleTopBarEndGame} style={{ background: "rgba(255,255,255,0.15)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont }}><Icon name="checkeredFlag" size={13} /> End Game</button>
+            <button data-help="end-game" onClick={handleTopBarEndGame} style={{ background: "rgba(255,255,255,0.15)", color: "white", border: "none", borderRadius: "8px", padding: "6px 12px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont }}><Icon name="checkeredFlag" size={13} /> End Game</button>
           </div>
         </div>
         <div style={{ padding: "16px", maxWidth: "900px", margin: "0 auto" }}>

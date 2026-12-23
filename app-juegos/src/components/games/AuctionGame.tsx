@@ -572,7 +572,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                 color: inputMode === "screen" ? "#FCD34D" : "#C4B5FD",
                 display: "inline-flex", alignItems: "center", gap: "6px",
               }}><Icon name="screen" size={14} /> Play on Screen</button>
-              <button onClick={handlePickPhoneMode} style={{
+              <button data-help="auction-phones" onClick={handlePickPhoneMode} style={{
                 padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
                 border: `2px solid ${inputMode === "phone" ? "#FCD34D" : "rgba(255,255,255,0.2)"}`,
                 background: inputMode === "phone" ? "rgba(253,224,71,0.15)" : "rgba(255,255,255,0.05)",
@@ -601,7 +601,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
 
         {/* Correction Mode is the teacher's own independent choice, same as the picker above. */}
         <div style={{ marginBottom: "20px" }}>
-          <button onClick={() => setCorrectionMode(on => !on)} style={{
+          <button data-help="auction-correction" onClick={() => setCorrectionMode(on => !on)} style={{
             padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
             border: `2px solid ${correctionMode ? "#FCD34D" : "rgba(255,255,255,0.2)"}`,
             background: correctionMode ? "rgba(253,224,71,0.15)" : "rgba(255,255,255,0.05)",

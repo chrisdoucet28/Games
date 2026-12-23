@@ -448,6 +448,12 @@ handout) with no guarantee they've seen any other specific lesson first.
   "Article page missing machine-readable dates" on all 140 lessons.
 - **About page text lives in `src/data/ourStory.ts`**, shared by `OurStoryScreen.tsx` and the static
   copy `scripts/prerender.ts` writes for Google. Edit the story there, not in the screen.
+- **"?" help on teacher screens**: `components/shared/HelpButton.tsx` lists only what the current screen
+  can do, from `data/screenHelp.ts`, and "Show me" highlights the real control through its
+  `data-help="..."` attribute. Whenever a teacher-facing feature is added, renamed, moved or removed,
+  update its entry (and attribute) in the same change. Never put a feature teachers need behind a
+  hover-only `title` tooltip, a pale grey button or an unlabeled menu: teachers told us they never
+  found those (2026-12).
 
 ## Git workflow (multiple concurrent focus areas)
 
