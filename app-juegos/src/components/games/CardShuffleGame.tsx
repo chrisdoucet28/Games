@@ -8,6 +8,8 @@ import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameTitle, GameSteps } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
@@ -87,6 +89,8 @@ function validateCardShuffleSnapshot(raw: unknown): CardShuffleSnapshot | undefi
   if (!s || typeof s.roundCount !== "number" || s.roundCount < 0) return undefined;
   return { roundCount: s.roundCount, starHitsByTeam: s.starHitsByTeam ?? {}, correctByTeam: s.correctByTeam ?? {}, gameScoreByTeam: s.gameScoreByTeam ?? {} };
 }
+
+const START_COLORS = darkStart("#FCD34D", "#FEE2E2", { panel: "rgba(0,0,0,0.28)" });
 
 export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
   const resumed = useRef(validateCardShuffleSnapshot(initialGameState)).current;
@@ -365,14 +369,16 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
       <div style={TENT_STRIPES} />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "linear-gradient(160deg,#991B1B,#450A0A)", border: "2px solid #FCD34D66", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "540px", margin: "0 auto 10px", boxShadow: "0 0 50px rgba(220,38,38,0.45)" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="tent" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#FCD34D" }}>Card Shuffle</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-            Roll up, roll up! Four cards take the stage — one hides a lucky <strong style={{ color: "#FCD34D" }}><Icon name="star" size={13} /> star</strong>. Watch closely as the ringmaster shuffles fast!<br />
-            Each team picks a card and performs a speaking task for the crowd — land on the star for <strong style={{ color: "#FCD34D" }}>120 pts</strong>, any other card still scores <strong>30 pts</strong>.
-          </div>
-        </div>
+        <GameTitle icon="tent" name="Card Shuffle" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>The shuffle gets faster every round.</>}
+          steps={[
+            { title: "Watch", body: "Four cards. One hides a star. Watch it while they shuffle." },
+            { title: "Pick", body: "Each team picks a card." },
+            { title: "Speak", body: "Do the speaking task. The star card is worth 120 points, any other card 30." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}

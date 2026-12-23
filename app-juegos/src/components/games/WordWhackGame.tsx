@@ -7,13 +7,15 @@ import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { useTurnClock } from "../../hooks/useTurnClock";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import {
-  useMoleGame, parseChoices, mergeUniqueRounds, DIFFICULTY_OPTIONS, TOTAL_HOLES,
+  useMoleGame, parseChoices, mergeUniqueRounds, TOTAL_HOLES,
   BASE_HIT_PTS, COMBO_STEP, MAX_COMBO_BONUS,
   type Difficulty, type ParsedMCQ,
 } from "../../hooks/useMoleGame";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -147,6 +149,8 @@ function DisconnectedTurnOverride({ activeTeam, onSkip }: {
     </div>
   );
 }
+
+const START_COLORS = darkStart("#BEF264", "#ECFCCB", { title: "#FFFFFF", panel: "rgba(8,20,0,0.5)", selected: "rgba(8,20,0,0.75)" });
 
 export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const resumed = useRef(validateWordWhackSnapshot(initialGameState, teams.length)).current;
@@ -572,14 +576,16 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
       <AmbientBackdrop />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#3F6212", border: "4px solid #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "540px", margin: "0 auto 10px", boxShadow: "6px 6px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="hammer" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#BEF264" }}>Word Whack</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7 }}>
-            One team plays at a time, <strong style={{ color: "#BEF264" }}>90 seconds</strong> each, for <strong style={{ color: "#BEF264" }}>{TOTAL_ROUNDS} rounds</strong> — moles pop up with possible answers, whack the <strong style={{ color: "#BEF264" }}>correct one</strong> before it ducks!<br />
-            Hit right for points and a growing <strong style={{ color: "#BEF264" }}>combo bonus</strong>; hit wrong and that mole's gone, but the correct one's still up. Moles duck faster as your clock runs down!
-          </div>
-        </div>
+        <GameTitle icon="hammer" name="Word Whack" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>One team plays at a time. {TURN_SECONDS} seconds each, {TOTAL_ROUNDS} rounds.</>}
+          steps={[
+            { title: "Read", body: "A sentence appears with a gap." },
+            { title: "Whack", body: "Moles pop up with answers. Hit the correct one before it hides." },
+            { title: "Combo", body: "Right answers in a row are worth more. A wrong hit ends your combo." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "20px" }}>
           {teams.map((t, i) => (
@@ -588,47 +594,18 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             </div>
           ))}
         </div>
-        <div style={{ marginBottom: "24px" }}>
-          <div style={{ fontSize: "13px", fontWeight: "700", color: "#BEF264", marginBottom: "8px", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="hammer" size={13} /> Whack speed (turn is always 90s):</div>
-          <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-            {DIFFICULTY_OPTIONS.map(d => (
-              <button key={d} onClick={() => setDifficulty(d)} className="ww-btn" style={{
-                background: difficulty === d ? "#84CC16" : "rgba(255,255,255,0.08)",
-                color: difficulty === d ? "#0F1A05" : "#D9F99D",
-                border: "2px solid #1A1A2E", boxShadow: difficulty === d ? "3px 3px 0 #1A1A2E" : "none",
-                borderRadius: "12px", padding: "10px 20px", cursor: "pointer",
-                fontWeight: "800", fontSize: "14px", minWidth: "84px", textTransform: "capitalize",
-              }}>
-                {d}
-              </button>
-            ))}
-          </div>
-        </div>
         {/* Always shown, even when a class-level session already exists (Class Check-In, or an
             earlier game's "Play on Phones") — a teacher choosing THIS game still needs the choice
             of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
         {introStep === "setup" && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#D9F99D", fontWeight: "700", marginBottom: "10px" }}>How will teams whack their moles?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={handlePickScreenMode} style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${inputMode === "screen" ? "#BEF264" : "rgba(255,255,255,0.2)"}`,
-                background: inputMode === "screen" ? "rgba(190,242,100,0.15)" : "rgba(255,255,255,0.05)",
-                color: inputMode === "screen" ? "#BEF264" : "#D9F99D",
-                display: "inline-flex", alignItems: "center", gap: "6px",
-              }}><Icon name="screen" size={14} /> Play on Screen</button>
-              <button onClick={handlePickPhoneMode} style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${inputMode === "phone" ? "#BEF264" : "rgba(255,255,255,0.2)"}`,
-                background: inputMode === "phone" ? "rgba(190,242,100,0.15)" : "rgba(255,255,255,0.05)",
-                color: inputMode === "phone" ? "#BEF264" : "#D9F99D",
-                display: "inline-flex", alignItems: "center", gap: "6px",
-              }}><Icon name="phone" size={14} /> Play on Phones</button>
-            </div>
-          </div>
+          <ScreenOrPhones
+            question="Where will teams play?" colors={START_COLORS}
+            screen="One player hits the moles here."
+            phone="The team that's playing hits the moles on its own phone."
+            value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+          />
         )}
 
         {introStep === "qr" && sessionCode && (() => {
@@ -646,6 +623,15 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           );
         })()}
         </>
+        <GameChoice
+          question="How fast are the moles?" colors={START_COLORS} helpId="start-difficulty"
+          value={difficulty} onChange={setDifficulty}
+          choices={[
+            { id: "easy", title: "Easy", body: "Moles stay up longer." },
+            { id: "medium", title: "Medium", body: "In between." },
+            { id: "hard", title: "Hard", body: "Moles hide quickly." },
+          ]}
+        />
         <button onClick={() => { setTeamIdx(0); startTeamTurn(); }} className="ww-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#84CC16", color: "#0F1A05", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
           <Icon name="hammer" size={20} /> Start Whacking!
         </button>

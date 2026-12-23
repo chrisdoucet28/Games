@@ -4,7 +4,8 @@ import type { GameProps, Team } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
-import { GameSteps, GameChoice, type StartColors } from "../shared/GameStart";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -185,7 +186,7 @@ function validateAuctionSnapshot(raw: unknown, questionCount: number): AuctionSn
   return { qi: s.qi, auctionBank: s.auctionBank, roundsWon: s.roundsWon ?? {} };
 }
 
-const START_COLORS: StartColors = { accent: "#FCD34D", text: "#FFFFFF", muted: "#DDD6FE", panel: "rgba(255,255,255,0.09)", selected: "rgba(253,224,71,0.18)", border: "rgba(255,255,255,0.22)" };
+const START_COLORS = darkStart("#FCD34D", "#DDD6FE");
 
 export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const AUCTION_START = 200;
@@ -538,17 +539,12 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       <AmbientBackdrop />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ display: "inline-flex", alignItems: "center", gap: "12px", fontWeight: "900", fontSize: "30px", color: "#FCD34D", margin: "6px 0 16px" }}>
-          <Icon name="hammer" size={34} /> Sentence Auction
-        </div>
-        <GameSteps colors={START_COLORS} steps={[
+        <GameTitle icon="hammer" name="Sentence Auction" colors={START_COLORS} />
+        <GameSteps colors={START_COLORS} note={<>Every team starts with <strong style={{ color: START_COLORS.accent }}>{AUCTION_START} points</strong> to bet. What's left at the end is added to their score.</>} steps={[
           { title: "Read", body: "A sentence appears. Is it correct English?" },
           { title: "Bet", body: "Each team picks TRUE or FALSE and bets points on it." },
           { title: "Reveal", body: "Right answer: win the bet. Wrong answer: lose it." },
         ]} />
-        <p style={{ margin: "14px auto 16px", fontSize: "15px", color: "#DDD6FE", fontWeight: "600" }}>
-          Every team starts with <strong style={{ color: "#FCD34D" }}>200 points</strong> to bet. What's left at the end is added to their score.
-        </p>
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map(t => (
@@ -564,13 +560,10 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
         {introStep === "setup" && (
-          <GameChoice
-            question="Where will teams bet?" colors={START_COLORS} helpId="auction-phones"
-            value={inputMode} onChange={mode => (mode === "phone" ? handlePickPhoneMode() : handlePickScreenMode())}
-            choices={[
-              { id: "screen", icon: "screen", title: "On this screen", body: "You tap in each team's bet." },
-              { id: "phone", icon: "phone", title: "On their phones", body: "Teams scan a code and bet in secret. No account needed." },
-            ]}
+          <ScreenOrPhones
+            question="Where will teams bet?" colors={START_COLORS}
+            screen="You tap in each team's bet." phone="Teams scan a code and bet in secret. No account needed."
+            value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
           />
         )}
 

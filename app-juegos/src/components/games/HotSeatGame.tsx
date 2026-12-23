@@ -6,6 +6,8 @@ import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -124,6 +126,8 @@ function validateHotSeatSnapshot(raw: unknown, teamCount: number): HotSeatSnapsh
     : null;
   return { roundIndex: s.roundIndex, teamIndex: s.teamIndex, totalWordsByTeam: s.totalWordsByTeam ?? {}, customWords };
 }
+
+const START_COLORS = darkStart("#FDBA74", "#FED7AA");
 
 export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const resumed = useRef(validateHotSeatSnapshot(initialGameState, teams.length)).current;
@@ -542,21 +546,20 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         <LavaGlow />
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ background: "linear-gradient(160deg,#7C2D12,#1C0701)", border: "2px solid #FDBA7455", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "520px", margin: "0 auto 10px", boxShadow: "0 0 50px rgba(234,88,12,0.45)" }}>
-            <div style={{ marginBottom: "10px" }}><Icon name="volcano" size={36} /></div>
-            <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#FDBA74" }}>Hot Seat</div>
-            <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-              {teams.length === 1
-                ? "The teacher will describe each word out loud for your team to guess."
+          <GameTitle icon="volcano" name="Hot Seat" colors={START_COLORS} />
+          <GameSteps
+            colors={START_COLORS}
+            note={<>{TURN_SECONDS} seconds a turn, {TOTAL_ROUNDS} rounds.</>}
+            steps={[
+              teams.length === 1
+                ? { title: "Listen", body: "The teacher describes a word out loud." }
                 : inputMode === "phone"
-                ? "The describer(s) see the word privately on their own phone — no one needs to turn away from the screen."
-                : "One player on the team turns away from the screen — everyone else on their team gives clues."}
-              <br />
-              Guess as many words as you can in <strong style={{ color: "#FDBA74" }}>{TURN_SECONDS} seconds</strong> — no spelling, and no saying the word itself!
-              <br />
-              Each correct word is worth <strong style={{ color: "#FDBA74" }}>{POINTS_PER_WORD} points</strong>, over <strong style={{ color: "#FDBA74" }}>{TOTAL_ROUNDS} rounds</strong> — most points wins.
-            </div>
-          </div>
+                ? { title: "Look", body: "Teammates see the word on their phones. The guesser doesn't." }
+                : { title: "Turn away", body: "One player from the team turns away from the screen." },
+              { title: "Describe", body: teams.length === 1 ? "No spelling, and no saying the word." : "Their teammates describe the word. No spelling, and no saying it." },
+              { title: "Guess", body: `Guess as many as you can. Each word is worth ${POINTS_PER_WORD} points.` },
+            ]}
+          />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
           <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
             {teams.map((t, i) => (
@@ -564,16 +567,6 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                 {i + 1}. <TeamIcon team={t} color="white" /> {t.name}
               </div>
             ))}
-          </div>
-
-          {/* The teacher's own words instead of the topic's (see hooks/useWordDeck.ts). Only here on the
-              one-time welcome screen, before anything has been played. */}
-          <div style={{ maxWidth: "520px", margin: "0 auto" }}>
-            <CustomWordsPanel
-              theme={{ accent: "#FDBA74", accentSolid: "#EA580C" }}
-              teamCount={teams.length} tipBelow={10}
-              active={customWords} onApply={handleApplyCustomWords} onReset={handleResetWords}
-            />
           </div>
 
           {/* Always shown (team-count gate aside), even when a class-level session already exists
@@ -584,25 +577,12 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
           {teams.length > 1 && (
             <>
               {introStep === "setup" && (
-                <div style={{ marginBottom: "20px" }}>
-                  <div style={{ fontSize: "13px", color: "#FED7AA", fontWeight: "700", marginBottom: "10px" }}>How will the hot seat word be shown?</div>
-                  <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                    <button onClick={handlePickScreenMode} className="hs-btn" style={{
-                      padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                      border: `2px solid ${inputMode === "screen" ? "#F97316" : "rgba(255,255,255,0.2)"}`,
-                      background: inputMode === "screen" ? "rgba(249,115,22,0.15)" : "rgba(255,255,255,0.05)",
-                      color: inputMode === "screen" ? "#FDBA74" : "#94A3B8",
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                    }}><Icon name="screen" size={14} /> Play on Screen</button>
-                    <button onClick={handlePickPhoneMode} className="hs-btn" style={{
-                      padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                      border: `2px solid ${inputMode === "phone" ? "#F97316" : "rgba(255,255,255,0.2)"}`,
-                      background: inputMode === "phone" ? "rgba(249,115,22,0.15)" : "rgba(255,255,255,0.05)",
-                      color: inputMode === "phone" ? "#FDBA74" : "#94A3B8",
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                    }}><Icon name="phone" size={14} /> Play on Phones</button>
-                  </div>
-                </div>
+                <ScreenOrPhones
+                  question="Where will they see the word?" colors={START_COLORS}
+                  screen="The guesser has to turn away."
+                  phone="Only the students describing can see it."
+                  value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+                />
               )}
 
               {introStep === "qr" && sessionCode && (() => {
@@ -617,33 +597,29 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                       </button>
                     }
                   >
-                    <div style={{ marginBottom: "14px" }}>
-                      <div style={{ fontSize: "12px", color: "#FED7AA", fontWeight: "700", marginBottom: "8px" }}>Are your teams groups or solo players?</div>
-                      <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
-                        <button onClick={() => setTeamStructure("groups")} className="hs-btn" style={{
-                          padding: "6px 14px", borderRadius: "10px", fontWeight: "800", fontSize: "12px", cursor: "pointer",
-                          border: `2px solid ${teamStructure === "groups" ? "#F97316" : "rgba(255,255,255,0.2)"}`,
-                          background: teamStructure === "groups" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.05)",
-                          color: teamStructure === "groups" ? "#FDBA74" : "#94A3B8",
-                          display: "inline-flex", alignItems: "center", gap: "5px",
-                        }}><Icon name="people" size={12} /> Groups</button>
-                        <button onClick={() => setTeamStructure("solo")} className="hs-btn" style={{
-                          padding: "6px 14px", borderRadius: "10px", fontWeight: "800", fontSize: "12px", cursor: "pointer",
-                          border: `2px solid ${teamStructure === "solo" ? "#F97316" : "rgba(255,255,255,0.2)"}`,
-                          background: teamStructure === "solo" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.05)",
-                          color: teamStructure === "solo" ? "#FDBA74" : "#94A3B8",
-                          display: "inline-flex", alignItems: "center", gap: "5px",
-                        }}><Icon name="person" size={12} /> Solo</button>
-                      </div>
-                      <div style={{ fontSize: "11px", color: "#FED7AA99", marginTop: "6px" }}>
-                        {teamStructure === "groups" ? "Each team's own phones show the word to their describers — except whoever's picked to guess." : "Everyone else's phones show the word — the whole class describes for whoever's up."}
-                      </div>
-                    </div>
+                    <GameChoice
+                      question="Who is on each team?" colors={START_COLORS} helpId="start-teams"
+                      value={teamStructure} onChange={setTeamStructure}
+                      choices={[
+                        { id: "groups", icon: "people", title: "A group", body: "Teammates describe. Their phones show the word." },
+                        { id: "solo", icon: "person", title: "One student", body: "The whole class describes for whoever is guessing." },
+                      ]}
+                    />
                   </PhoneJoinPanel>
                 );
               })()}
             </>
           )}
+
+          {/* The teacher's own words instead of the topic's (see hooks/useWordDeck.ts). Only here on the
+              one-time welcome screen, before anything has been played. */}
+          <div data-help="start-words" style={{ maxWidth: "520px", margin: "0 auto" }}>
+            <CustomWordsPanel
+              theme={{ accent: "#FDBA74", accentSolid: "#EA580C" }}
+              teamCount={teams.length} tipBelow={10}
+              active={customWords} onApply={handleApplyCustomWords} onReset={handleResetWords}
+            />
+          </div>
 
           {wordListToggle}
           <button onClick={() => setPhase("intro")} className="hs-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#F97316", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>

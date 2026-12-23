@@ -8,6 +8,8 @@ import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { QuestionCard } from "../shared/QuestionCard";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
+import { GameTitle, GameSteps, ScreenOrPhones } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
@@ -237,6 +239,8 @@ function validateRocketFuelSnapshot(raw: unknown, teamCount: number): RocketFuel
     roundFuel: s.roundFuel && typeof s.roundFuel === "object" ? s.roundFuel : {},
   };
 }
+
+const START_COLORS = darkStart("#A5B4FC", "#E0E7FF");
 
 export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, paused, onTogglePause }: GameProps) {
   const resumed = useRef(validateRocketFuelSnapshot(initialGameState, teams.length)).current;
@@ -777,14 +781,16 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       <Starfield />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#312E81", border: "4px solid #1A1A2E", boxShadow: "6px 6px 0 #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "560px", margin: "0 auto 10px" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="rocket" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#A5B4FC" }}>Rocket Fuel</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7 }}>
-            Each team gets <strong style={{ color: "#A5B4FC" }}>{TOTAL_ROUNDS} rounds of {TURN_SECONDS} seconds</strong> at mission control — use the given word in your own sentence, and every correct one adds fuel. Every prompt opens with {READING_SECONDS} free seconds just to read it before the clock starts, and a correct answer hands back a random bonus of extra time. Stuck on a prompt? Skip it for a new one, no penalty.<br />
-            Nobody's fuel level is revealed until every team has fuelled up — then all rockets <strong style={{ color: "#A5B4FC" }}>launch together</strong>, and whoever fuelled the most flies the highest!
-          </div>
-        </div>
+        <GameTitle icon="rocket" name="Rocket Fuel" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>{TOTAL_ROUNDS} rounds of {TURN_SECONDS / 60} minutes. Too hard? Skip the word. It costs nothing.</>}
+          steps={[
+            { title: "Read", body: `A word appears. You get ${READING_SECONDS} seconds to read it before the clock starts.` },
+            { title: "Make a sentence", body: "Use the word in your own sentence. Every correct one adds fuel." },
+            { title: "Launch", body: "All the rockets launch together. The most fuel flies highest." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map((t, i) => (
@@ -799,28 +805,12 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
             code (see handlePickPhoneMode) rather than starting a new one. */}
         <>
           {introStep === "setup" && (
-            <div style={{ marginBottom: "20px" }}>
-              <div style={{ fontSize: "13px", color: "#C7D2FE", fontWeight: "700", marginBottom: "10px" }}>How will teams answer prompts?</div>
-              <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                <button onClick={handlePickScreenMode} className="rf-btn" style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "screen" ? "#A5B4FC" : "rgba(255,255,255,0.2)"}`,
-                  background: inputMode === "screen" ? "rgba(165,180,252,0.15)" : "rgba(255,255,255,0.05)",
-                  color: inputMode === "screen" ? "#A5B4FC" : "#94A3B8",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="screen" size={14} /> Play on Screen</button>
-                <button onClick={handlePickPhoneMode} className="rf-btn" style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "phone" ? "#A5B4FC" : "rgba(255,255,255,0.2)"}`,
-                  background: inputMode === "phone" ? "rgba(165,180,252,0.15)" : "rgba(255,255,255,0.05)",
-                  color: inputMode === "phone" ? "#A5B4FC" : "#94A3B8",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="phone" size={14} /> Play on Phones</button>
-              </div>
-              <div style={{ fontSize: "11px", color: "#C7D2FE99", marginTop: "8px", maxWidth: "420px", margin: "8px auto 0" }}>
-                On Phones, every connected phone on EVERY team works its own prompt privately, all at once, on its own clock — a bonus only ever extends that one phone's own time, never anyone else's. You review and judge every sentence once the round ends.
-              </div>
-            </div>
+            <ScreenOrPhones
+              question="How will teams answer?" colors={START_COLORS}
+              screen="One team at a time says its sentences out loud."
+              phone="Everyone types at the same time, each with their own word. You judge when the round ends."
+              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+            />
           )}
 
           {introStep === "qr" && sessionCode && (

@@ -6,6 +6,8 @@ import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
+import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
@@ -83,6 +85,8 @@ function validateMinefieldSnapshot(raw: unknown, teamCount: number, gridCount: n
     teacherScore: s.teacherScore ?? 0,
   };
 }
+
+const START_COLORS = lightStart("#6D28D9", "#2E1065", { muted: "#4B5563", panel: "#F5F3FF", selected: "#EDE9FE", border: "#DDD6FE" });
 
 export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
   const grids = (Array.isArray(gridData) ? gridData : gridData ? [gridData] : []) as MinefieldGrid[];
@@ -360,58 +364,24 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
     return (
       <div style={{ textAlign: "center" }}>
         <style>{`.mf-btn:hover:not(:disabled){filter:brightness(1.08)} .mf-btn:active:not(:disabled){transform:translate(4px,4px) !important;box-shadow:0 0 0 #1A1A2E !important}`}</style>
-        <div style={{ background: "#6D28D9", border: "4px solid #1A1A2E", boxShadow: "6px 6px 0 #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", position: "relative", color: "white", maxWidth: "560px", margin: "0 auto 10px" }}>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px" }}>Minefield</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95, marginBottom: "14px" }}>
-            A shared grid, picked together as a class. <strong>Pick a tile, speak one sentence combining its column and row label</strong> — but 7 of the 25 tiles are hidden mines, and nobody knows which ones until they're picked.
-          </div>
-          <div style={{ background: "rgba(255,255,255,0.12)", borderRadius: "12px", padding: "10px 14px" }}>
-            {topicRotation && (
-              <div style={{ fontSize: "11px", fontWeight: "800", opacity: 0.8, marginBottom: "4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                Right now — Topic {gridIndex + 1} of {grids.length}
-              </div>
-            )}
-            <div style={{ fontWeight: "900", fontSize: "clamp(18px,3vw,24px)" }}>{topic}</div>
-          </div>
-          <div style={{ fontSize: "13px", lineHeight: 1.6, opacity: 0.9, marginTop: "12px" }}>
-            Get it right on a safe tile and it's cleared for good. Hit a mine and it costs your team — wrong on a safe tile just means no one's learned anything about it yet, so it stays in play for another team to try.
-            {topicRotation && <><br />It's one shared minefield all game — topics cycle through for variety until every safe tile is found.</>}
-          </div>
-        </div>
+        <GameTitle icon="mine" name="Minefield" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>Topic{topicRotation && ` ${gridIndex + 1} of ${grids.length}`}: <strong>{topic}</strong>. {topicRotation ? "The topic changes each round, on the same board. " : ""}Most points when every safe tile is found wins.</>}
+          steps={[
+            { title: "Pick", body: "Pick a tile. It has a word at the top and one at the side." },
+            { title: "Speak", body: "Say one full sentence that uses both." },
+            { title: "Check", body: `Right on a safe tile: 75 points. ${MINE_COUNT} tiles hide a mine: lose 110.` },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
-        <div style={{ marginTop: "24px", marginBottom: "20px", fontSize: "14px", color: "#6B7280", fontWeight: "600" }}>
-          {topicRotation
-            ? "Topics rotate each round for variety, looping back through the list if there's still board left to clear — the team with the most points when every safe tile is found wins!"
-            : "Take turns picking squares - the team with the most points when all safe tiles are cleared wins!"}
-        </div>
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map(team => (
             <div key={team.id} style={{ background: team.color.light, border: `3px solid ${team.color.bg}`, borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: team.color.dark, display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={team} /> {team.name}</div>
           ))}
         </div>
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#6B7280", fontWeight: "700", marginBottom: "10px" }}>Who do you want to play against?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={() => setOpponentType("cpu")} style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "cpu" ? "#6D28D9" : "#E5E7EB"}`,
-                background: opponentType === "cpu" ? "#EDE9FE" : "white",
-                color: opponentType === "cpu" ? "#6D28D9" : "#6B7280",
-              }}><Icon name="robot" size={14} /> CPU</button>
-              <button onClick={() => setOpponentType("teacher")} style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "teacher" ? "#6D28D9" : "#E5E7EB"}`,
-                background: opponentType === "teacher" ? "#EDE9FE" : "white",
-                color: opponentType === "teacher" ? "#6D28D9" : "#6B7280",
-              }}><Icon name="person" size={14} /> Teacher</button>
-            </div>
-            {opponentType === "teacher" && (
-              <div style={{ fontSize: "11px", color: "#9CA3AF", marginTop: "6px" }}>
-                The teacher picks a real tile each turn, but only the student ever speaks a sentence — the teacher's own pick always counts as correct, though it can still hit a mine just like anyone else's.
-              </div>
-            )}
-          </div>
+          <CpuOrTeacher value={opponentType} onChange={setOpponentType} colors={START_COLORS} teacher="You pick tiles but don't speak. You can still hit a mine." />
         )}
         <button onClick={() => setPhase("pick")} className="mf-btn" style={{ background: "#6D28D9", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "5px 5px 0 #1A1A2E" }}>
           {topicRotation ? "Start This Topic" : "Enter the Minefield"}

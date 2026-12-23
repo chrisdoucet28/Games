@@ -4,6 +4,8 @@ import { Icon, type IconName } from "../shared/Icon";
 import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
+import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
@@ -104,6 +106,8 @@ function validateHotPotatoSnapshot(raw: unknown, teamCount: number): HotPotatoSn
     cpuDifficulty: s.cpuDifficulty === "easy" || s.cpuDifficulty === "hard" ? s.cpuDifficulty : "medium",
   };
 }
+
+const START_COLORS = lightStart("#9A3412", "#431407", { panel: "rgba(255,255,255,0.88)", title: "#431407" });
 
 export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEnd, level, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
   // Solo play makes the CPU a real second holder — a genuine participant in the pass cycle, not
@@ -360,23 +364,20 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
       <ChaosBackdrop />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "linear-gradient(135deg,#EA580C,#F97316)", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", position: "relative", color: "white", maxWidth: "520px", margin: "0 auto 10px", boxShadow: "0 8px 30px rgba(124,45,18,0.35)" }}>
-          <div style={{ marginBottom: "10px", display: "inline-block", animation: "potatoWobbleCalm 1.8s ease-in-out infinite" }}><Icon name="potato" size={40} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px" }}>Hot Potato</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.8, opacity: 0.95 }}>
-            One team holds the potato — answer in time to pass it on. <strong style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="check" size={13} /> Answered in time → pass it on!</strong> <strong style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="close" size={11} /> Too slow or wrong → keep the potato!</strong><br />
-            Whoever's holding it when the round ends <strong style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>loses {PENALTY_PTS} pts <Icon name="flame" size={13} /></strong>
-          </div>
-          <div style={{ position: "absolute", bottom: "-14px", left: "50%", transform: "translateX(-50%)", width: 0, height: 0, borderLeft: "14px solid transparent", borderRight: "14px solid transparent", borderTop: "14px solid #F97316" }} />
-        </div>
+        <GameTitle icon="potato" name="Hot Potato" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>{TOTAL_ROUNDS} rounds. Every team starts with {STARTING_BANK} points.</>}
+          steps={[
+            { title: "Answer", body: "The team holding the potato gets a question." },
+            { title: "Pass", body: "Right answer: pass it on. Wrong or too slow: keep it." },
+            { title: "Boom", body: `Holding it when the round ends? Lose ${PENALTY_PTS} points.` },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
-        <div style={{ marginTop: "24px", marginBottom: "16px", fontSize: "14px", color: "#7C2D12", fontWeight: "700" }}>
-          Pass the potato as fast as possible — the clock is always ticking!
-        </div>
-
         <div style={{ marginBottom: "20px" }}>
           <button
-            onClick={() => setShowQPreview(v => !v)}
+            data-help="start-preview" onClick={() => setShowQPreview(v => !v)}
             className="hp-btn"
             style={{
               background: showQPreview ? "#7C2D12" : "white",
@@ -420,44 +421,22 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           {teams.map(t => (<div key={t.id} style={{ background: t.color.light, border: `3px solid ${t.color.bg}`, borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: t.color.dark, display: "inline-flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} /> {t.name}</div>))}
         </div>
 
-        <div style={{ marginBottom: "24px" }}>
-          <div style={{ fontSize: "13px", fontWeight: "700", color: "#7C2D12", marginBottom: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}><Icon name="clock" size={13} /> Answer time per turn (round time is always {ROUND_SECONDS_MULT}×):</div>
-          <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-            {TURN_SECONDS_OPTIONS.map(secs => (
-              <button key={secs} onClick={() => setTurnSeconds(secs)} className="hp-btn" style={{
-                background: turnSeconds === secs ? "linear-gradient(135deg,#EA580C,#F97316)" : "white",
-                color: turnSeconds === secs ? "white" : "#7C2D12",
-                border: `2px solid ${turnSeconds === secs ? "#EA580C" : "#FED7AA"}`,
-                borderRadius: "12px", padding: "10px 16px", cursor: "pointer",
-                fontWeight: "800", fontSize: "14px", minWidth: "78px", transition: "all 0.15s"
-              }}>
-                {secs}s
-                <div style={{ fontSize: "10px", fontWeight: "700", opacity: 0.8, marginTop: "2px" }}>round: {secs * ROUND_SECONDS_MULT}s</div>
-              </button>
-            ))}
-          </div>
-        </div>
+        <GameChoice
+          question="How long do teams get to answer?" colors={START_COLORS} helpId="start-difficulty"
+          value={String(turnSeconds)} onChange={id => setTurnSeconds(Number(id))}
+          choices={TURN_SECONDS_OPTIONS.map(secs => ({ id: String(secs), title: `${secs} sec`, body: `${secs * ROUND_SECONDS_MULT}-second round` }))}
+        />
 
         {isSolo && (
-          <div style={{ marginBottom: "24px" }}>
-            <div style={{ fontSize: "13px", fontWeight: "700", color: "#7C2D12", marginBottom: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}><Icon name="robot" size={13} /> CPU pass speed</div>
-            <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-              {(["easy", "medium", "hard"] as const).map(d => (
-                <button key={d} onClick={() => setCpuDifficulty(d)} className="hp-btn" style={{
-                  background: cpuDifficulty === d ? "linear-gradient(135deg,#EA580C,#F97316)" : "white",
-                  color: cpuDifficulty === d ? "white" : "#7C2D12",
-                  border: `2px solid ${cpuDifficulty === d ? "#EA580C" : "#FED7AA"}`,
-                  borderRadius: "12px", padding: "10px 16px", cursor: "pointer",
-                  fontWeight: "800", fontSize: "14px", minWidth: "78px", transition: "all 0.15s"
-                }}>
-                  {d[0].toUpperCase() + d.slice(1)}
-                </button>
-              ))}
-            </div>
-            <div style={{ fontSize: "11px", color: "#9A3412", marginTop: "6px" }}>
-              Hard means the CPU passes it back to you fast — Easy gives you more time between turns.
-            </div>
-          </div>
+          <GameChoice
+            question="How fast is the computer?" colors={START_COLORS} helpId="start-opponent"
+            value={cpuDifficulty} onChange={setCpuDifficulty}
+            choices={[
+              { id: "easy", title: "Easy", body: "More time between your turns." },
+              { id: "medium", title: "Medium", body: "In between." },
+              { id: "hard", title: "Hard", body: "It passes back fast." },
+            ]}
+          />
         )}
 
         <button onClick={() => {

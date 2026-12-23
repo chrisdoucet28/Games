@@ -10,9 +10,9 @@ import { Icon } from "./Icon";
 // approval, and the approved list. A teacher only ever sees the name a student typed (and pending vs
 // approved) — the database never hands over an email or any check-in information. Student accounts
 // are optional extras: a class runs identically with none of this in use.
-type Props = { classId: string; theme: Theme };
+type Props = { classId: string; theme: Theme; label?: string };
 
-export function ClassStudentsPanel({ classId, theme }: Props) {
+export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props) {
   const [open, setOpen] = useState(false);
   const [members, setMembers] = useState<ClassMemberRow[] | null>(null);
   const [code, setCode] = useState<string | null>(null);
@@ -114,7 +114,7 @@ export function ClassStudentsPanel({ classId, theme }: Props) {
         type="button" onClick={handleOpen} aria-expanded={open}
         style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", color: theme.accentSolid, fontWeight: 800, fontSize: "13px", fontFamily: theme.headingFont }}
       >
-        <Icon name="learn" size={14} /> Students
+        <Icon name="learn" size={14} /> {label}
         {approved.length > 0 && <span style={{ color: "#6B7280", fontWeight: 700 }}>· {approved.length}</span>}
         {pending.length > 0 && (
           <span style={{ background: "#EF4444", color: "white", borderRadius: "10px", padding: "1px 8px", fontSize: "11px", fontWeight: 900 }}>
@@ -181,7 +181,7 @@ export function ClassStudentsPanel({ classId, theme }: Props) {
                       them. This is the one place on the whole site that tells a teacher this is
                       possible at all; nothing else mentions it. */}
                   <div style={{ marginTop: "10px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: "10px", padding: "8px 10px", fontSize: "12px", color: "#1E3A8A", lineHeight: 1.5 }}>
-                    💡 Your approved students can browse Learn and take practice quizzes on their own, anytime — no assignment needed. "Topics Covered" below shows what your class has actually worked on.
+                    💡 Your approved students can browse Learn and take practice quizzes on their own, anytime — no assignment needed. "Topics Covered" in My Classes shows what your class has actually worked on.
                   </div>
                 </div>
               )}

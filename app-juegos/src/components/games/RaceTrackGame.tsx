@@ -8,6 +8,8 @@ import { QuestionCard } from "../shared/QuestionCard";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
@@ -223,6 +225,8 @@ function validateRaceSnapshot(raw: unknown, teamIds: (string | number)[]): RaceS
     difficulty: s.difficulty === "easy" || s.difficulty === "hard" ? s.difficulty : "medium",
   };
 }
+
+const START_COLORS = darkStart("#F87171", "#CBD5E1");
 
 export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const resumed = useRef(validateRaceSnapshot(initialGameState, teams.map(t => t.id))).current;
@@ -846,30 +850,19 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
       <SpeedLines />
       <div style={{ position: "relative", zIndex: 1 }}>
         <CheckeredStrip />
-        <div style={{ background: "#1E293B", border: "3px solid #1A1A2E", borderRadius: "18px", padding: "28px 24px", margin: "10px auto", color: "#E2E8F0", maxWidth: "560px", boxShadow: "5px 5px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="checkeredFlag" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#F87171", letterSpacing: "0.5px" }}>RACE TRACK</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7 }}>
-            Every team sees the same task at once — <strong style={{ color: "#93C5FD" }}>tap whichever team answers it first and correctly</strong>, and they roll the dice and race around the track!<br />
-            The challenge ramps up as the leading team advances. Land on special spaces for boosts, traps, coins and shields, and spend coins in the <strong style={{ color: "#93C5FD", display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="cart" size={13} /> Shop</strong>. First to the finish line wins!
-          </div>
-        </div>
+        <GameTitle icon="checkeredFlag" name="Race Track" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>Tasks get harder as the leader moves ahead. Spend coins in the Shop.</>}
+          steps={[
+            { title: "Answer", body: isSolo ? "Do the task before time runs out." : "Every team sees the same task. The first correct answer wins the turn." },
+            { title: "Roll", body: "Roll the dice and move. Special spaces help you or slow you down." },
+            { title: "Finish", body: "First to the finish line wins." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "22px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
-        </div>
-        <CheckeredStrip />
-        <div style={{ display: "flex", gap: "6px", justifyContent: "center", flexWrap: "wrap", margin: "18px 0 16px", maxWidth: "560px", marginLeft: "auto", marginRight: "auto" }}>
-          {SPACE_DEFS.filter(s => s.id !== "normal").map(s => (
-            <div key={s.id} style={{ background: s.color, color: "#150F00", borderRadius: "8px", padding: "5px 12px", fontSize: "12px", fontWeight: "800", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-              {s.icon && <Icon name={s.icon} size={13} />} {s.id}
-            </div>
-          ))}
-        </div>
-        <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "14px" }}>
-          <div style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#EF4444", animation: "rtLightPulse 1.4s ease-in-out infinite" }} />
-          <div style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#FBBF24", animation: "rtLightPulse 1.4s ease-in-out infinite 0.25s" }} />
-          <div style={{ width: "14px", height: "14px", borderRadius: "50%", background: "#4ADE80", animation: "rtLightPulse 1.4s ease-in-out infinite 0.5s" }} />
         </div>
         {/* Always shown (team-count gate aside), even when a class-level session already exists
             (Class Check-In, or an earlier game's "Play on Phones") — a teacher choosing THIS game
@@ -879,23 +872,12 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
         {teams.length > 1 && (
           <>
             {introStep === "setup" && (
-              <div style={{ marginBottom: "20px" }}>
-                <div style={{ fontSize: "13px", color: "#93C5FD", fontWeight: "700", marginBottom: "10px" }}>How will teams buzz in?</div>
-                <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                  <button onClick={handlePickScreenMode} className="rt-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${inputMode === "screen" ? "#EF4444" : "rgba(255,255,255,0.2)"}`,
-                    background: inputMode === "screen" ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.05)",
-                    color: inputMode === "screen" ? "#F87171" : "#93C5FD",
-                  }}><Icon name="screen" size={14} /> Play on Screen</button>
-                  <button onClick={handlePickPhoneMode} className="rt-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${inputMode === "phone" ? "#EF4444" : "rgba(255,255,255,0.2)"}`,
-                    background: inputMode === "phone" ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.05)",
-                    color: inputMode === "phone" ? "#F87171" : "#93C5FD",
-                  }}><Icon name="phone" size={14} /> Play on Phones</button>
-                </div>
-              </div>
+              <ScreenOrPhones
+                question="How will teams answer first?" colors={START_COLORS}
+                screen="You tap the team that answers first."
+                phone="Teams buzz in on their phones."
+                value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+              />
             )}
 
             {introStep === "qr" && sessionCode && (() => {
@@ -915,27 +897,15 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           </>
         )}
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#93C5FD", fontWeight: "700", marginBottom: "10px" }}>Choose a timer speed</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-              {(["easy", "medium", "hard"] as const).map(d => {
-                const selected = difficulty === d;
-                const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-                const label = d[0].toUpperCase() + d.slice(1);
-                return (
-                  <button key={d} onClick={() => setDifficulty(d)} className="rt-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${selected ? "#EF4444" : "rgba(255,255,255,0.2)"}`,
-                    background: selected ? "rgba(239,68,68,0.15)" : "rgba(255,255,255,0.05)",
-                    color: selected ? "#F87171" : "#93C5FD",
-                    display: "inline-flex", alignItems: "center", gap: "6px",
-                  }}>
-                    <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label} · {SOLO_TASK_SECONDS_BY_DIFFICULTY[d]}s
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <GameChoice
+            question="How long to do each task?" colors={START_COLORS} helpId="start-difficulty"
+            value={difficulty} onChange={setDifficulty}
+            choices={[
+              { id: "easy", title: "Easy", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.easy} seconds` },
+              { id: "medium", title: "Medium", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.medium} seconds` },
+              { id: "hard", title: "Hard", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.hard} seconds` },
+            ]}
+          />
         )}
         <button onClick={() => { playSound("racetrack"); setPhase("task"); }} className="rt-btn" style={{ background: "#EF4444", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="play" size={18} /> Start Race!</button>
       </div>

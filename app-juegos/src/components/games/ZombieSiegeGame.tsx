@@ -4,6 +4,8 @@ import { Icon, type IconName } from "../shared/Icon";
 import type { GameProps, QuestionData, Team } from "../../types";
 import { ScoreBoard } from "../shared/ScoreBoard";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
+import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
@@ -691,6 +693,8 @@ function validateZombieSiegeSnapshot(raw: unknown, teams: { id: string | number 
   };
 }
 
+const START_COLORS = darkStart("#BEF264", "#D9F99D");
+
 export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, paused, onTogglePause, serializeStateRef, initialGameState }: GameProps) {
   const isSolo = teams.length === 1;
   // The teacher as an optional second defender — an ally standing alongside the student, not a
@@ -1051,43 +1055,29 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
       {fogLayer}
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#14210F", border: "4px solid #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "560px", margin: "0 auto 10px", boxShadow: "6px 6px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="zombie" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#BEF264" }}>Zombie Siege</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.6, opacity: 0.95 }}>
-            One shared house, everyone's score. Add a sentence any time to earn a barricade or a <strong style={{ color: "#BEF264" }}>power-up</strong> — <strong style={{ color: "#BEF264" }}>bullets recharge</strong> and auto-shoot zombies at the door, and <strong style={{ color: "#BEF264" }}>2 axes</strong> per team are the last resort if one breaks through.<br />
-            Clear the wave, and a bigger one begins!
-          </div>
-        </div>
+        <GameTitle icon="zombie" name="Zombie Siege" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>Guns shoot and reload by themselves. Each team has {MAX_AXES} axes in case a zombie gets in.</>}
+          steps={[
+            { title: "Speak", body: "Any team can add a sentence, at any time." },
+            { title: "Defend", body: "Each good sentence earns points, plus a barricade or a power-up." },
+            { title: "Survive", body: "Everyone defends one house. Clear the wave and a bigger one comes." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "22px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
         </div>
         {isSolo && (
-          <div style={{ marginBottom: "14px" }}>
-            <div style={{ fontSize: "13px", color: "#D9F99D", fontWeight: "700", marginBottom: "10px" }}>
-              How do you want to defend the house?
-            </div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={() => setWithTeacherAlly(false)} className="zs-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: "2px solid #1A1A2E", boxShadow: !withTeacherAlly ? "3px 3px 0 #1A1A2E" : "none",
-                background: !withTeacherAlly ? "#365314" : "rgba(255,255,255,0.06)",
-                color: !withTeacherAlly ? "#BEF264" : "#A3B899",
-              }}><Icon name="person" size={14} /> Play Alone</button>
-              <button onClick={() => setWithTeacherAlly(true)} className="zs-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: "2px solid #1A1A2E", boxShadow: withTeacherAlly ? "3px 3px 0 #1A1A2E" : "none",
-                background: withTeacherAlly ? "#365314" : "rgba(255,255,255,0.06)",
-                color: withTeacherAlly ? "#BEF264" : "#A3B899",
-              }}><Icon name="person" size={14} /> Play with the Teacher</button>
-            </div>
-            {withTeacherAlly && (
-              <div style={{ fontSize: "11px", color: "#A3B899", marginTop: "6px", maxWidth: "360px", marginLeft: "auto", marginRight: "auto" }}>
-                The teacher joins the house as a second defender, with their own gun and axes — the horde stays the same size either way. They can add to the prompt too, but it never earns them points, and they can be overrun by a breach without ending the game.
-              </div>
-            )}
-          </div>
+          <GameChoice
+            question="Who is defending the house?" colors={START_COLORS} helpId="start-opponent"
+            value={withTeacherAlly ? "yes" : "no"} onChange={id => setWithTeacherAlly(id === "yes")}
+            choices={[
+              { id: "no", icon: "person", title: "You alone", body: "One defender against the zombies." },
+              { id: "yes", icon: "people", title: "You and the teacher", body: "The teacher helps with their own gun and axes, but doesn't score." },
+            ]}
+          />
         )}
         <button onClick={() => setPhase("playing")} className="zs-btn" style={{ background: "#65A30D", color: "#0D1A0D", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="house" size={17} /> Board Up the House!</button>
       </div>

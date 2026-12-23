@@ -10,6 +10,8 @@ import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones, CpuOrTeacher } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
@@ -194,6 +196,8 @@ function validateHillSnapshot(raw: unknown, teamCount: number): HillSnapshot | u
     difficulty: s.difficulty === "easy" || s.difficulty === "hard" ? s.difficulty : "medium",
   };
 }
+
+const START_COLORS = darkStart("#F9A8D4", "#FCE7F3", { title: "#FFFFFF", panel: "rgba(0,0,0,0.3)" });
 
 export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const TURN_SECONDS = 20;
@@ -808,26 +812,17 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
       <AmbientBackdrop />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "linear-gradient(160deg,#831843,#4C0519)", border: "2px solid #F9A8D455", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "540px", margin: "0 auto 10px", boxShadow: "0 0 50px rgba(219,39,119,0.4)" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="crown" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#F9A8D4" }}>King of the Hill</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7 }}>
-            A map of <strong style={{ color: "#F9A8D4" }}>{ZONES.length} zones</strong> is up for grabs — answer to <strong style={{ color: "#F9A8D4" }}>claim one</strong>.{" "}
-            {isThemeMode
-              ? "Each zone is a different conversation move — claiming zones builds a full class discussion."
-              : "Every zone is a quick grammar challenge."}<br />
-            Attack a zone someone already owns and it's <strong style={{ color: "#F9A8D4" }}>head-to-head</strong> —{" "}
-            {isThemeMode
-              ? <>the teacher picks the stronger answer</>
-              : <>the fastest correct answer wins</>
-            }.<br />
-            Score for every zone you own each round — most points after <strong style={{ color: "#F9A8D4" }}>{TOTAL_ROUNDS} rounds</strong> wins!
-          </div>
-        </div>
+        <GameTitle icon="crown" name="King of the Hill" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>{TOTAL_ROUNDS} rounds, {ZONES.length} zones. The {isThemeMode ? "Opinion" : "Center"} zone is worth the most.</>}
+          steps={[
+            { title: "Claim", body: isThemeMode ? "Pick a zone and speak to claim it. Each zone is a different kind of answer." : "Pick a zone and answer its question to claim it." },
+            { title: "Attack", body: isThemeMode ? "Want another team's zone? Both teams answer, and the teacher picks the stronger one." : "Want another team's zone? The fastest correct answer gets it." },
+            { title: "Score", body: "Every round, you score for each zone you own." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
-        <div style={{ marginTop: "18px", marginBottom: "20px", fontSize: "14px", color: "#F9A8D4", fontWeight: "600", display: "inline-flex", alignItems: "center", gap: "5px" }}>
-          The <Icon name="crown" size={14} /> {isThemeMode ? "Opinion" : "Center"} zone scores the most — expect fierce competition for it every round!
-        </div>
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map(t => (
             <div key={t.id} style={{ background: `linear-gradient(160deg,${t.color.dark}55,#4C0519)`, border: `3px solid ${t.color.bg}`, borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}>
@@ -843,26 +838,12 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
         {propTeams.length > 1 && !isThemeMode && (
           <>
             {introStep === "setup" && (
-              <div style={{ marginBottom: "20px" }}>
-                <div style={{ fontSize: "13px", color: "#F9A8D4", fontWeight: "700", marginBottom: "10px" }}>How will duels buzz in?</div>
-                <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                  <button onClick={handlePickScreenMode} className="ko-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${inputMode === "screen" ? "#DB2777" : "rgba(255,255,255,0.2)"}`,
-                    background: inputMode === "screen" ? "rgba(219,39,119,0.15)" : "rgba(255,255,255,0.05)",
-                    color: inputMode === "screen" ? "#F9A8D4" : "#F9A8D488",
-                  }}><Icon name="screen" size={14} /> Play on Screen</button>
-                  <button onClick={handlePickPhoneMode} className="ko-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${inputMode === "phone" ? "#DB2777" : "rgba(255,255,255,0.2)"}`,
-                    background: inputMode === "phone" ? "rgba(219,39,119,0.15)" : "rgba(255,255,255,0.05)",
-                    color: inputMode === "phone" ? "#F9A8D4" : "#F9A8D488",
-                  }}><Icon name="phone" size={14} /> Play on Phones</button>
-                </div>
-                <div style={{ fontSize: "11px", color: "#F9A8D488", marginTop: "6px" }}>
-                  Only matters during a contested duel — everything else stays on the shared screen.
-                </div>
-              </div>
+              <ScreenOrPhones
+                question="How will teams answer when they fight for a zone?" colors={START_COLORS}
+                screen="You tap the team that answers first."
+                phone="Teams buzz in on their phones. Everything else stays on this screen."
+                value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+              />
             )}
 
             {introStep === "qr" && sessionCode && (() => {
@@ -882,50 +863,22 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
           </>
         )}
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#F9A8D4", fontWeight: "700", marginBottom: "10px" }}>Who do you want to play against?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={() => setOpponentType("cpu")} className="ko-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "cpu" ? "#DB2777" : "rgba(255,255,255,0.2)"}`,
-                background: opponentType === "cpu" ? "rgba(219,39,119,0.15)" : "rgba(255,255,255,0.05)",
-                color: opponentType === "cpu" ? "#F9A8D4" : "#F9A8D488",
-              }}><Icon name="robot" size={14} /> CPU</button>
-              <button onClick={() => setOpponentType("teacher")} className="ko-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "teacher" ? "#DB2777" : "rgba(255,255,255,0.2)"}`,
-                background: opponentType === "teacher" ? "rgba(219,39,119,0.15)" : "rgba(255,255,255,0.05)",
-                color: opponentType === "teacher" ? "#F9A8D4" : "#F9A8D488",
-              }}><Icon name="person" size={14} /> Teacher</button>
-            </div>
-          </div>
+          <CpuOrTeacher value={opponentType} onChange={setOpponentType} colors={START_COLORS} />
         )}
         {/* How aggressive the CPU is (how often it attacks your zones instead of just expanding)
             and how much time you get to defend/attack in a duel — same three-way picker idiom as
             Bounty Board's "How good is the CPU?" row. Applies to the "teacher" solo opponent too
             (it shares the exact same duel-countdown mechanic), not just the CPU. */}
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#F9A8D4", fontWeight: "700", marginBottom: "10px" }}><Icon name="robot" size={13} /> How aggressive is the opponent?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-              {(["easy", "medium", "hard"] as const).map(d => {
-                const selected = difficulty === d;
-                const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-                const label = d[0].toUpperCase() + d.slice(1);
-                return (
-                  <button key={d} onClick={() => setDifficulty(d)} className="ko-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${selected ? "#DB2777" : "rgba(255,255,255,0.2)"}`,
-                    background: selected ? "rgba(219,39,119,0.15)" : "rgba(255,255,255,0.05)",
-                    color: selected ? "#F9A8D4" : "#F9A8D488",
-                    display: "inline-flex", alignItems: "center", gap: "6px",
-                  }}>
-                    <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <GameChoice
+            question="How tough is the other team?" colors={START_COLORS} helpId="start-difficulty"
+            value={difficulty} onChange={setDifficulty}
+            choices={[
+              { id: "easy", title: "Easy", body: `Fewer attacks. ${CONTEST_SECONDS_BY_DIFFICULTY.easy} seconds to answer.` },
+              { id: "medium", title: "Medium", body: `Some attacks. ${CONTEST_SECONDS_BY_DIFFICULTY.medium} seconds to answer.` },
+              { id: "hard", title: "Hard", body: `Lots of attacks. ${CONTEST_SECONDS_BY_DIFFICULTY.hard} seconds to answer.` },
+            ]}
+          />
         )}
         <button onClick={() => setPhase("rolling")} className="ko-btn" style={{ background: "#DB2777", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="crown" size={18} /> Roll for Turn Order!</button>
       </div>

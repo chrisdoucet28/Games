@@ -9,6 +9,8 @@ import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
@@ -249,6 +251,8 @@ function DiceRoller({ rolling, result }: { rolling: boolean, result: number | nu
     </div>
   );
 }
+
+const START_COLORS = darkStart("#6EE7B7", "#D1FAE5");
 
 export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
   const TURN_SECONDS = 25;
@@ -548,36 +552,22 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
       {ambientLayer}
       {styleTag}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#059669", border: "4px solid #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", position: "relative", color: "white", maxWidth: "520px", margin: "0 auto 10px", boxShadow: "6px 6px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="castle" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px" }}>Castle Defense</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-            Each turn, choose to attack, cast a spell, raise a shield, or recover — then answer a question to pull it off. Get it right and it lands; get it wrong and your turn ends with nothing.<br />
-            Land a hit and you might turn up a <strong style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="apple" size={13} /> healing apple</strong> for bonus HP! The last castle standing wins!
-          </div>
-        </div>
+        <GameTitle icon="castle" name="Castle Defense" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>The last castle standing wins.</>}
+          steps={[
+            { title: "Choose", body: "Attack, cast a spell, raise a shield or recover." },
+            { title: "Answer", body: "Every move has its own question." },
+            { title: "Act", body: "Right answer: your move works. Wrong answer: your turn ends." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "22px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
         </div>
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#6EE7B7", fontWeight: "700", marginBottom: "10px" }}>Who do you want to play against?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={() => setOpponentType("cpu")} className="castle-next-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "cpu" ? "#059669" : "rgba(255,255,255,0.2)"}`,
-                background: opponentType === "cpu" ? "rgba(5,150,105,0.15)" : "rgba(255,255,255,0.05)",
-                color: opponentType === "cpu" ? "#6EE7B7" : "#6EE7B788",
-              }}><Icon name="robot" size={14} /> CPU</button>
-              <button onClick={() => setOpponentType("teacher")} className="castle-next-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "teacher" ? "#059669" : "rgba(255,255,255,0.2)"}`,
-                background: opponentType === "teacher" ? "rgba(5,150,105,0.15)" : "rgba(255,255,255,0.05)",
-                color: opponentType === "teacher" ? "#6EE7B7" : "#6EE7B788",
-              }}><Icon name="person" size={14} /> Teacher</button>
-            </div>
-          </div>
+          <CpuOrTeacher value={opponentType} onChange={setOpponentType} colors={START_COLORS} />
         )}
         <button onClick={() => setPhase("select-action")} className="castle-next-btn" style={{ background: "#059669", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="castle" size={18} /> Prepare for Battle!</button>
       </div>

@@ -7,6 +7,8 @@ import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -527,6 +529,8 @@ function validateOrderUpSnapshot(raw: unknown): OrderUpSnapshot | undefined {
   };
 }
 
+const START_COLORS = lightStart("#BE185D", "#500724", { muted: "#831843" });
+
 export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, paused, onTogglePause, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const resumed = useRef(validateOrderUpSnapshot(initialGameState)).current;
 
@@ -998,58 +1002,78 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     <div style={{ ...arenaStyle, textAlign: "center" }}>
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#FFE4E6", border: "3px solid #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "#831843", maxWidth: "560px", margin: "0 auto 10px", boxShadow: "5px 5px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="plate" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#BE185D" }}>Order Up Diner</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7 }}>
-            Customers line up outside the diner — each little dish above their head is one English requirement: a sentence form, a grammar point, or a vocabulary word.<br />
-            Claim any customer and write <strong style={{ color: "#BE185D" }}>one sentence</strong> that satisfies every dish at once — wait too long once you've claimed one and <strong style={{ color: "#BE185D" }}>your team</strong> loses points!
-          </div>
-        </div>
+        <GameTitle icon="plate" name="Order Up Diner" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>Longer orders are worth more points.</>}
+          steps={[
+            { title: "Choose", body: "Pick a customer. Each dish is one thing they want, like a word or a question." },
+            { title: inputMode === "phone" ? "Type" : "Write", body: "Make one sentence with everything they want." },
+            { title: "Serve", body: "Right: you get points. Too slow: the customer leaves and you lose points." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "22px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
         </div>
-        <div style={{ marginBottom: "22px" }}>
-          <div style={{ fontSize: "13px", fontWeight: "700", color: "#9D174D", marginBottom: "8px", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="clock" size={13} /> How long is the dinner rush?</div>
-          <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-            {(["short", "medium", "long"] as const).map(len => (
-              <button key={len} onClick={() => setSessionLength(len)} className="ou-btn" style={{
-                background: sessionLength === len ? "linear-gradient(135deg,#BE185D,#F43F5E)" : "rgba(255,255,255,0.6)",
-                color: sessionLength === len ? "white" : "#9D174D",
-                border: `2px solid ${sessionLength === len ? "#F43F5E" : "#FBCFE8"}`,
-                borderRadius: "12px", padding: "10px 18px", cursor: "pointer",
-                fontWeight: "800", fontSize: "14px", transition: "all 0.15s",
-              }}>
-                {len === "short" ? "Short · 8 min" : len === "medium" ? "Medium · 12 min" : "Long · 18 min"}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div style={{ marginBottom: "22px" }}>
-          <div style={{ fontSize: "13px", fontWeight: "700", color: "#9D174D", marginBottom: "8px", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="hourglass" size={13} /> How much patience do customers have?</div>
-          <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-            {(["easy", "medium", "hard"] as const).map(d => {
-              const selected = ticketDifficulty === d;
-              const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-              const label = d[0].toUpperCase() + d.slice(1);
-              return (
-                <button key={d} onClick={() => setTicketDifficulty(d)} className="ou-btn" style={{
-                  background: selected ? "linear-gradient(135deg,#BE185D,#F43F5E)" : "rgba(255,255,255,0.6)",
-                  color: selected ? "white" : "#9D174D",
-                  border: `2px solid ${selected ? "#F43F5E" : "#FBCFE8"}`,
-                  borderRadius: "12px", padding: "10px 18px", cursor: "pointer",
-                  fontWeight: "800", fontSize: "14px", transition: "all 0.15s",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}>
-                  <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label} · {TICKET_SECONDS_BY_DIFFICULTY[d][1]}-{TICKET_SECONDS_BY_DIFFICULTY[d][3]}s
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        {/* Always shown, even when a class-level session already exists (Class Check-In, or an
+            earlier game's "Play on Phones") — a teacher choosing THIS game still needs the choice
+            of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
+            code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
+        <>
+          {introStep === "setup" && (
+            <ScreenOrPhones
+              question="How will teams answer?" colors={START_COLORS}
+              screen="Teams write their sentence down and you judge it."
+              phone="Teams type it on their phones. You judge it here."
+              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+            />
+          )}
+
+          {introStep === "qr" && sessionCode && (() => {
+            const joinUrl = buildJoinUrl(sessionCode);
+            return (
+              <PhoneJoinPanel
+                sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
+                accent="#BE185D" panelBg="linear-gradient(160deg,#FFFFFF,#FFE4E6)" borderColor="#FBCFE8"
+                footer={
+                  <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
+                    Switch back to Play on Screen
+                  </button>
+                }
+              >
+                {/* Used to offer a "Show your teacher" (spoken) choice alongside typing here —
+                    removed as a pointless extra decision: screen mode already covers in-person
+                    answers, so there was never a real reason to pick spoken over typing once
+                    you're already on phones. Caught live: a teacher picked it without realizing
+                    what it meant, then couldn't figure out why her students couldn't type. */}
+                <div style={{ fontSize: "11px", color: "#9D174D99", marginBottom: "4px" }}>
+                  A team types their sentence on their phone once they claim an order — it shows up here for you to judge.
+                </div>
+              </PhoneJoinPanel>
+            );
+          })()}
+        </>
+        <GameChoice
+          question="How long will you play?" colors={START_COLORS} helpId="start-length"
+          value={sessionLength} onChange={setSessionLength}
+          choices={[
+            { id: "short", title: "8 minutes" },
+            { id: "medium", title: "12 minutes" },
+            { id: "long", title: "18 minutes" },
+          ]}
+        />
+        <GameChoice
+          question="How patient are the customers?" colors={START_COLORS} helpId="start-difficulty"
+          value={ticketDifficulty} onChange={setTicketDifficulty}
+          choices={[
+            { id: "easy", title: "Easy", body: `Up to ${TICKET_SECONDS_BY_DIFFICULTY.easy[3] / 60} minutes an order` },
+            { id: "medium", title: "Medium", body: `Up to ${TICKET_SECONDS_BY_DIFFICULTY.medium[3] / 60} minutes an order` },
+            { id: "hard", title: "Hard", body: `Up to ${TICKET_SECONDS_BY_DIFFICULTY.hard[3] / 60} minutes an order` },
+          ]}
+        />
         <div style={{ marginBottom: "18px" }}>
-          <button onClick={() => setShowPreview(v => !v)} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: showPreview ? "#BE185D" : "rgba(255,255,255,0.6)", color: showPreview ? "white" : "#9D174D", border: "2px solid #FBCFE8", borderRadius: "10px", padding: "8px 20px", fontWeight: "800", fontSize: "13px", cursor: "pointer", transition: "all 0.15s" }}>
+          <button data-help="start-preview" onClick={() => setShowPreview(v => !v)} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: showPreview ? "#BE185D" : "rgba(255,255,255,0.6)", color: showPreview ? "white" : "#9D174D", border: "2px solid #FBCFE8", borderRadius: "10px", padding: "8px 20px", fontWeight: "800", fontSize: "13px", cursor: "pointer", transition: "all 0.15s" }}>
             {showPreview ? "Hide word & grammar list" : <><Icon name="eye" size={13} /> Preview words & grammar points</>}
           </button>
           {showPreview && (
@@ -1080,57 +1104,6 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             </div>
           )}
         </div>
-        {/* Always shown, even when a class-level session already exists (Class Check-In, or an
-            earlier game's "Play on Phones") — a teacher choosing THIS game still needs the choice
-            of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
-            code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
-        <>
-          {introStep === "setup" && (
-            <div style={{ marginBottom: "20px" }}>
-              <div style={{ fontSize: "13px", color: "#9D174D", fontWeight: "700", marginBottom: "10px" }}>How will orders get answered?</div>
-              <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                <button onClick={handlePickScreenMode} className="ou-btn" style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "screen" ? "#BE185D" : "rgba(0,0,0,0.1)"}`,
-                  background: inputMode === "screen" ? "rgba(190,24,93,0.1)" : "rgba(255,255,255,0.6)",
-                  color: inputMode === "screen" ? "#BE185D" : "#9D174D",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="screen" size={14} /> Play on Screen</button>
-                <button onClick={handlePickPhoneMode} className="ou-btn" style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "phone" ? "#BE185D" : "rgba(0,0,0,0.1)"}`,
-                  background: inputMode === "phone" ? "rgba(190,24,93,0.1)" : "rgba(255,255,255,0.6)",
-                  color: inputMode === "phone" ? "#BE185D" : "#9D174D",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="phone" size={14} /> Play on Phones</button>
-              </div>
-            </div>
-          )}
-
-          {introStep === "qr" && sessionCode && (() => {
-            const joinUrl = buildJoinUrl(sessionCode);
-            return (
-              <PhoneJoinPanel
-                sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
-                accent="#BE185D" panelBg="linear-gradient(160deg,#FFFFFF,#FFE4E6)" borderColor="#FBCFE8"
-                footer={
-                  <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                    Switch back to Play on Screen
-                  </button>
-                }
-              >
-                {/* Used to offer a "Show your teacher" (spoken) choice alongside typing here —
-                    removed as a pointless extra decision: screen mode already covers in-person
-                    answers, so there was never a real reason to pick spoken over typing once
-                    you're already on phones. Caught live: a teacher picked it without realizing
-                    what it meant, then couldn't figure out why her students couldn't type. */}
-                <div style={{ fontSize: "11px", color: "#9D174D99", marginBottom: "4px" }}>
-                  A team types their sentence on their phone once they claim an order — it shows up here for you to judge.
-                </div>
-              </PhoneJoinPanel>
-            );
-          })()}
-        </>
         <button onClick={() => setPhase("playing")} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#F43F5E", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="bell" size={20} /> Open the Diner!</button>
       </div>
     </div>

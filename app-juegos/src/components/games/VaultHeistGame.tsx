@@ -10,6 +10,8 @@ import { Confetti } from "../shared/Confetti";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { TOPIC_OPTIONS } from "../../data/topicOptions";
 import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
@@ -189,6 +191,8 @@ function LockRow({ cracked, total, justChanged }: { cracked: number; total: numb
     </div>
   );
 }
+
+const START_COLORS = darkStart("#E8C766", "#E8DDC4");
 
 export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
   // Solo play makes the CPU a real dice-rolled turn participant — "just another team, but it's
@@ -596,76 +600,39 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
       {ambientLayer}
       {styleTag}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#3A2E12", border: "4px solid #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", position: "relative", color: "white", maxWidth: "540px", margin: "0 auto 10px", boxShadow: "6px 6px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="lock" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px" }}>Vault Heist</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-            Crack open your team's vault, one lock at a time, by rewriting each sentence to match the card.<br />
-            <span style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="check" size={13} /> Correct → the lock cracks and you keep going.</span> <span style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="close" size={11} /> Wrong → your last crack re-locks and the turn passes on.</span> No partial credit — accuracy is everything.
-          </div>
-        </div>
+        <GameTitle icon="lock" name="Vault Heist" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>Open all {LOCK_COUNT} locks. The first team to finish gets the biggest bonus.</>}
+          steps={[
+            { title: "Look", body: "The lock card tells you how to change the sentence." },
+            { title: "Rewrite", body: "Say or write the new sentence before time runs out." },
+            { title: "Crack", body: "Right: the lock opens. Wrong: your last lock closes again." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "22px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
         </div>
-        <div style={{ marginBottom: "20px" }}>
-          <div style={{ color: "#D6C9AE", fontWeight: "800", fontSize: "13px", marginBottom: "10px", letterSpacing: "0.04em", textTransform: "uppercase", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}><Icon name="clock" size={13} /> Choose a timer speed</div>
-          <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-            {(["easy", "medium", "hard"] as const).map(d => {
-              const selected = difficulty === d;
-              const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-              const label = d[0].toUpperCase() + d.slice(1);
-              return (
-                <button
-                  key={d}
-                  onClick={() => setDifficulty(d)}
-                  className="vault-next-btn"
-                  style={{
-                    background: selected ? "#D4AF37" : "rgba(255,255,255,0.08)",
-                    color: selected ? "#1F1608" : "#E8D8AE",
-                    border: "2px solid #1A1A2E", boxShadow: selected ? "3px 3px 0 #1A1A2E" : "none",
-                    borderRadius: "12px", padding: "10px 20px", fontWeight: "800", fontSize: "14px",
-                    cursor: "pointer",
-                    display: "inline-flex", alignItems: "center", gap: "6px",
-                  }}
-                >
-                  <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label} · {TURN_SECONDS_BY_DIFFICULTY[d]}s
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <GameChoice
+          question="How long for each sentence?" colors={START_COLORS} helpId="start-difficulty"
+          value={difficulty} onChange={setDifficulty}
+          choices={[
+            { id: "easy", title: "Easy", body: `${TURN_SECONDS_BY_DIFFICULTY.easy} seconds` },
+            { id: "medium", title: "Medium", body: `${TURN_SECONDS_BY_DIFFICULTY.medium} seconds` },
+            { id: "hard", title: "Hard", body: `${TURN_SECONDS_BY_DIFFICULTY.hard} seconds` },
+          ]}
+        />
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ color: "#D6C9AE", fontWeight: "800", fontSize: "13px", marginBottom: "10px", letterSpacing: "0.04em", textTransform: "uppercase", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}><Icon name="robot" size={13} /> CPU accuracy</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-              {(["easy", "medium", "hard"] as const).map(d => {
-                const selected = cpuDifficulty === d;
-                const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-                const label = d[0].toUpperCase() + d.slice(1);
-                return (
-                  <button
-                    key={d}
-                    onClick={() => setCpuDifficulty(d)}
-                    className="vault-next-btn"
-                    style={{
-                      background: selected ? "#D4AF37" : "rgba(255,255,255,0.08)",
-                      color: selected ? "#1F1608" : "#E8D8AE",
-                      border: "2px solid #1A1A2E", boxShadow: selected ? "3px 3px 0 #1A1A2E" : "none",
-                      borderRadius: "12px", padding: "10px 20px", fontWeight: "800", fontSize: "14px",
-                      cursor: "pointer",
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                    }}
-                  >
-                    <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label}
-                  </button>
-                );
-              })}
-            </div>
-            <div style={{ fontSize: "11px", color: "#B8A87A", marginTop: "6px" }}>
-              How likely the CPU is to crack each lock — separate from the timer speed above.
-            </div>
-          </div>
+          <GameChoice
+            question="How good is the computer?" colors={START_COLORS} helpId="start-opponent"
+            value={cpuDifficulty} onChange={setCpuDifficulty}
+            choices={[
+              { id: "easy", title: "Easy", body: "It opens fewer locks." },
+              { id: "medium", title: "Medium", body: "In between." },
+              { id: "hard", title: "Hard", body: "It opens more locks." },
+            ]}
+          />
         )}
         <button onClick={() => setPhase("rolling")} className="vault-next-btn" style={{ background: "#D4AF37", color: "#1F1608", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="dice" size={18} /> Roll to Start!</button>
       </div>

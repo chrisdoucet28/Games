@@ -11,6 +11,8 @@ import { RankBadge } from "../shared/RankBadge";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 
 const GM = GAME_MODES.find(g => g.id === "battleship")!;
@@ -178,6 +180,8 @@ function validateBattleshipSnapshot(raw: unknown, teamIds: (string | number)[], 
     opponentType: s.opponentType === "teacher" ? "teacher" : "cpu",
   };
 }
+
+const START_COLORS = darkStart("#93C5FD", "#DBEAFE");
 
 export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
   const TURN_SECONDS = 25;
@@ -503,36 +507,22 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
       <RadarBackdrop />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "linear-gradient(160deg,#1E3A8A,#0C1B3A)", border: "2px solid #60A5FA55", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "520px", margin: "0 auto 10px", boxShadow: "0 0 50px rgba(37,99,235,0.4)" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="anchor" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#93C5FD" }}>{gameTitle}</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-            Each team has a hidden fleet on their ocean grid. Pick a target, fire at a square, and <strong style={{ color: "#93C5FD" }}>answer correctly to land the hit</strong>.<br />
-            Sink all of a team's ships to eliminate them — last fleet afloat wins!
-          </div>
-        </div>
+        <GameTitle icon="anchor" name={gameTitle} colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>Last fleet floating wins.</>}
+          steps={[
+            { title: "Aim", body: "Pick a square on another team's sea." },
+            { title: "Answer", body: "Answer the question. A correct answer scores double when you hit a ship." },
+            { title: "Sink", body: "Hit every ship a team has and they're out." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
         </div>
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#93C5FD", fontWeight: "700", marginBottom: "10px" }}>Who do you want to play against?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={() => setOpponentType("cpu")} className="bship-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "cpu" ? "#2563EB" : "rgba(255,255,255,0.2)"}`,
-                background: opponentType === "cpu" ? "rgba(37,99,235,0.15)" : "rgba(255,255,255,0.05)",
-                color: opponentType === "cpu" ? "#93C5FD" : "#93C5FD88",
-              }}><Icon name="robot" size={14} /> CPU</button>
-              <button onClick={() => setOpponentType("teacher")} className="bship-btn" style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${opponentType === "teacher" ? "#2563EB" : "rgba(255,255,255,0.2)"}`,
-                background: opponentType === "teacher" ? "rgba(37,99,235,0.15)" : "rgba(255,255,255,0.05)",
-                color: opponentType === "teacher" ? "#93C5FD" : "#93C5FD88",
-              }}><Icon name="person" size={14} /> Teacher</button>
-            </div>
-          </div>
+          <CpuOrTeacher value={opponentType} onChange={setOpponentType} colors={START_COLORS} />
         )}
         <button onClick={() => {
           if (teams.length === 2) {

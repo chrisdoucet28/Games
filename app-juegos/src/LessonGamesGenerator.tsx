@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react"
 import * as Sentry from "@sentry/react";
 import { TeamIcon, MASCOT_ICON_BY_EMOJI } from "./components/shared/TeamIcon";
 import type { Team, GameMode, QuestionData, SavedClass, Subscription, TeamRosterEntry } from "./types";
-import { TEAM_COLORS, GAME_MODES, GAME_ICONS, MASCOT_OPTIONS, LEVELS_META, FREE_PLAN_LIMITS, FREE_LAUNCH_ALL_PREMIUM } from "./data/constants";
+import { TEAM_COLORS, GAME_MODES, GAME_ICONS, MASCOT_OPTIONS, LEVELS_META, FREE_PLAN_LIMITS, FREE_LAUNCH_ALL_PREMIUM, STUDENT_ACCOUNTS_PAUSED } from "./data/constants";
 import { filteredGameModes } from "./data/gameCategories";
 import { GameSelectPanel } from "./components/shared/GameSelectPanel";
 import { GameFilterBar } from "./components/shared/GameFilterBar";
@@ -20,6 +20,7 @@ import { matchesTopicSearch } from "./data/learnTopics";
 import { ScoreBoard } from "./components/shared/ScoreBoard";
 import { Confetti } from "./components/shared/Confetti";
 import { ClassesScreen } from "./components/shared/ClassesScreen";
+import { StudentsScreen } from "./components/shared/StudentsScreen";
 import { ProfileScreen } from "./components/shared/ProfileScreen";
 import { LearnScreen } from "./components/shared/LearnScreen";
 import { LESSON_TOPICS } from "./data/learnTopics";
@@ -279,7 +280,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   useEffect(() => { isAnonymousRef.current = isAnonymous; }, [isAnonymous]);
   // Retry any "topics covered" writes that failed earlier (dropped connection mid-class).
   useEffect(() => { if (!isAnonymous) void flushPendingCoverage(); }, [isAnonymous]);
-  const [screen, setScreen] = useState<"welcome" | "classes" | "profile" | "learn" | "lessonplan" | "lessonplan-play" | "leaderboard" | "billing" | "topic-select" | "team-setup" | "game-select" | "game" | "results">(
+  const [screen, setScreen] = useState<"welcome" | "classes" | "students" | "profile" | "learn" | "lessonplan" | "lessonplan-play" | "leaderboard" | "billing" | "topic-select" | "team-setup" | "game-select" | "game" | "results">(
     checkoutRedirect ? "billing" : initialScreen ?? "welcome"
   );
   // The lesson a teacher is en route to play — set the moment a topic is picked (from the Lesson
@@ -510,6 +511,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       game: selectedGame ? `${selectedGame.name} - ClassCade` : "ClassCade",
       results: "Results - ClassCade",
       classes: "My Classes - ClassCade",
+      students: "Students - ClassCade",
       profile: "My Profile - ClassCade",
       learn: "Learn - ClassCade",
       lessonplan: "Lesson Plans - ClassCade",
@@ -1016,9 +1018,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // points at Billing) all need a real account to show anything meaningful — wraps the same
   // setScreen call those buttons already made, so a click behaves exactly as before once logged
   // in, and opens the auth prompt first when it isn't.
-  const goToAccountScreen = (target: "classes" | "leaderboard" | "profile" | "billing") => {
+  const goToAccountScreen = (target: "classes" | "students" | "leaderboard" | "profile" | "billing") => {
     if (isAnonymousRef.current) {
       const reason = target === "classes" ? "to open My Classes"
+        : target === "students" ? "to add your students"
         : target === "leaderboard" ? "to see the leaderboard"
         : target === "profile" ? "to open My Profile"
         : "to upgrade your plan";
@@ -1837,6 +1840,9 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             reads as a lower-priority row instead of competing with the primary fork above it. */}
         <div style={{ display: "inline-flex", alignItems: "center", gap: "2px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "999px", padding: "6px", flexWrap: "wrap", justifyContent: "center" }}>
           <button onClick={() => goToAccountScreen("classes")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="books" size={14} /> My Classes</button>
+          {!STUDENT_ACCOUNTS_PAUSED && (
+            <button onClick={() => goToAccountScreen("students")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="people" size={14} /> Students</button>
+          )}
           <button onClick={() => { setLearnFilter(null); setLearnReturnTo("welcome"); setScreen("learn"); }} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="learn" size={14} /> Learn</button>
           <button onClick={() => goToAccountScreen("leaderboard")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="trophy" size={14} /> Leaderboard</button>
           <button onClick={() => goToAccountScreen("profile")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="person" size={14} /> My Profile</button>
@@ -1869,6 +1875,14 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         onUpgrade={() => setScreen("billing")}
         role={role}
       />
+      <FeedbackButton />
+      <BrandBadge isPaid={isPaid} />
+    </>
+  );
+
+  if (screen === "students") return (
+    <>
+      <StudentsScreen onBack={() => setScreen("welcome")} onOpenClasses={() => setScreen("classes")} theme={theme} role={role} />
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </>

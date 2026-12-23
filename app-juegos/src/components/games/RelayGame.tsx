@@ -6,6 +6,8 @@ import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS, RELAY_QUESTION_STARTERS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones, GameNumbers } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -148,6 +150,8 @@ function validateRelaySnapshot(raw: unknown, teamCount: number): RelaySnapshot |
   const playStyle: PlayStyle = s.playStyle === "together" ? "together" : "turns";
   return { teamIndex: s.teamIndex, slotIndexByTeam, wordsByTeam, pointsByTeam, peoplePerTeam, peoplePerTeamByTeam, roundsCount, difficulty, customWords, playStyle };
 }
+
+const START_COLORS = darkStart("#5EEAD4", "#CCFBF1", { panel: "rgba(0,0,0,0.22)" });
 
 export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const isSolo = propTeams.length === 1;
@@ -881,18 +885,18 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ background: "linear-gradient(160deg,#0F766E,#022C22)", border: "2px solid #2DD4BF55", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "540px", margin: "0 auto 10px", boxShadow: "0 0 50px rgba(13,148,136,0.45)" }}>
-            <div style={{ marginBottom: "10px" }}><Icon name="megaphone" size={36} /></div>
-            <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#5EEAD4" }}>Word Relay</div>
-            <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-              {isSolo ? "You have a hidden word each round. " : "Every team has its own hidden word. "}
-              {together
-                ? <><strong style={{ color: "#5EEAD4" }}>Every team plays at the same time</strong>, in its own huddle: one person asks yes/no questions to work it out, and teammates who can see the word on their phones answer.</>
-                : <><strong style={{ color: "#5EEAD4" }}>One person from each team comes to the front</strong> and asks yes/no questions to work it out — one question at a time, team by team.</>}
-              <br />
-              Guess it in as few questions as you can: up to <strong style={{ color: "#5EEAD4" }}>{MAX_POINTS} points</strong> for your 1st question, down to {MIN_POINTS} by your {QUESTIONS_PER_PERSON}th. Then {isSolo ? "you go again with a new word" : "the next teammate swaps in"}!
-            </div>
-          </div>
+          <GameTitle icon="megaphone" name="Word Relay" colors={START_COLORS} />
+          <GameSteps
+            colors={START_COLORS}
+            note={<>After each word, {isSolo ? "you get a new one" : "the next teammate takes a turn"}.</>}
+            steps={[
+              together
+                ? { title: "Split up", body: "Every team plays at once. One person guesses. Teammates see the word on their phones." }
+                : { title: "Come up", body: isSolo ? "You have a secret word to find." : "One person from each team comes to the front. Each has a secret word to find." },
+              { title: "Ask", body: `Ask yes/no questions about your word. You get up to ${QUESTIONS_PER_PERSON}.` },
+              { title: "Guess", body: `Fewer questions, more points: from ${MAX_POINTS} down to ${MIN_POINTS}.` },
+            ]}
+          />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
           <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "18px" }}>
             {teams.map((t, i) => (
@@ -901,97 +905,6 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
               </div>
             ))}
           </div>
-
-          {/* Screen mode has no device data to count, so it stays a manual, uniform-across-teams
-              picker — the teacher's own explicit call, applied to every team the same way. Phone
-              mode skips this entirely (see the explainer below it): each team's real count comes
-              from how many phones actually join it, so an uneven class never has to be forced into
-              one shared number. */}
-          {inputMode === "screen" ? (
-            <div style={{ marginBottom: "20px" }}>
-              <div style={{ fontSize: "13px", color: "#99F6E4", fontWeight: "700", marginBottom: "10px" }}>How many people per team?</div>
-              <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-                {[1, 2, 3, 4, 5, 6].map(n => {
-                  const selected = peoplePerTeam === n;
-                  return (
-                    <button key={n} onClick={() => setPeoplePerTeam(n)} className="rl-btn" style={{
-                      width: "40px", height: "40px", borderRadius: "10px", fontWeight: "900", fontSize: "15px", cursor: "pointer",
-                      border: `2px solid ${selected ? "#2DD4BF" : "rgba(255,255,255,0.2)"}`,
-                      background: selected ? "rgba(45,212,191,0.2)" : "rgba(255,255,255,0.05)",
-                      color: selected ? "#5EEAD4" : "#94A3B8",
-                    }}>{n}</button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div style={{ marginBottom: "20px", fontSize: "12px", color: "#99F6E499", fontWeight: "600", maxWidth: "440px", margin: "0 auto 20px" }}>
-              No need to set people per team on phones — each team's count is however many phones
-              actually join it before you hit "Let's Play!", so uneven teams just work.
-            </div>
-          )}
-
-          {/* How many full laps through that roster to play — without this a team was done for good
-              the moment its own roster had each had one turn (one word per person, ever). Same
-              picker idiom as peoplePerTeam, applied uniformly for the same reason. */}
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#99F6E4", fontWeight: "700", marginBottom: "10px" }}>How many rounds?</div>
-            <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
-              {[1, 2, 3, 4, 5, 6].map(n => {
-                const selected = roundsCount === n;
-                return (
-                  <button key={n} onClick={() => setRoundsCount(n)} className="rl-btn" style={{
-                    width: "40px", height: "40px", borderRadius: "10px", fontWeight: "900", fontSize: "15px", cursor: "pointer",
-                    border: `2px solid ${selected ? "#2DD4BF" : "rgba(255,255,255,0.2)"}`,
-                    background: selected ? "rgba(45,212,191,0.2)" : "rgba(255,255,255,0.05)",
-                    color: selected ? "#5EEAD4" : "#94A3B8",
-                  }}>{n}</button>
-                );
-              })}
-            </div>
-            <div style={{ fontSize: "12px", color: "#99F6E499", fontWeight: "600", marginTop: "8px" }}>
-              {inputMode === "phone"
-                ? "Every team's whole roster goes again each round — each team's roster size is set automatically by how many phones join it."
-                : `Every team's whole roster goes again each round — ${peoplePerTeam} × ${roundsCount} = ${peoplePerTeam * roundsCount} word${peoplePerTeam * roundsCount === 1 ? "" : "s"} per team this game.`}
-            </div>
-          </div>
-
-          {/* The teacher's own words instead of the topic's — e.g. "which celebrity am I?" (see
-              hooks/useWordDeck.ts). Only here on the one-time welcome screen, before anything has
-              been played. Each real team gets its own word from the list — the CPU never does. */}
-          <div style={{ maxWidth: "540px", margin: "0 auto" }}>
-            <CustomWordsPanel
-              theme={{ accent: "#5EEAD4", accentSolid: "#0D9488" }}
-              teamCount={propTeams.length} tipBelow={Math.max(10, propTeams.length * 4)}
-              active={customWords} onApply={handleApplyCustomWords} onReset={handleResetWords}
-            />
-          </div>
-
-          {/* Solo only — how aggressively the CPU racer guesses. Same picker idiom as Race Track's
-              own solo difficulty row / Bounty Board's steal-speed row. */}
-          {isSolo && (
-            <div style={{ marginTop: "20px", marginBottom: "4px" }}>
-              <div style={{ fontSize: "13px", color: "#99F6E4", fontWeight: "700", marginBottom: "10px" }}><Icon name="robot" size={13} /> How sharp is the CPU racer?</div>
-              <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-                {(["easy", "medium", "hard"] as const).map(d => {
-                  const selected = difficulty === d;
-                  const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-                  const label = d[0].toUpperCase() + d.slice(1);
-                  return (
-                    <button key={d} onClick={() => setDifficulty(d)} className="rl-btn" style={{
-                      padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                      border: `2px solid ${selected ? "#2DD4BF" : "rgba(255,255,255,0.2)"}`,
-                      background: selected ? "rgba(45,212,191,0.15)" : "rgba(255,255,255,0.05)",
-                      color: selected ? "#5EEAD4" : "#94A3B8",
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                    }}>
-                      <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {/* Always shown, even when a class-level session already exists (Class Check-In, or an
               earlier game's "Play on Phones") — a teacher choosing THIS game still needs the choice
@@ -1004,25 +917,12 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
               fallback a one-phone team already needed for in-person play. */}
           <>
             {introStep === "setup" && (
-              <div style={{ marginBottom: "20px" }}>
-                <div style={{ fontSize: "13px", color: "#99F6E4", fontWeight: "700", marginBottom: "10px" }}>How will you play?</div>
-                  <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                    <button onClick={handlePickScreenMode} className="rl-btn" style={{
-                      padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                      border: `2px solid ${inputMode === "screen" ? "#2DD4BF" : "rgba(255,255,255,0.2)"}`,
-                      background: inputMode === "screen" ? "rgba(45,212,191,0.15)" : "rgba(255,255,255,0.05)",
-                      color: inputMode === "screen" ? "#5EEAD4" : "#94A3B8",
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                    }}><Icon name="screen" size={14} /> Play on Screen</button>
-                    <button onClick={handlePickPhoneMode} className="rl-btn" style={{
-                      padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                      border: `2px solid ${inputMode === "phone" ? "#2DD4BF" : "rgba(255,255,255,0.2)"}`,
-                      background: inputMode === "phone" ? "rgba(45,212,191,0.15)" : "rgba(255,255,255,0.05)",
-                      color: inputMode === "phone" ? "#5EEAD4" : "#94A3B8",
-                      display: "inline-flex", alignItems: "center", gap: "6px",
-                    }}><Icon name="phone" size={14} /> Play on Phones</button>
-                  </div>
-                </div>
+              <ScreenOrPhones
+                question="Where will you play?" colors={START_COLORS}
+                screen="One person comes up at a time. You keep track of the questions."
+                phone="Teammates see the word on their phones, so every student can join in."
+                value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+              />
               )}
 
               {introStep === "qr" && sessionCode && (() => {
@@ -1037,34 +937,14 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                   {/* "Take turns" vs "All at once" — see PlayStyle. Hidden for solo (one team vs
                       the CPU has nobody to play alongside). */}
                   {!isSolo && (
-                    <div style={{ marginBottom: "20px" }}>
-                      <div style={{ fontSize: "13px", color: "#99F6E4", fontWeight: "700", marginBottom: "10px" }}>How should teams play?</div>
-                      <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-                        {([
-                          { id: "together" as const, label: "⚡ All at once", desc: "Every team asks in its own huddle at the same time" },
-                          { id: "turns" as const, label: "🔁 Take turns", desc: "One question per team, then the next team" },
-                        ]).map(opt => {
-                          const selected = playStyle === opt.id;
-                          return (
-                            <button key={opt.id} onClick={() => setPlayStyle(opt.id)} className="rl-btn" style={{
-                              padding: "10px 16px", borderRadius: "12px", cursor: "pointer", maxWidth: "220px",
-                              border: `2px solid ${selected ? "#2DD4BF" : "rgba(255,255,255,0.2)"}`,
-                              background: selected ? "rgba(45,212,191,0.15)" : "rgba(255,255,255,0.05)",
-                              color: selected ? "#5EEAD4" : "#94A3B8",
-                            }}>
-                              <div style={{ fontWeight: "900", fontSize: "14px" }}>{opt.label}</div>
-                              <div style={{ fontWeight: "600", fontSize: "11px", marginTop: "3px", opacity: 0.9 }}>{opt.desc}</div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      {playStyle === "together" && (
-                        <div style={{ fontSize: "12px", color: "#FDE68A", fontWeight: "700", marginTop: "10px", maxWidth: "440px", marginLeft: "auto", marginRight: "auto", lineHeight: 1.5 }}>
-                          📱📱 Every team needs at least 2 phones — one person asks, the others see the word and answer.
-                          A team with only one phone? Choose "Take turns" (the other teams answer for them).
-                        </div>
-                      )}
-                    </div>
+                    <GameChoice
+                      question="How should teams play?" colors={START_COLORS} helpId="start-teams"
+                      value={playStyle} onChange={setPlayStyle}
+                      choices={[
+                        { id: "together", icon: "bolt", title: "All at once", body: "Every team plays at the same time. Each team needs 2 phones or more." },
+                        { id: "turns", icon: "refresh", title: "Take turns", body: "One question per team, then the next team." },
+                      ]}
+                    />
                   )}
                   <PhoneJoinPanel
                     sessionCode={sessionCode} joinUrl={joinUrl} teams={propTeams} connectedTeamIds={connectedTeamIds}
@@ -1087,6 +967,52 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                 );
               })()}
           </>
+
+          {/* Screen mode has no device data to count, so it stays a manual, uniform-across-teams
+              picker — the teacher's own explicit call, applied to every team the same way. Phone
+              mode skips this entirely (see the explainer below it): each team's real count comes
+              from how many phones actually join it, so an uneven class never has to be forced into
+              one shared number. */}
+          {inputMode === "screen" ? (
+            <GameNumbers question="How many people are on each team?" options={[1, 2, 3, 4, 5, 6]} value={peoplePerTeam} onChange={setPeoplePerTeam} colors={START_COLORS} helpId="start-teams" />
+          ) : (
+            <p style={{ margin: "0 auto 20px", maxWidth: "460px", fontSize: "14px", lineHeight: 1.4, color: START_COLORS.muted }}>
+              Each team's size is the number of phones that join it, so uneven teams are fine.
+            </p>
+          )}
+
+          {/* How many full laps through that roster to play — without this a team was done for good
+              the moment its own roster had each had one turn (one word per person, ever). Same
+              picker idiom as peoplePerTeam, applied uniformly for the same reason. */}
+          <GameNumbers
+            question="How many rounds?" options={[1, 2, 3, 4, 5, 6]} value={roundsCount} onChange={setRoundsCount} colors={START_COLORS} helpId="start-length"
+            note={inputMode === "phone"
+              ? "Everyone on the team gets one word each round."
+              : `Everyone gets one word each round: ${peoplePerTeam * roundsCount} word${peoplePerTeam * roundsCount === 1 ? "" : "s"} per team.`}
+          />
+
+          {/* The teacher's own words instead of the topic's — e.g. "which celebrity am I?" (see
+              hooks/useWordDeck.ts). Only here on the one-time welcome screen, before anything has
+              been played. Each real team gets its own word from the list — the CPU never does. */}
+          <div data-help="start-words" style={{ maxWidth: "540px", margin: "0 auto" }}>
+            <CustomWordsPanel
+              theme={{ accent: "#5EEAD4", accentSolid: "#0D9488" }}
+              teamCount={propTeams.length} tipBelow={Math.max(10, propTeams.length * 4)}
+              active={customWords} onApply={handleApplyCustomWords} onReset={handleResetWords}
+            />
+          </div>
+
+          {isSolo && (
+            <GameChoice
+              question="How good is the computer?" colors={START_COLORS} helpId="start-difficulty"
+              value={difficulty} onChange={setDifficulty}
+              choices={[
+                { id: "easy", title: "Easy", body: "It guesses slowly." },
+                { id: "medium", title: "Medium", body: "In between." },
+                { id: "hard", title: "Hard", body: "It guesses fast." },
+              ]}
+            />
+          )}
 
           {wordListToggle}
           {/* Every real team needs at least one phone connected before phone mode can start — a team

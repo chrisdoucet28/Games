@@ -6,6 +6,8 @@ import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -469,6 +471,8 @@ function validateBountyBoardSnapshot(raw: unknown): BountyBoardSnapshot | undefi
   const difficulty = s.difficulty === "easy" || s.difficulty === "hard" ? s.difficulty : "medium";
   return { roundNumber: s.roundNumber, gameScoreByTeam: s.gameScoreByTeam ?? {}, cpuScore: s.cpuScore ?? 0, difficulty };
 }
+
+const START_COLORS = lightStart("#92400E", "#4A2208");
 
 export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const resumed = useRef(validateBountyBoardSnapshot(initialGameState)).current;
@@ -1015,14 +1019,16 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     <div style={{ ...arenaStyle, textAlign: "center" }}>
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ background: "#F5E6C8", border: "3px solid #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "#78350F", maxWidth: "560px", margin: "0 auto 10px", boxShadow: "5px 5px 0 #1A1A2E" }}>
-          <div style={{ marginBottom: "10px" }}><Icon name="sheriffStar" size={36} /></div>
-          <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#92400E" }}>Bounty Board</div>
-          <div style={{ fontSize: "15px", lineHeight: 1.7 }}>
-            Every round, one word goes up on the board — every team writes <strong style={{ color: "#92400E" }}>their own sentence</strong> for it, at the same time, then hands it in for the teacher to post.<br />
-            Get it wrong and it becomes a <strong style={{ color: "#B91C1C" }}>bounty</strong>: a different team can claim it and fix your exact sentence for double the points — miss it again and it's worth even more!
-          </div>
-        </div>
+        <GameTitle icon="sheriffStar" name="Bounty Board" colors={START_COLORS} />
+        <GameSteps
+          colors={START_COLORS}
+          note={<>A wrong sentence is called a bounty. Each wrong fix makes it worth more points.</>}
+          steps={[
+            { title: inputMode === "phone" ? "Type" : "Write", body: "Every team gets the same word. Make one sentence with it." },
+            { title: "Check", body: "The teacher says if each sentence is right or wrong." },
+            { title: "Fix", body: "Fix another team's wrong sentence for double points." },
+          ]}
+        />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "22px" }}>
           {teams.map(t => (<div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} color="white" /> {t.name}</div>))}
@@ -1033,25 +1039,12 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
           {introStep === "setup" && (
-            <div style={{ marginBottom: "20px" }}>
-              <div style={{ fontSize: "13px", color: "#92400E", fontWeight: "700", marginBottom: "10px" }}>How will answers get submitted?</div>
-              <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                <button onClick={handlePickScreenMode} className="bb-btn" style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "screen" ? "#92400E" : "rgba(0,0,0,0.1)"}`,
-                  background: inputMode === "screen" ? "rgba(146,64,14,0.1)" : "rgba(255,255,255,0.6)",
-                  color: inputMode === "screen" ? "#92400E" : "#78350F",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="screen" size={14} /> Play on Screen</button>
-                <button onClick={handlePickPhoneMode} className="bb-btn" style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "phone" ? "#92400E" : "rgba(0,0,0,0.1)"}`,
-                  background: inputMode === "phone" ? "rgba(146,64,14,0.1)" : "rgba(255,255,255,0.6)",
-                  color: inputMode === "phone" ? "#92400E" : "#78350F",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="phone" size={14} /> Play on Phones</button>
-              </div>
-            </div>
+            <ScreenOrPhones
+              question="How will teams hand in sentences?" colors={START_COLORS}
+              screen="Teams write them down and you post them here."
+              phone="Teams type them on their phones. You judge them here."
+              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+            />
           )}
 
           {introStep === "qr" && sessionCode && (() => {
@@ -1082,30 +1075,15 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
             ones more often) and in fixing yours (more likely to fail and hand it back to you).
             Same three-way picker idiom as Hot Potato's "CPU pass speed" row. */}
         {isSolo && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#92400E", fontWeight: "700", marginBottom: "10px" }}><Icon name="robot" size={13} /> How good is the CPU?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-              {(["easy", "medium", "hard"] as const).map(d => {
-                const selected = difficulty === d;
-                const dotColor = d === "easy" ? "#22C55E" : d === "medium" ? "#EAB308" : "#EF4444";
-                const label = d[0].toUpperCase() + d.slice(1);
-                return (
-                  <button key={d} onClick={() => setDifficulty(d)} className="bb-btn" style={{
-                    padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                    border: `2px solid ${selected ? "#B91C1C" : "rgba(0,0,0,0.1)"}`,
-                    background: selected ? "rgba(185,28,28,0.1)" : "rgba(255,255,255,0.6)",
-                    color: selected ? "#B91C1C" : "#78350F",
-                    display: "inline-flex", alignItems: "center", gap: "6px",
-                  }}>
-                    <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: dotColor, display: "inline-block" }} /> {label}
-                  </button>
-                );
-              })}
-            </div>
-            <div style={{ fontSize: "11px", color: "#9A3412", marginTop: "6px" }}>
-              Hard means a sharper CPU — it writes fewer wrong sentences and rarely fails to fix yours. Easy makes more of both kinds of mistakes.
-            </div>
-          </div>
+          <GameChoice
+            question="How good is the computer?" colors={START_COLORS} helpId="start-difficulty"
+            value={difficulty} onChange={setDifficulty}
+            choices={[
+              { id: "easy", title: "Easy", body: "It makes more mistakes." },
+              { id: "medium", title: "Medium", body: "Some mistakes." },
+              { id: "hard", title: "Hard", body: "It makes few mistakes." },
+            ]}
+          />
         )}
         <button onClick={() => setPhase("playing")} className="bb-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#B45309", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="sheriffStar" size={20} /> Open the Board!</button>
       </div>

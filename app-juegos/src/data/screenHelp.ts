@@ -14,6 +14,12 @@ const TOP_BAR: HelpItem[] = [
   { name: "Music and Sound", body: "Turn the background music or the sound effects on and off separately.", target: "music-sound" },
 ];
 
+const START = "Choose this on the game's start page.";
+const ONE_TEAM = "This shows on the start page when you play with one team.";
+const phones = (body: string): HelpItem => ({ name: "Screen or phones", body: `${body} Students scan a code. No account needed.`, target: "start-where", where: START });
+const OPPONENT: HelpItem = { name: "Only one team?", body: "They can play against the computer or against you.", target: "start-opponent", where: ONE_TEAM };
+const game = (title: string, items: HelpItem[]): ScreenHelp => ({ title, items: [...items, ...TOP_BAR] });
+
 export const SCREEN_HELP: Record<string, ScreenHelp> = {
   "game-select": {
     title: "Choose a Game",
@@ -28,14 +34,80 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { name: "Phone label", body: "Games with this label can be played on students' phones. The rest are played on your screen.", target: "phone-label" },
     ],
   },
-  "game:auction": {
-    title: "Sentence Auction",
-    items: [
-      { name: "When a sentence is wrong", body: "Move on after the explanation, or make teams write the correct sentence to win their bet. You decide if they got it right.", target: "auction-correction", where: "Choose this on the game's start page." },
-      { name: "Screen or phones", body: "Teams bet on your screen, or on their own phones by scanning a code. No account needed.", target: "auction-phones", where: "Choose this on the game's start page." },
-      { name: "Auction bank", body: "Each team bets from its own 200 points. What's left at the end is added to their score." },
-      { name: "Bankrupt teams", body: "A team with no points sits out one round, then comes back with 25." },
-      ...TOP_BAR,
-    ],
-  },
+  "game:auction": game("Sentence Auction", [
+    { name: "When a sentence is wrong", body: "Move on after the explanation, or make teams write the correct sentence to win their bet. You decide if they got it right.", target: "auction-correction", where: START },
+    phones("Teams bet on your screen, or in secret on their own phones."),
+    { name: "Betting points", body: "Each team bets from its own 200 points. What's left at the end is added to their score." },
+    { name: "No points left", body: "A team with no points sits out one round, then comes back with 25." },
+  ]),
+  "game:whack": game("Word Whack", [
+    phones("Hit the moles here, or on the playing team's own phone."),
+    { name: "Mole speed", body: "How long each mole stays up. The time for each turn doesn't change.", target: "start-difficulty", where: START },
+  ]),
+  "game:battleship": game("Battleship", [
+    { name: "Points", body: "A hit with a correct answer is 60 points. A lucky hit with a wrong answer is 30. A correct answer that misses is 15." },
+    OPPONENT,
+  ]),
+  "game:vault": game("Vault Heist", [
+    { name: "Time for each sentence", body: "Give your class more or less time to rewrite each sentence.", target: "start-difficulty", where: START },
+    { name: "Out of time", body: "The answer is shown and the next team plays. No lock is lost." },
+    { ...OPPONENT, name: "The computer", body: "With only one team, the computer plays against them. You choose how good it is." },
+  ]),
+  "game:hill": game("King of the Hill", [
+    phones("Phones are only for the moments when two teams fight for a zone."),
+    OPPONENT,
+  ]),
+  "game:hotpotato": game("Hot Potato", [
+    { name: "See the questions first", body: "Shows every question and answer in the game, so you can teach anything new before playing.", target: "start-preview", where: START },
+    { name: "Answer time", body: "Give teams more or less time. Longer answers also make each round longer.", target: "start-difficulty", where: START },
+  ]),
+  "game:castle": game("Castle Defense", [
+    { name: "Four moves", body: "Attack, cast a spell, raise a shield or recover. Each one has its own kind of question." },
+    OPPONENT,
+  ]),
+  "game:racetrack": game("Race Track", [
+    phones("Tap the first team to answer, or let teams buzz in on their phones."),
+    { name: "The Shop", body: "Teams collect coins on the track and spend them on power-ups, like extra spaces or a shield." },
+  ]),
+  "game:minefield": game("Minefield", [
+    { name: "Wrong on a safe tile", body: "The team gets no points and the tile stays, so another team can try it." },
+    OPPONENT,
+  ]),
+  "game:rocket": game("Rocket Fuel", [
+    phones("One team at a time out loud, or everyone typing at once on their phones."),
+    { name: "Skip a word", body: "Swap a word that's too hard for a new one. It costs nothing." },
+    { name: "Extra time", body: "A correct sentence can give a few extra seconds." },
+  ]),
+  "game:orderup": game("Order Up", [
+    phones("Judge sentences out loud or on paper, or have teams type them on their phones."),
+    { name: "Game length", body: "Choose 8, 12 or 18 minutes to fit the time you have.", target: "start-length", where: START },
+    { name: "Customer patience", body: "Give teams more or less time to write each sentence.", target: "start-difficulty", where: START },
+    { name: "See the words first", body: "Shows the words and grammar that can come up in the game.", target: "start-preview", where: START },
+  ]),
+  "game:bounty": game("Bounty Board", [
+    phones("Teams write their sentences down, or type them on their phones."),
+    { name: "The computer", body: "With only one team, the computer plays against them. You choose how good it is.", target: "start-difficulty", where: ONE_TEAM },
+  ]),
+  "game:hotseat": game("Hot Seat", [
+    phones("On phones, only the students describing can see the word. Nobody has to turn away."),
+    { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
+  ]),
+  "game:relay": game("Word Relay", [
+    phones("On phones, all the teams can play at the same time."),
+    { name: "Rounds", body: "More rounds means more words for every student.", target: "start-length", where: START },
+    { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
+  ]),
+  "game:cards": game("Card Shuffle", [
+    { name: "The star card", body: "A good answer on the star card is 120 points. On any other card it's 30." },
+  ]),
+  "game:spy": game("Spy Among Us", [
+    phones("On phones, each team reads its secret topic in private."),
+    { name: "Join in as the teacher", body: "With two teams, you can play as the third so there's a real vote.", target: "start-teacher", where: "This shows on the start page when you have two teams." },
+    { name: "Caught spies get a chance", body: "If the class catches the Spy, the Spy can still score by guessing everyone else's topic." },
+  ]),
+  "game:zombie": game("Zombie Siege", [
+    { name: "No turns", body: "Any team can add as many sentences as they like, whenever they're ready. You decide if each one is good." },
+    { ...OPPONENT, name: "Help from the teacher", body: "With only one team, you can defend the house with them." },
+  ]),
+
 };

@@ -8,6 +8,8 @@ import { denseRank } from "../../utils/ranking";
 import { splitPromptExample } from "../../utils/promptExample";
 import { RankBadge } from "../shared/RankBadge";
 import { makeTeacherTeam } from "../../lib/soloOpponent";
+import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -150,6 +152,8 @@ function spyTopicExplanation(round: SpyRound, spyRound: SpyRound, samePair: bool
     ? round.explanation ?? ""
     : `Crewmates talked about ${round.crewmateTopic}. The spy talked about ${spyRound.spyTopic}.`;
 }
+
+const START_COLORS = darkStart("#38BDF8", "#CBD5E1");
 
 export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const DISCUSS_SECONDS = 120;
@@ -832,42 +836,21 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
         <Starfield />
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div
-            style={{
-              background: PANEL_BG,
-              border: "4px solid #1A1A2E",
-              borderRadius: "20px",
-              padding: "28px 24px",
-              marginBottom: "10px",
-              position: "relative",
-              color: "white",
-              maxWidth: "540px",
-              margin: "0 auto 10px",
-              boxShadow: "6px 6px 0 #1A1A2E",
-            }}
-          >
-            <div style={{ marginBottom: "10px", animation: "sauFloat 3s ease-in-out infinite" }}><Icon name="ufo" size={36} /></div>
-            <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#38BDF8" }}>Spy Among Us</div>
-            <div style={{ fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-              {isTwoPlayer ? (
-                <>
-                  You'll each secretly get a <strong style={{ color: "#38BDF8" }}>different topic</strong>. Take turns speaking about your own without giving it away, then each try to <strong style={{ color: "#38BDF8" }}>guess the other player's topic</strong> — guess right to score, and you can both win, or neither!
-                </>
-              ) : (
-                <>
-                  Each round, one team is secretly the <strong style={{ color: "#38BDF8" }}>Spy</strong> with a slightly different topic than everyone else. Take turns speaking about your topic, trying to sound like you belong.
-                  <br />
-                  After everyone speaks, every team <strong style={{ color: "#38BDF8" }}>votes for who they think the Spy is</strong> — catch the Spy and crewmates score; the Spy escapes clean (or talks their way out) if the vote doesn't land on them!
-                </>
-              )}
-            </div>
-          </div>
+          <GameTitle icon="ufo" name="Spy Among Us" colors={START_COLORS} />
+          <GameSteps
+            colors={START_COLORS}
+            note={<>{isTwoPlayer ? "You can both score, or neither." : `${teams.length} teams. A different team is the Spy each round.`}</>}
+            steps={isTwoPlayer ? [
+              { title: "Read", body: "Each side gets a different secret topic." },
+              { title: "Speak", body: "Take turns talking about your topic without giving it away." },
+              { title: "Guess", body: "Guess the other side's topic to score." },
+            ] : [
+              { title: "Read", body: "Every team gets the same secret topic, except one: the Spy." },
+              { title: "Speak", body: "Take turns talking about your topic. The Spy tries to blend in." },
+              { title: "Vote", body: "Vote for the Spy. Catch them to score. If they escape, they score." },
+            ]}
+          />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
-          <div style={{ marginTop: "24px", marginBottom: "20px", fontSize: "14px", color: "#94A3B8", fontWeight: "600" }}>
-            {isTwoPlayer
-              ? "Just the two of you — take it in turns to be the sneaky one!"
-              : `${teams.length} teams this round — a new team becomes the Spy every round.`}
-          </div>
           {/* Optional for a real 2-team game only — solo already requires the teacher just to have
               a second participant at all, and a 3+-team game already has plenty of crew without
               needing the teacher as a bonus player (feedback f54fe95b was specifically about the
@@ -875,21 +858,14 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               enough to route the whole game through the group ruleset below instead of the 1v1
               one — see teacherJoining's own comment above. */}
           {canTeacherOptIn && (
-            <div style={{ marginBottom: "20px" }}>
-              <button
-                onClick={() => setTeacherOptIn(v => !v)}
-                className="sau-btn"
-                style={{
-                  display: "inline-flex", alignItems: "center", gap: "8px",
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${teacherOptIn ? "#38BDF8" : "rgba(255,255,255,0.2)"}`,
-                  background: teacherOptIn ? "rgba(56,189,248,0.15)" : "rgba(255,255,255,0.05)",
-                  color: teacherOptIn ? "#38BDF8" : "#94A3B8",
-                }}
-              >
-                <Icon name="school" size={14} /> {teacherOptIn ? "Teacher is playing too — it's a 3-way!" : "Want the teacher to join in as a 3rd player?"}
-              </button>
-            </div>
+            <GameChoice
+              question="Who is playing?" colors={START_COLORS} helpId="start-teacher"
+              value={teacherOptIn ? "yes" : "no"} onChange={id => setTeacherOptIn(id === "yes")}
+              choices={[
+                { id: "no", icon: "people", title: "Just the two teams", body: "They guess each other's topic." },
+                { id: "yes", icon: "school", title: "The teacher too", body: "You're the third team. One team is the Spy and everyone votes." },
+              ]}
+            />
           )}
           <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
             {teams.map((team) => (
@@ -916,25 +892,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
           <>
           {introStep === "setup" && (
-            <div style={{ marginBottom: "20px" }}>
-              <div style={{ fontSize: "13px", color: "#94A3B8", fontWeight: "700", marginBottom: "10px" }}>How will teams see their secret role?</div>
-              <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-                <button onClick={handlePickScreenMode} style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "screen" ? "#38BDF8" : "rgba(255,255,255,0.2)"}`,
-                  background: inputMode === "screen" ? "rgba(56,189,248,0.15)" : "rgba(255,255,255,0.05)",
-                  color: inputMode === "screen" ? "#38BDF8" : "#94A3B8",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="screen" size={14} /> Play on Screen</button>
-                <button onClick={handlePickPhoneMode} style={{
-                  padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                  border: `2px solid ${inputMode === "phone" ? "#38BDF8" : "rgba(255,255,255,0.2)"}`,
-                  background: inputMode === "phone" ? "rgba(56,189,248,0.15)" : "rgba(255,255,255,0.05)",
-                  color: inputMode === "phone" ? "#38BDF8" : "#94A3B8",
-                  display: "inline-flex", alignItems: "center", gap: "6px",
-                }}><Icon name="phone" size={14} /> Play on Phones</button>
-              </div>
-            </div>
+            <ScreenOrPhones
+              question="Where will teams see their secret topic?" colors={START_COLORS}
+              screen="Teams come up one at a time to read it."
+              phone="Each team reads it privately on its phone."
+              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
+            />
           )}
 
           {introStep === "qr" && sessionCode && (() => {
