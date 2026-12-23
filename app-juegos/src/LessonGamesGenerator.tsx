@@ -825,6 +825,31 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     runStep(0);
   };
 
+  // `cls.teams` is a permanent, ever-growing ledger, not "today's lineup" — every normal save path
+  // deliberately merges onto it forever (see lib/classes.ts's mergeTeamsForPersist) rather than
+  // ever dropping a name, because the leaderboard sync trigger depends on exactly that to keep
+  // every team's entry alive. A class that's used more than a handful of differently-named teams
+  // across its history can end up with `cls.teams` far bigger than the 5-team-per-game cap this
+  // app otherwise enforces everywhere — reproduced live: a class with 11 historical teams had
+  // "Start New Game" and "Resume" both load all 11 as if they were meant to play today (teacher
+  // report, 2026-12-22). `active_team_names` (wholesale-replaced on every save, never merged — see
+  // its own comment on SavedClass) is the small, always-current subset this is actually for:
+  // resolves to the real Team objects for just those names, capped to the plan's team limit, with
+  // fresh sequential ids (0, 1, 2, ...) matching the same invariant handleSetup's own builtTeams
+  // always has — reusing `cls.teams`' original (possibly non-sequential, post-filtering) ids here
+  // would desync every piece of code that assumes a team's id equals its position. A class saved
+  // before this field existed has it null; rather than guess which handful of a potentially-huge
+  // history was actually "current," that's left as a blank slate — every one of its teams is still
+  // one tap away from the Saved Teams roster panel.
+  const resolveActiveTeams = (cls: SavedClass): Team[] => {
+    const cap = isPaid ? 5 : FREE_PLAN_LIMITS.maxTeams;
+    const activeNames = (cls.active_team_names ?? []).slice(0, cap);
+    return activeNames
+      .map(name => cls.teams.find(t => t.name.trim().toLowerCase() === name.trim().toLowerCase()))
+      .filter((t): t is Team => !!t)
+      .map((t, i) => ({ ...t, id: i }));
+  };
+
   // Loads a class's own saved teams — names, colors, mascots, AND their actual current scores —
   // into the live editor state. Shared by startWithClass below and by dispatchPendingSave's "link"
   // branch further down, which used to call resetTeamsToNormal() instead (wiping every score to 0
@@ -832,16 +857,17 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // reproducible report: "Santiago" showed 0 right after linking, before anyone had even picked a
   // team yet, because nothing ever re-loaded his actual saved score at that point).
   const hydrateTeamsFromClass = (cls: SavedClass) => {
-    if (cls.teams.length === 0) return;
-    setNumTeams(cls.teams.length);
+    const activeTeams = resolveActiveTeams(cls);
+    if (activeTeams.length === 0) return;
+    setNumTeams(activeTeams.length);
     setTeamNames(prev => {
       const next = [...prev];
-      cls.teams.forEach((t, i) => { next[i] = t.name; });
+      activeTeams.forEach((t, i) => { next[i] = t.name; });
       return next;
     });
     setTeamColors(prev => {
       const next = [...prev];
-      cls.teams.forEach((t, i) => {
+      activeTeams.forEach((t, i) => {
         const idx = TEAM_COLORS.findIndex(c => c.name === t.color.name);
         next[i] = idx === -1 ? i : idx;
       });
@@ -849,10 +875,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     });
     setTeamMascots(prev => {
       const next = [...prev];
-      cls.teams.forEach((t, i) => { next[i] = t.mascot ?? null; });
+      activeTeams.forEach((t, i) => { next[i] = t.mascot ?? null; });
       return next;
     });
-    setTeams(cls.teams);
+    setTeams(activeTeams);
     // A real class's own saved teams, not a blank slate — a later roster tap in team-setup
     // should append to this lineup, not treat it as still-untouched placeholders to replace.
     setTeamsUntouched(false);
@@ -874,7 +900,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     // on this class would otherwise keep offering that stale, superseded game forever, not
     // whatever's actually started here. Best-effort: if this fails, My Classes just shows one
     // extra (harmless) Resume option next time, not a reason to block starting the new game.
-    if (cls.in_progress) clearProgress(cls.id, cls.teams).catch(() => {});
+    // Passes the resolved ACTIVE subset, not cls.teams wholesale — clearProgress also writes
+    // active_team_names (see its own comment in lib/classes.ts), and passing the full historical
+    // ledger here would instantly re-inflate it back past the team cap for any class with more
+    // than a handful of teams in its history, undoing resolveActiveTeams' whole point.
+    if (cls.in_progress) clearProgress(cls.id, resolveActiveTeams(cls)).catch(() => {});
     setScreen("topic-select");
   };
 
@@ -883,7 +913,12 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   const resumeClass = (cls: SavedClass) => {
     setActiveClassId(cls.id);
     setActiveClassName(cls.name);
-    setTeams(cls.teams);
+    // Same fix as hydrateTeamsFromClass above: `cls.teams` is the class's whole history, not just
+    // whoever was actually mid-game when this was saved — resolveActiveTeams narrows it to that.
+    // Falls back to cls.teams itself (still capped) only for a class saved before active_team_names
+    // existed, so an old in-progress save can still be resumed rather than landing on nothing.
+    const activeTeams = resolveActiveTeams(cls);
+    setTeams(activeTeams.length > 0 ? activeTeams : cls.teams.slice(0, isPaid ? 5 : FREE_PLAN_LIMITS.maxTeams));
     setSelectedTopics(cls.selected_topics ?? []);
     setLevel(cls.level ?? "all");
     setFocus(cls.focus ?? "all");
@@ -1046,9 +1081,12 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       // startWithClass — rather than blanking the editor to Team Red/Team Blue at 0. Switching from
       // an already-linked class straight to a different one still can't leave the FIRST class's team
       // names sitting in the editor about to autosave into the SECOND class's roster: a class with no
-      // saved teams yet (hydrateTeamsFromClass no-ops on an empty cls.teams) still needs the clean
-      // slate, so that case falls through to the same reset as before.
-      if (cls.teams.length > 0) hydrateTeamsFromClass(cls); else resetTeamsToNormal();
+      // CURRENTLY active teams (hydrateTeamsFromClass no-ops when resolveActiveTeams finds none —
+      // either a genuinely empty class, or one saved before active_team_names existed) still needs
+      // the clean slate, so that case falls through to the same reset as before. Checked via
+      // resolveActiveTeams, not cls.teams.length, for the same reason hydrateTeamsFromClass itself
+      // does: cls.teams can be a large historical ledger with nothing currently active in it.
+      if (resolveActiveTeams(cls).length > 0) hydrateTeamsFromClass(cls); else resetTeamsToNormal();
     } else if (action === "teams") saveTeamsToClass(cls.id);
     else saveToClass(cls.id);
   };

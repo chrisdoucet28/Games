@@ -181,7 +181,13 @@ function pickAvoidingRecent<T>(candidates: T[], recent: T[]): T {
 type TicketItem =
   | { kind: "grammar"; transform: string; label: string; foodEmoji: string }
   | { kind: "vocab"; word: string; foodEmoji: string };
-type Ticket = { id: number; items: TicketItem[]; customerEmoji: string; totalSeconds: number; secondsLeft: number; claimedBy?: string | number; submittedSentence?: string };
+// readyForJudging: screen-mode-only equivalent of a phone ticket's submittedSentence (see its own
+// comment) — set the instant a team taps "Ready to judge" (they're done speaking), independent of
+// whether the teacher has actually gotten to them yet. Needed because only ONE ticket can be
+// actively judged at a time (judgingBlocked) — without this, a second team finishing while the
+// teacher is still judging someone else had no way to freeze their own clock at all, the same gap
+// phone's submittedSentence fix closed for typed answers.
+type Ticket = { id: number; items: TicketItem[]; customerEmoji: string; totalSeconds: number; secondsLeft: number; claimedBy?: string | number; submittedSentence?: string; readyForJudging?: boolean };
 type JudgingState = { ticketId: number; teamId: string | number } | null;
 type Phase = "intro" | "playing" | "final";
 type Banner = { text: React.ReactNode; kind: "success" | "expired"; key: number };
@@ -231,20 +237,22 @@ function generateTicket(
   const excludedGrammar = new Set<string>();
   const items: TicketItem[] = [];
   let grammarCount = 0;
-  // A 1-item ticket has nothing else on it to anchor a bare form against — "write a positive
-  // sentence" alone gives a student no concrete content to write about. Bare forms stay available
-  // as the (single, capped) grammar slot on 2-3 item tickets, where they're always paired with at
-  // least one vocab word already; a solo ticket's lone slot is restricted to vocab or a specific
-  // named structure instead.
+  // A 1-item ticket has nothing else on it to anchor ANY grammar item against — even a specific
+  // named structure like "relative clause" sitting completely alone gives a student no concrete
+  // content to build a sentence around (teacher report, live in class: a solo "relative clause"
+  // dish with nothing else on it). This used to only exclude the bare positive/negative/question
+  // forms, on the theory that a named structure was concrete enough by itself — it isn't. Grammar
+  // (any of it) now stays available as the (single, capped) slot on 2-3 item tickets, where it's
+  // always paired with at least one vocab word already; a solo ticket's lone slot is restricted to
+  // vocab, falling back to grammar-alone only if this topic selection's vocab pool is empty (so a
+  // ticket can still be generated at all rather than silently producing nothing).
   const soloTicket = itemCount === 1;
   for (let i = 0; i < itemCount; i++) {
     const grammarCandidates = grammarCount >= MAX_GRAMMAR_ITEMS_PER_TICKET
       ? []
       : grammarPool.filter(t => !usedGrammar.has(t) && !excludedGrammar.has(t));
-    const grammarLeft = soloTicket
-      ? grammarCandidates.filter(t => !(SIMPLE_FORMS as readonly string[]).includes(t))
-      : grammarCandidates;
     const vocabLeft = vocabWordPool.filter(w => !usedVocab.has(w));
+    const grammarLeft = soloTicket && vocabLeft.length > 0 ? [] : grammarCandidates;
     if (!grammarLeft.length && !vocabLeft.length) break;
     const wantGrammar = Math.random() < 0.5;
     const useGrammar = wantGrammar ? grammarLeft.length > 0 : !vocabLeft.length && grammarLeft.length > 0;
@@ -338,12 +346,13 @@ function ItemBadge({ item }: { item: TicketItem }) {
 // extra choice: screen mode already covers in-person answers, so picking phones over the shared
 // screen only ever made sense if you wanted typing. isPhoneMode now doubles as "does this ticket
 // carry a typed sentence" — screen mode never populates ticket.submittedSentence at all.
-function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onOpenJudging, onRelease, onCorrect, onWrong, onSkip }: {
+function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady, onOpenJudging, onRelease, onCorrect, onWrong, onSkip }: {
   ticket: Ticket;
   teams: GameProps["teams"];
   judging: JudgingState;
   isPhoneMode: boolean;
   onClaim: (ticketId: number, teamId: string | number) => void;
+  onMarkReady: (ticketId: number) => void;
   onOpenJudging: (ticketId: number) => void;
   onRelease: (ticketId: number) => void;
   onCorrect: () => void;
@@ -353,8 +362,13 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onOpenJudgin
   const isJudging = judging?.ticketId === ticket.id;
   const judgingTeam = isJudging ? teams.find(t => t.id === judging!.teamId) : null;
   const claimedTeam = ticket.claimedBy !== undefined ? teams.find(t => t.id === ticket.claimedBy) : null;
-  // Another ticket is already being judged — the "Ready to judge" tap on this one would no-op, so
-  // show it dimmed rather than let a teacher tap it and wonder why nothing happened.
+  // Whether this ticket has actually reached the "Judge it" stage yet — phone via a real
+  // submission, screen mode via its own separate "Ready to judge" tap (see Ticket.readyForJudging's
+  // own comment for why these need to be two different, independently-freezing signals).
+  const showJudgeButton = isPhoneMode ? !!ticket.submittedSentence : !!ticket.readyForJudging;
+  // Another ticket is already being judged — the "Judge it" tap on this one would no-op, so show
+  // it dimmed rather than let a teacher tap it and wonder why nothing happened. Only relevant once
+  // this ticket has actually reached the Judge-it stage — marking ready is never blocked.
   const judgingBlocked = judging !== null && !isJudging;
   const pct = Math.max(0, (ticket.secondsLeft / ticket.totalSeconds) * 100);
   const urgent = pct < 25;
@@ -408,6 +422,19 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onOpenJudgin
           <div style={{ display: "flex", gap: "6px", justifyContent: "center", flexWrap: "wrap" }}>
             {isPhoneMode && !ticket.submittedSentence ? (
               <div style={{ fontSize: "11px", fontWeight: "700", color: "#9D174D", padding: "8px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="pencil" size={11} /> {claimedTeam.name} is typing…</div>
+            ) : !showJudgeButton ? (
+              // Screen mode, not yet marked ready — tapping this freezes the ticket's own clock
+              // right away (see Ticket.readyForJudging) without touching the single judging slot,
+              // so it's never blocked by whichever OTHER ticket the teacher is currently judging.
+              <button
+                onClick={() => onMarkReady(ticket.id)}
+                className="ou-btn"
+                style={{
+                  background: "#F43F5E", color: "white", border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E",
+                  borderRadius: "10px", padding: "8px 12px", fontSize: "13px", fontWeight: "700",
+                  display: "inline-flex", alignItems: "center", gap: "5px", cursor: "pointer", transition: "transform 0.15s ease",
+                }}
+              ><Icon name="hand" size={13} /> Ready to judge</button>
             ) : (
               <button
                 onClick={() => onOpenJudging(ticket.id)}
@@ -421,13 +448,15 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onOpenJudgin
                   display: "inline-flex", alignItems: "center", gap: "5px",
                   cursor: judgingBlocked ? "not-allowed" : "pointer", transition: "transform 0.15s ease",
                 }}
-              >{isPhoneMode ? <><Icon name="check" size={13} /> Judge it</> : <><Icon name="hand" size={13} /> Ready to judge</>}</button>
+              ><Icon name="check" size={13} /> Judge it</button>
             )}
             {/* The disabled button's own `title` is a hover-only tooltip — invisible on the touch
                 screens/projectors this game is actually played on, so a teacher tapping a greyed-out
                 "Judge it" with no visible reason sees exactly "it doesn't let me judge it" (teacher
-                report, 2026-11-20). Same explanation, just always on screen instead of hidden. */}
-            {judgingBlocked && (
+                report, 2026-11-20). Same explanation, just always on screen instead of hidden. Only
+                shown once the Judge-it button itself is actually the one on screen — marking ready
+                is never blocked, so the hint would be misleading any earlier than this. */}
+            {judgingBlocked && showJudgeButton && (
               <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#9D174D99", width: "100%" }}>Finish judging the current order first</div>
             )}
             <button onClick={() => onRelease(ticket.id)} className="ou-btn" style={{
@@ -658,7 +687,15 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         // teacher mid-judgment (reading a typed answer, listening to a spoken one) shouldn't come
         // back to a countdown that quietly ran out while their attention was elsewhere. It picks
         // back up exactly where it left off once judging closes (resolved, skipped, or released).
-        if (t.id === judgingRef.current?.ticketId) { survivors.push(t); return; }
+        // A ticket carrying a genuine phone submission is frozen the same way, even before the
+        // teacher has opened judging on it — a team that pressed Submit has done everything asked
+        // of them, and from that moment the only remaining delay is the teacher's bandwidth (other
+        // tickets, other teams), not theirs. Without this, a ticket could still expire out from
+        // under a team that submitted on time, just because the teacher hadn't gotten to it yet
+        // (teacher report, live in class). readyForJudging is the screen-mode counterpart — a team
+        // that tapped "Ready to judge" is just as done as one that pressed Submit, even if a
+        // DIFFERENT ticket is the one currently open in judging (only one can be at a time).
+        if (t.submittedSentence !== undefined || t.readyForJudging || t.id === judgingRef.current?.ticketId) { survivors.push(t); return; }
         const secondsLeft = t.secondsLeft - 1;
         if (secondsLeft <= 0) expiredTickets.push(t);
         else survivors.push({ ...t, secondsLeft });
@@ -723,12 +760,24 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     setJudging({ ticketId, teamId: ticket.claimedBy });
   };
 
+  // Screen mode's "Ready to judge" tap — freezes this ticket's clock the instant a team is done
+  // speaking, same as a phone team's Submit, WITHOUT opening judging (that's still the separate,
+  // later "Judge it" step below, still capped to one at a time). Splitting these apart is the
+  // whole fix: before, "Ready to judge" and "open judging" were the same single action, so only
+  // the FIRST team to finish ever got frozen — any other team finishing while that one was still
+  // being judged had no way to register "we're done" at all, and kept ticking (teacher report,
+  // live in class, after the equivalent phone-mode fix above).
+  const markReadyForJudging = (ticketId: number) => {
+    setTickets(prev => prev.map(t => (t.id === ticketId && t.claimedBy !== undefined ? { ...t, readyForJudging: true } : t)));
+  };
+
   // No-penalty bail-out for a team that claimed something they realize they can't finish — the
   // per-ticket counterpart to the existing no-penalty "Skip" a class can already use on an
-  // unclaimed ticket nobody wants to attempt. Clears any typed draft too, so the next team to claim
-  // this ticket (same team retrying, or a different one) doesn't inherit a stale sentence.
+  // unclaimed ticket nobody wants to attempt. Clears any typed draft (and screen mode's "ready"
+  // flag) too, so the next team to claim this ticket (same team retrying, or a different one)
+  // doesn't inherit stale state.
   const releaseClaim = (ticketId: number) => {
-    setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, claimedBy: undefined, submittedSentence: undefined } : t)));
+    setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, claimedBy: undefined, submittedSentence: undefined, readyForJudging: undefined } : t)));
   };
 
   // Typing mode only — records a team's current sentence for a ticket they hold. Checking
@@ -804,7 +853,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   const resolveWrong = () => {
     if (judging) {
       const ticketId = judging.ticketId;
-      setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, claimedBy: undefined, submittedSentence: undefined } : t)));
+      setTickets(prev => prev.map(t => (t.id === ticketId ? { ...t, claimedBy: undefined, submittedSentence: undefined, readyForJudging: undefined } : t)));
     }
     setJudging(null);
   };
@@ -1217,7 +1266,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
           {tickets.map(t => (
             <TicketCard
               key={t.id} ticket={t} teams={teams} judging={judging} isPhoneMode={inputMode === "phone"}
-              onClaim={claimTicket} onOpenJudging={openJudging} onRelease={releaseClaim}
+              onClaim={claimTicket} onMarkReady={markReadyForJudging} onOpenJudging={openJudging} onRelease={releaseClaim}
               onCorrect={resolveCorrect} onWrong={resolveWrong} onSkip={skipTicket}
             />
           ))}

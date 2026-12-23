@@ -2323,6 +2323,19 @@ export const LESSONS: Record<string, Lesson> = {
         body: ["Never repeat the pronoun the relative clause already replaces."],
         examples: ["The book **which** I told you about (not 'about it')."],
       },
+      {
+        heading: "Leaving the pronoun out",
+        body: [
+          "In a defining clause, you can drop who/which/that completely — but only when it stands for the OBJECT of its own clause (someone else, already named, is doing the action).",
+          "If it stands for the SUBJECT of its own clause (it IS the one doing the action), you can never drop it — the sentence would be missing its subject.",
+          "Quick test: find the verb right after the pronoun. If that verb already has its own, different subject sitting right there, the pronoun is the object and is optional.",
+        ],
+        examples: [
+          "The movie (that/which) we watched was great. ('we' is already the subject of 'watched', so 'that/which' is just the object and can be dropped)",
+          "The woman who called is my sister. (can't drop 'who' — nothing else is the subject of 'called', so 'who' itself has to stay)",
+          "The book (that) I bought was expensive. (optional — 'I' is the subject of 'bought') vs. The book that fell off the shelf was mine. (can't drop 'that' — it IS the subject of 'fell')",
+        ],
+      },
     ],
     commonMistakes: [
       "❌ The doctor which treated me was kind. → ✅ The doctor who treated me was kind. ('who' for people)",
@@ -2330,6 +2343,7 @@ export const LESSONS: Record<string, Lesson> = {
       "❌ This is the park which we play football. → ✅ This is the park where we play football. ('where' for places)",
       "❌ The concert, that starts at eight... → ✅ The concert, which starts at eight... (non-defining clauses use 'which', not 'that')",
       "❌ She's the girl who's bag I found. → ✅ She's the girl whose bag I found. ('whose' = possession; 'who's' = 'who is')",
+      "❌ The movie we watched it was great. → ✅ The movie (that/which) we watched was great. ('that/which' is optional here, but don't ALSO keep 'it')",
     ],
   },
 

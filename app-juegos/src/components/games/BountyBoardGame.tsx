@@ -650,17 +650,26 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     const goWrong = cgmPool.length > 0 && Math.random() < CPU_WRONG_CHANCE_BY_DIFFICULTY[difficulty];
     const timer = setTimeout(() => {
       if (goWrong) {
-        const item = cgmPool[Math.floor(Math.random() * cgmPool.length)];
+        // Prefer a "correct grammar mistakes" item from the SAME topic as the round's own prompt,
+        // so the CPU's submitted (wrong) sentence is at least topic-relevant instead of a totally
+        // unrelated grammar point from wherever else cgmPool happened to draw from — falls back to
+        // the full pool only when this round's own topic has no such content at all.
+        const topicMatches = cgmPool.filter(item => item.sourceTopic === currentPrompt?.sourceTopic);
+        const wrongCandidates = topicMatches.length > 0 ? topicMatches : cgmPool;
+        const item = wrongCandidates[Math.floor(Math.random() * wrongCandidates.length)];
         resolveRoundWrong(cpuId, item.question);
       } else {
-        // Reuses a random item's real `answer` (the fixed sentence), not the same item the wrong
-        // branch would have used — this is a genuinely correct sentence, never fabricated. Falls
-        // back to the round prompt's own model answer if the topic has no "correct grammar
-        // mistakes" content. The text is also written into the CPU's own round entry: the recap
-        // reads entry text, and leaving it "" is what showed the CPU's card as an empty quote.
-        const cpuText = cgmPool.length > 0
-          ? cgmPool[Math.floor(Math.random() * cgmPool.length)].answer
-          : (currentPrompt?.answer ?? "");
+        // The CPU's "correct" sentence is the CURRENT ROUND's own example answer — the exact same
+        // vocabulary/grammar point every human team is being asked to use right now, not a random
+        // grab from cgmPool's unrelated "correct grammar mistakes" content (reported live: a
+        // "good/bad" irregular-superlative round revealed an unrelated "fastest" sentence, since
+        // cgmPool is a separate, round-independent pool with no connection to the active prompt).
+        // Falls back to a random cgmPool answer only if this round's own prompt is somehow missing
+        // its own answer. Still a genuinely real, pre-authored sentence, never fabricated. The text
+        // is also written into the CPU's own round entry: the recap reads entry text, and leaving
+        // it "" is what showed the CPU's card as an empty quote.
+        const cpuText = currentPrompt?.answer
+          ?? (cgmPool.length > 0 ? cgmPool[Math.floor(Math.random() * cgmPool.length)].answer : "");
         setRoundEntries(prev => prev.map(e => (e.teamId === cpuId ? { ...e, text: cpuText } : e)));
         resolveRoundCorrect(cpuId);
         if (cpuText) {

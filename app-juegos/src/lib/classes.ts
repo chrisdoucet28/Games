@@ -83,6 +83,8 @@ export async function saveProgress(classId: string, input: SaveProgressInput): P
     .from("classes")
     .update({
       teams: mergedTeams,
+      // Wholesale-replaced, never merged — see active_team_names' own comment on SavedClass.
+      active_team_names: input.teams.map(t => t.name),
       in_progress: true,
       selected_topics: input.selectedTopics,
       selected_game: input.selectedGame,
@@ -104,6 +106,9 @@ export async function clearProgress(classId: string, teams: Team[]): Promise<voi
     .from("classes")
     .update({
       teams: mergedTeams,
+      // Still kept (not nulled) even though there's nothing to resume — "Start New Game" uses this
+      // to pre-fill who was playing last time, independent of whether that game ever finished.
+      active_team_names: teams.map(t => t.name),
       in_progress: false,
       selected_topics: null,
       selected_game: null,
@@ -178,7 +183,10 @@ export async function upsertTeamRoster(
 // game yet chosen to "resume" into.
 export async function saveTeams(classId: string, teams: Team[]): Promise<void> {
   const mergedTeams = await mergeTeamsForPersist(classId, teams);
-  const { error } = await supabase.from("classes").update({ teams: mergedTeams }).eq("id", classId);
+  const { error } = await supabase
+    .from("classes")
+    .update({ teams: mergedTeams, active_team_names: teams.map(t => t.name) })
+    .eq("id", classId);
   if (error) throw error;
 }
 

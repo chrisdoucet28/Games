@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { TeamIcon } from "./TeamIcon";
-import type { SavedClass } from "../../types";
+import type { SavedClass, Team } from "../../types";
 import { TEAM_COLORS, GAME_MODES, LEVELS_META, FREE_PLAN_LIMITS, STUDENT_ACCOUNTS_PAUSED } from "../../data/constants";
 import { listClasses, createClass, deleteClass, setLeaderboardVisibility } from "../../lib/classes";
 import { hexToRgba, type Theme } from "../../data/themes";
@@ -178,7 +178,23 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
           <div style={{ textAlign: "center", color: "#6B7280", padding: "40px 0" }}>No classes yet — create one above to get started.</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {classes.map(cls => (
+            {classes.map(cls => {
+              // cls.teams is a permanent, ever-growing ledger (the leaderboard sync trigger depends
+              // on it never dropping a name — see lib/classes.ts's mergeTeamsForPersist), not "just
+              // whoever was active last session" the way this card's own "Also saved" split below
+              // already assumed — active_team_names (wholesale-replaced on every save, never
+              // merged) is the actual small subset that comment means. Without this, a class with a
+              // long history of differently-named teams showed every one of them here with a score,
+              // and nothing ever fell into "Also saved" to balance it. Falls back to cls.teams
+              // itself only for a class saved before active_team_names existed.
+              const cap = isPaid ? 5 : FREE_PLAN_LIMITS.maxTeams;
+              const activeTeams: Team[] = cls.active_team_names && cls.active_team_names.length > 0
+                ? cls.active_team_names
+                    .slice(0, cap)
+                    .map(name => cls.teams.find(t => t.name.trim().toLowerCase() === name.trim().toLowerCase()))
+                    .filter((t): t is Team => !!t)
+                : cls.teams;
+              return (
               <div key={cls.id} style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "16px 18px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px" }}>
                   <div>
@@ -208,9 +224,9 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
                   </div>
                 </div>
 
-                {cls.teams.length > 0 && (
+                {activeTeams.length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "10px" }}>
-                    {cls.teams.map(t => (
+                    {activeTeams.map(t => (
                       <span key={t.id} style={{ background: t.color?.light ?? TEAM_COLORS[0].light, color: t.color?.dark ?? TEAM_COLORS[0].dark, borderRadius: "8px", padding: "4px 10px", fontSize: "12px", fontWeight: "700" }}>
                         <TeamIcon team={t} /> {t.name}: {t.score}
                       </span>
@@ -218,15 +234,15 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
                   </div>
                 )}
                 {(() => {
-                  // team_roster accumulates every team ever played under this class; `teams` is
+                  // team_roster accumulates every team ever played under this class; activeTeams is
                   // only whichever subset was active last session. A roster entry not in that
                   // subset (e.g. sat out the last game) still belongs on this card — just without
                   // a score to show, and visually muted so it doesn't read as part of that score.
-                  const activeNames = new Set(cls.teams.map(t => t.name));
+                  const activeNames = new Set(activeTeams.map(t => t.name));
                   const benched = cls.team_roster.filter(r => !activeNames.has(r.name));
                   if (benched.length === 0) return null;
                   return (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center", marginTop: cls.teams.length > 0 ? "6px" : "10px" }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center", marginTop: activeTeams.length > 0 ? "6px" : "10px" }}>
                       <span style={{ fontSize: "11px", color: "#9CA3AF", fontWeight: "700" }}>Also saved:</span>
                       {benched.map(r => (
                         <span key={r.id} style={{ background: "#F9FAFB", color: "#9CA3AF", border: "1px dashed #D1D5DB", borderRadius: "8px", padding: "4px 10px", fontSize: "12px", fontWeight: "700" }}>
@@ -268,7 +284,8 @@ export function ClassesScreen({ onBack, onResumeClass, onStartWithClass, theme, 
                   See what students see
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -285,7 +285,12 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
     questions.forEach(q => {
       const t = q.type || "unknown";
       if (map[t] !== undefined) map[t].push(q);
-      if (t === "speaking task" || (q as any).task) {
+      // Same duplication fix as CastleGame.tsx's identical qByType block: an item that's
+      // already type "speaking task" was just pushed above, so only a RAW cardTask-shaped
+      // object (some other type, but still has a `.task` string) needs reformatting here —
+      // otherwise every real speaking task got pushed twice, making it show up roughly twice
+      // as often as everything else (reported live as the same task "repeating").
+      if (t !== "speaking task" && (q as any).task) {
         map["speaking task"].push({ ...q, type: "speaking task", question: (q as any).task || q.question, answer: "Open — teacher judges" });
       }
     });

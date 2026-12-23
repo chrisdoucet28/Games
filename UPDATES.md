@@ -1,0 +1,104 @@
+# ClassCade Updates Log
+
+Purpose: work on this repo happens across several parallel conversation threads/branches
+(`new-topics`, `game-lesson-changes`, `new-features`, `vault-heist` — see CLAUDE.md's "Git
+workflow" section). No single chat sees everything the others ship. This file is the one place
+that stays in sync across all of them, so:
+
+- **Any session, on any branch, can read this to catch up** on what's shipped recently without
+  re-deriving it from git log.
+- **It's the source material for the monthly customer-update email** (written in a separate
+  marketing conversation — this file is not the email itself, just what feeds it).
+
+**The rule** (also stated in CLAUDE.md): whenever a change that's a genuinely new feature or a
+real player/teacher-facing bug fix gets merged to `main`, add a dated one-liner (plus 1-2 sentences
+if it needs context) under the current month's "Customer-facing" list below, in plain language a
+teacher or marketing writer can use without translation. Pure content/wording edits (a single
+sentence fix, a topic's internal naming cleanup) don't need an entry here unless there were enough
+of them to be a real pattern worth knowing about — those go in "Internal / content-quality work"
+instead, kept brief, and are NOT meant for customer emails.
+
+Start a new `## <Month> <Year>` section at the top of the relevant list the first time something
+is logged in a new month.
+
+---
+
+## December 2026
+
+### Customer-facing (new features & fixes)
+
+- **(Dec 22) Order Up Diner: fairer, less frustrating timing.** Tickets no longer start with a
+  lone grammar item and nothing else to pair it with; a ticket's clock now freezes the moment a
+  phone team hits Submit *or* a screen-mode team marks their order "Ready to judge" — so a team
+  that finished in time never loses an order just because the teacher couldn't get to it fast
+  enough.
+- **(Dec 22) Fixed: Resume/Start New Game was pulling in a class's entire team history**, not
+  just the teams meant for that session.
+- **(Dec 22) Added background autosave during gameplay** (previously only saved at game-end or on
+  a deliberate Save & Exit) and **local crash recovery for one-off game sessions that aren't tied
+  to a class.**
+- **(Dec 22) Bounty Board: the CPU opponent's answers now actually relate to the round being
+  played**, instead of occasionally revealing a sentence about a completely different grammar
+  point.
+- **(Dec 22) Castle & Race Track: speaking-task prompts were quietly showing up about twice as
+  often as everything else** in the question pool — fixed.
+- **(Dec 21) New stripped-down teacher phone home screen**: classes, join requests, lessons,
+  profile, and plan, with a one-tap "Share this lesson" button.
+- **(Dec 21) The phone sign-in flow now asks "teacher or student?"** instead of assuming everyone
+  joining is a student.
+- **(Dec 21) Minefield: fixed a stray "Teacher judges" button, an overlapping explosion
+  animation, and a bug where the CPU's move could register twice.**
+- **(Dec 18) Spy Among Us: in a 2-team game, every screen now gets the same spy topic**, closing
+  a gap where the teacher's own join screen could show something different.
+- **(Dec 18) The Practice page no longer crashes if its question-bank download fails** — it
+  degrades gracefully instead.
+- **(Dec 17) Bounty Board recap screen overhaul**: the teacher can now write in the *correct*
+  version of a wrong sentence for the class to see, and the recap shows the CPU's actual answer
+  instead of ever mislabeling a student's wrong sentence as the CPU's fix.
+- **(Dec 17) Word Whack now has one shared turn clock** that starts correctly regardless of
+  whether players join from a class check-in phone or the main screen.
+- **(Dec 16) Student accounts, part 1**: a dedicated student landing/home page with 15 earnable
+  badges, a weekly goal (replacing the old daily streak), coins, and a mascot wardrobe (hats/
+  glasses) that saves to the student's account.
+- **(Dec 16) Teachers can now see exactly what a student sees** — a read-only "preview as student"
+  view, plus an admin-only view of any real student's home page for support purposes.
+- **(Dec 16) Class coverage tracking**: games/lesson-plans starting now record which class they
+  covered, retry if the save fails, and let a teacher assign an unlinked session to a class after
+  the fact. Students see a "your class covered" card reflecting it.
+- **(Dec 16) Teacher-set optional topic suggestions**: teachers can flag extra topics per class;
+  students see them as a skippable suggestion card, teachers only see aggregate counts (no
+  per-student tracking).
+- **(Dec 16) Learn pages redesign**: menu bar, breadcrumb trail, related-lesson links, prev/next
+  navigation, a "play this as a game" shortcut, and search.
+- **(Dec 16) Promo codes are now redeemed atomically**, with an attempt limit and a hard one-use-
+  per-user rule enforced on the database side (previously more exploitable).
+- **(Dec 11) Added the EdTech Index badge to the public homepage.**
+- **(Dec 7) Rocket Fuel: teachers get a shared Pause button** usable from the main screen.
+- **(Dec 7) Hot Potato: fixed a prompt that handed its own answer away**, and swept the rest of
+  the topic for the same issue.
+- **(Dec 7) Order Up: "finish judging the current order first" is now always visible**, not just
+  on hover — much clearer on touch devices.
+- **(Dec 7) Bounty Board: added a teacher escape hatch** for when nobody in the room can fix a
+  bounty.
+- **(Dec 3) Fixed a Word Relay bug where two phones tapping "next" near-simultaneously could skip
+  a player in the asking order**, plus a word-bank toggle that reset incorrectly on team switch
+  and inverted CPU difficulty.
+- **(Dec 1) Fixed a Minefield grid and a Hot Potato hint** that were showing broken/incomplete
+  content for two topics.
+
+### Internal / content-quality work (not for customer emails)
+
+- Word Whack: conservative pass trimming 31 "choose correct grammar" items where a second clause
+  was purely decorative (didn't affect which multiple-choice option was correct).
+- Spy Among Us: unified round-label naming conventions across 24 topics; also caught and fixed a
+  vocabulary-register mismatch in `media_misinformation` that was giving listeners a non-grammar
+  "tell" for spotting the spy.
+- Vault Heist: built and ran a heuristic flagger for fragment/answer word-order mismatches across
+  all rewrite-sentence content; all ~485 flagged items turned out to be false positives (legitimate
+  advanced grammar), confirming the content is clean so far — a fully exhaustive manual sweep is
+  still pending.
+- Various single-item content corrections from the feedback table (wording fixes, answer-key
+  corrections, a stale explanation rewritten in plainer language) — see `public.feedback` admin
+  notes for specifics on any individual item.
+- SEO technical fixes from the Ahrefs site audit (meta tags, crawlability — not visible to users
+  as a "feature").
