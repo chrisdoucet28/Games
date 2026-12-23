@@ -27,6 +27,17 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) A new Students page.** The Students button on the home page gives each class a code and
+  shows its student list, with three steps for adding students.
+- **(Dec 23) Every game is easier to start.** All 17 games open with three short steps in simple
+  English and clear choices. Word Relay and Hot Seat now show every way to play in one question, and
+  you can switch between your screen and students' phones without losing the choice.
+- **(Dec 23) A yellow "?" help button** on the home page, Choose a Game and every game. It explains
+  what's on that page, right on the page.
+- **(Dec 23) Choose a Game: clearer buttons.** Change topics, Edit teams, Reset scores and Save teams
+  are all visible, and Surprise Me sits with the filter it follows.
+- **(Dec 23) "What's new" popup and a first-time tour.** The popup comes back on the 5th of each month;
+  new teachers get a short tour of the home page instead.
 - **(Dec 23) New A2 grammar topic: Making Plans (Present Continuous).** Talking about arranged
   plans and weekends, turning down invitations, and getting the word order right. Comes with a
   lesson, a word-order diagram, a lesson plan, a listening and all the games. The other present
