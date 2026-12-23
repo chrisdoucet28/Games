@@ -4,6 +4,7 @@ import type { GameProps, Team } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { GameSteps, GameChoice, type StartColors } from "../shared/GameStart";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -183,6 +184,8 @@ function validateAuctionSnapshot(raw: unknown, questionCount: number): AuctionSn
   if (!s.auctionBank || typeof s.auctionBank !== "object") return undefined;
   return { qi: s.qi, auctionBank: s.auctionBank, roundsWon: s.roundsWon ?? {} };
 }
+
+const START_COLORS: StartColors = { accent: "#FCD34D", text: "#FFFFFF", muted: "#DDD6FE", panel: "rgba(255,255,255,0.09)", selected: "rgba(253,224,71,0.18)", border: "rgba(255,255,255,0.22)" };
 
 export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const AUCTION_START = 200;
@@ -535,19 +538,18 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       <AmbientBackdrop />
       {STYLE_TAG}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ position: "relative", background: "linear-gradient(160deg,#3B0764,#1E1033)", border: "2px solid #FCD34D66", borderRadius: "20px", padding: "28px 24px", marginBottom: "10px", color: "white", maxWidth: "520px", margin: "0 auto 10px", boxShadow: "0 0 50px rgba(124,58,237,0.45)", overflow: "hidden" }}>
-          <div style={{ position: "absolute", top: "-70px", left: "50%", transform: "translateX(-50%)", width: "280px", height: "220px", background: "radial-gradient(ellipse at 50% 0%,rgba(253,224,71,0.28),transparent 70%)", animation: "spotlightPulse 3s ease-in-out infinite" }} />
-          <div style={{ position: "relative", marginBottom: "10px" }}><Icon name="hammer" size={36} /></div>
-          <div style={{ position: "relative", fontWeight: "900", fontSize: "20px", marginBottom: "10px", color: "#FCD34D" }}>Sentence Auction</div>
-          <div style={{ position: "relative", fontSize: "15px", lineHeight: 1.7, opacity: 0.95 }}>
-            A sentence goes up for auction — <strong style={{ color: "#FCD34D" }}>correct or incorrect?</strong> Secretly pick your verdict and <strong style={{ color: "#FCD34D" }}>bet points</strong> on it.<br />
-            Win and keep the points, lose and they're gone! Go <strong style={{ color: "#FB923C" }}>All In</strong> for big risk, or bet the <strong>25pt minimum</strong> to stay safe.
-          </div>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "12px", fontWeight: "900", fontSize: "30px", color: "#FCD34D", margin: "6px 0 16px" }}>
+          <Icon name="hammer" size={34} /> Sentence Auction
         </div>
+        <GameSteps colors={START_COLORS} steps={[
+          { title: "Read", body: "A sentence appears. Is it correct English?" },
+          { title: "Bet", body: "Each team picks TRUE or FALSE and bets points on it." },
+          { title: "Reveal", body: "Right answer: win the bet. Wrong answer: lose it." },
+        ]} />
+        <p style={{ margin: "14px auto 16px", fontSize: "15px", color: "#DDD6FE", fontWeight: "600" }}>
+          Every team starts with <strong style={{ color: "#FCD34D" }}>200 points</strong> to bet. What's left at the end is added to their score.
+        </p>
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
-        <div style={{ marginTop: "24px", marginBottom: "20px", fontSize: "14px", color: "#C4B5FD", fontWeight: "600" }}>
-          Each team gets a <strong style={{ color: "#FCD34D" }}>200 pt auction bank</strong> — separate from your score. Bet wisely — your final bank total adds to your score!
-        </div>
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           {teams.map(t => (
             <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "8px", background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "8px 18px 8px 10px", fontWeight: "800", fontSize: "14px", color: "white" }}>
@@ -562,25 +564,14 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
         {introStep === "setup" && (
-          <div style={{ marginBottom: "20px" }}>
-            <div style={{ fontSize: "13px", color: "#C4B5FD", fontWeight: "700", marginBottom: "10px" }}>How will teams place their bets?</div>
-            <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-              <button onClick={handlePickScreenMode} style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${inputMode === "screen" ? "#FCD34D" : "rgba(255,255,255,0.2)"}`,
-                background: inputMode === "screen" ? "rgba(253,224,71,0.15)" : "rgba(255,255,255,0.05)",
-                color: inputMode === "screen" ? "#FCD34D" : "#C4B5FD",
-                display: "inline-flex", alignItems: "center", gap: "6px",
-              }}><Icon name="screen" size={14} /> Play on Screen</button>
-              <button data-help="auction-phones" onClick={handlePickPhoneMode} style={{
-                padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-                border: `2px solid ${inputMode === "phone" ? "#FCD34D" : "rgba(255,255,255,0.2)"}`,
-                background: inputMode === "phone" ? "rgba(253,224,71,0.15)" : "rgba(255,255,255,0.05)",
-                color: inputMode === "phone" ? "#FCD34D" : "#C4B5FD",
-                display: "inline-flex", alignItems: "center", gap: "6px",
-              }}><Icon name="phone" size={14} /> Play on Phones</button>
-            </div>
-          </div>
+          <GameChoice
+            question="Where will teams bet?" colors={START_COLORS} helpId="auction-phones"
+            value={inputMode} onChange={mode => (mode === "phone" ? handlePickPhoneMode() : handlePickScreenMode())}
+            choices={[
+              { id: "screen", icon: "screen", title: "On this screen", body: "You tap in each team's bet." },
+              { id: "phone", icon: "phone", title: "On their phones", body: "Teams scan a code and bet in secret. No account needed." },
+            ]}
+          />
         )}
 
         {introStep === "qr" && sessionCode && (() => {
@@ -600,18 +591,14 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         </>
 
         {/* Correction Mode is the teacher's own independent choice, same as the picker above. */}
-        <div style={{ marginBottom: "20px" }}>
-          <button data-help="auction-correction" onClick={() => setCorrectionMode(on => !on)} style={{
-            padding: "10px 20px", borderRadius: "12px", fontWeight: "800", fontSize: "14px", cursor: "pointer",
-            border: `2px solid ${correctionMode ? "#FCD34D" : "rgba(255,255,255,0.2)"}`,
-            background: correctionMode ? "rgba(253,224,71,0.15)" : "rgba(255,255,255,0.05)",
-            color: correctionMode ? "#FCD34D" : "#C4B5FD",
-            display: "inline-flex", alignItems: "center", gap: "6px",
-          }}><Icon name={correctionMode ? "check" : "pencil"} size={14} /> Correction Mode {correctionMode ? "ON" : "OFF"}</button>
-          <div style={{ fontSize: "12px", color: "#9CA3AF", marginTop: "6px", maxWidth: "440px", marginLeft: "auto", marginRight: "auto" }}>
-            When on, a REJECTED sentence isn't just explained — everyone writes the corrected version first, for you to check before moving to the next lot.
-          </div>
-        </div>
+        <GameChoice
+          question="When a sentence is wrong, what happens?" colors={START_COLORS} helpId="auction-correction"
+          value={correctionMode ? "correct" : "explain"} onChange={id => setCorrectionMode(id === "correct")}
+          choices={[
+            { id: "explain", icon: "chat", title: "Just explain it", body: "Faster. The explanation shows, then you move on." },
+            { id: "correct", icon: "pencil", title: "Teams correct it", body: "Teams write the correct sentence to win their bet. You judge it." },
+          ]}
+        />
 
         <button onClick={() => setPhase("betting")} className="auction-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#F7C948", color: "#150F00", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
           <Icon name="hammer" size={20} /> Start the Auction!

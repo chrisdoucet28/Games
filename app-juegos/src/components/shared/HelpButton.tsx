@@ -1,50 +1,105 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SCREEN_HELP, type HelpItem } from "../../data/screenHelp";
 import { Icon } from "./Icon";
 
-// The "?" on a teacher screen: lists only what THIS screen can do (data/screenHelp.ts), and "Show me"
-// points at the real control. Renders nothing for a screen with no help written yet. Sits just above
-// the Feedback button, in the same spot in-game, so it never moves between screens.
+// The "?" on a teacher screen. It explains the page ON the page: everything worth knowing about gets
+// a yellow outline, and a small box beside each one says what it does. Next/Back walk through them, or
+// the teacher taps any outlined thing to jump to it. (A first version was a side panel listing the
+// features; the owner found it off to the side and counterproductive, 2026-12-23.)
+// Text comes from data/screenHelp.ts. Renders nothing for a screen with no help written yet.
 const INK = "#0C1E3D";
 const YELLOW = "#FACC15";
 const FONT = "'Segoe UI',system-ui,sans-serif";
+const NAV = { borderRadius: 10, padding: "9px 16px", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } as const;
 
 const findTarget = (id?: string) => (id ? document.querySelector<HTMLElement>(`[data-help="${id}"]`) : null);
 
-function Highlight({ item, onDone }: { item: HelpItem; onDone: () => void }) {
-  const [rect, setRect] = useState<DOMRect | null>(null);
-  const onDoneRef = useRef(onDone);
-  useEffect(() => { onDoneRef.current = onDone; });
+type Box = { top: number; left: number; width: number; height: number };
 
+function PageGuide({ title, items, onClose }: { title: string; items: HelpItem[]; onClose: () => void }) {
+  const [index, setIndex] = useState(0);
+  const [boxes, setBoxes] = useState<(Box | null)[]>([]);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const item = items[index];
+  const last = index === items.length - 1;
+
+  // Follows every control each frame, so the outlines stay on them while the page scrolls or shifts.
   useEffect(() => {
-    const el = findTarget(item.target);
-    if (!el) { onDoneRef.current(); return; }
-    el.scrollIntoView({ block: "center" });
-    // Follows the control every frame, so the ring stays on it if the page scrolls or shifts.
     let frame = 0;
+    let previous = "";
     const track = () => {
-      if (!el.isConnected) { onDoneRef.current(); return; }
-      const next = el.getBoundingClientRect();
-      setRect(prev => prev && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height ? prev : next);
+      const next = items.map(i => {
+        const el = findTarget(i.target);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top, left: r.left, width: r.width, height: r.height };
+      });
+      const key = JSON.stringify(next);
+      if (key !== previous) { previous = key; setBoxes(next); }
       frame = requestAnimationFrame(track);
     };
     track();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onDoneRef.current(); };
-    window.addEventListener("keydown", onKey);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("keydown", onKey); };
-  }, [item.target]);
+    return () => cancelAnimationFrame(frame);
+  }, [items]);
 
-  if (!rect) return null;
-  const width = Math.min(300, window.innerWidth - 24);
-  const left = Math.max(12, Math.min(rect.left + rect.width / 2 - width / 2, window.innerWidth - width - 12));
-  const below = rect.bottom + 190 < window.innerHeight;
+  // Only scrolls when the control or its explanation wouldn't fit on screen, so the page doesn't jump around.
+  useEffect(() => {
+    const el = findTarget(item.target);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 70 || r.bottom > window.innerHeight - 230) el.scrollIntoView({ block: "center" });
+    }
+    nextRef.current?.focus({ preventScroll: true });
+  }, [item.target, index]);
+
+  const step = useCallback((by: number) => setIndex(i => Math.max(0, Math.min(items.length - 1, i + by))), [items.length]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "ArrowLeft") step(-1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, step]);
+
+  const box = boxes[index] ?? null;
+  const width = Math.min(340, window.innerWidth - 24);
+  const below = !!box && box.top + box.height + 220 < window.innerHeight;
+  const bubblePosition = !box
+    ? { top: "50%", left: "50%", transform: "translate(-50%,-50%)" }
+    : {
+        left: Math.max(12, Math.min(box.left + box.width / 2 - width / 2, window.innerWidth - width - 12)),
+        ...(below ? { top: box.top + box.height + 18 } : { bottom: Math.max(12, window.innerHeight - box.top + 18) }),
+      };
+
   return (
-    <div onClick={onDone} style={{ position: "fixed", inset: 0, zIndex: 2100, fontFamily: FONT }}>
-      <div style={{ position: "fixed", top: rect.top - 7, left: rect.left - 7, width: rect.width + 14, height: rect.height + 14, boxSizing: "border-box", border: `4px solid ${YELLOW}`, borderRadius: 18, boxShadow: "0 0 0 9999px rgba(8,15,35,0.62)" }} />
-      <div role="status" style={{ position: "fixed", left, width, boxSizing: "border-box", ...(below ? { top: rect.bottom + 18 } : { bottom: Math.max(12, window.innerHeight - rect.top + 18) }), background: "white", border: `3px solid ${INK}`, borderRadius: 14, padding: "12px 14px", textAlign: "left" }}>
-        <div style={{ fontWeight: 900, fontSize: 16, color: INK }}>{item.name}</div>
-        <div style={{ fontSize: 14, color: "#374151", lineHeight: 1.45, margin: "4px 0 10px" }}>{item.body}</div>
-        <button type="button" autoFocus onClick={onDone} style={{ background: INK, color: "white", border: "none", borderRadius: 9, padding: "8px 16px", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Got it</button>
+    <div className="cc-no-print" role="dialog" aria-modal="true" aria-label={`Help: ${title}`} onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 2100, fontFamily: FONT, overflow: "hidden", background: box ? "transparent" : "rgba(8,15,35,0.62)" }}>
+      {box && (
+        <div style={{ position: "fixed", top: box.top - 7, left: box.left - 7, width: box.width + 14, height: box.height + 14, boxSizing: "border-box", border: `4px solid ${YELLOW}`, borderRadius: 18, boxShadow: "0 0 0 9999px rgba(8,15,35,0.62)" }} />
+      )}
+      {boxes.map((b, i) => b && i !== index && (
+        <button
+          key={items[i].name} type="button" aria-label={`Explain: ${items[i].name}`}
+          onClick={e => { e.stopPropagation(); setIndex(i); }}
+          style={{ position: "fixed", top: b.top - 4, left: b.left - 4, width: b.width + 8, height: b.height + 8, boxSizing: "border-box", border: `2px solid ${YELLOW}`, borderRadius: 16, background: "transparent", cursor: "help", padding: 0 }}
+        />
+      ))}
+      <div onClick={e => e.stopPropagation()} style={{ position: "fixed", width, boxSizing: "border-box", ...bubblePosition, background: "white", border: `3px solid ${INK}`, borderRadius: 16, padding: "14px 16px", textAlign: "left" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+          <div aria-live="polite">
+            <div style={{ fontWeight: 900, fontSize: 18, color: INK }}>{item.name}</div>
+            <div style={{ fontSize: 15, color: "#374151", lineHeight: 1.45, margin: "4px 0 14px" }}>{item.body}{!box && item.where ? ` ${item.where}` : ""}</div>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close help" style={{ background: "#F3F4F6", border: "none", borderRadius: 9, padding: 8, color: INK, cursor: "pointer", display: "flex", flexShrink: 0 }}><Icon name="close" size={14} /></button>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: "#4B5563" }}>{index + 1} of {items.length}</span>
+          <span style={{ display: "flex", gap: 8 }}>
+            {index > 0 && <button type="button" onClick={() => step(-1)} style={{ ...NAV, background: "white", color: INK, border: `2px solid ${INK}` }}>Back</button>}
+            <button ref={nextRef} type="button" onClick={() => (last ? onClose() : step(1))} style={{ ...NAV, background: INK, color: "white", border: `2px solid ${INK}` }}>{last ? "Done" : "Next"}</button>
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -53,15 +108,7 @@ function Highlight({ item, onDone }: { item: HelpItem; onDone: () => void }) {
 export function HelpButton({ screenId }: { screenId: string }) {
   const help = SCREEN_HELP[screenId];
   const [open, setOpen] = useState(false);
-  const [showing, setShowing] = useState<HelpItem | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
+  const close = useCallback(() => setOpen(false), []);
   if (!help) return null;
 
   return (
@@ -71,38 +118,7 @@ export function HelpButton({ screenId }: { screenId: string }) {
         className="cc-no-print"
         style={{ position: "fixed", left: 16, bottom: 64, zIndex: 1500, width: 48, height: 48, borderRadius: "50%", background: YELLOW, color: INK, border: `3px solid ${INK}`, boxShadow: `3px 3px 0 ${INK}`, fontSize: 24, fontWeight: 900, lineHeight: 1, cursor: "pointer", fontFamily: FONT }}
       >?</button>
-
-      {open && (
-        <div className="cc-no-print" onClick={() => setOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 2000, background: "rgba(8,15,35,0.45)", fontFamily: FONT }}>
-          <div
-            role="dialog" aria-modal="true" aria-label={`Help: ${help.title}`} onClick={e => e.stopPropagation()}
-            style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "min(400px,100%)", boxSizing: "border-box", background: "white", overflowY: "auto", padding: "20px 20px 28px", textAlign: "left", borderRight: `3px solid ${INK}` }}
-          >
-            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, marginBottom: 8 }}>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: "#4B5563" }}>What you can do here</div>
-                <h2 style={{ margin: "2px 0 0", fontSize: 22, fontWeight: 900, color: INK }}>{help.title}</h2>
-              </div>
-              <button type="button" autoFocus onClick={() => setOpen(false)} aria-label="Close help" style={{ background: "#F3F4F6", border: "none", borderRadius: 10, padding: 10, color: INK, cursor: "pointer", display: "flex" }}><Icon name="close" size={16} /></button>
-            </div>
-            {help.items.map(item => {
-              const visible = !!findTarget(item.target);
-              return (
-                <div key={item.name} style={{ padding: "13px 0", borderTop: "1px solid #E5E7EB" }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                    <div style={{ fontWeight: 800, fontSize: 16, color: INK }}>{item.name}</div>
-                    {visible && (
-                      <button type="button" onClick={() => { setOpen(false); setShowing(item); }} aria-label={`Show me: ${item.name}`} style={{ flexShrink: 0, background: "white", color: INK, border: `2px solid ${INK}`, borderRadius: 9, padding: "5px 11px", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>Show me</button>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 14.5, color: "#374151", lineHeight: 1.5, marginTop: 3 }}>{item.body}{!visible && item.where ? ` ${item.where}` : ""}</div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {showing && <Highlight item={showing} onDone={() => setShowing(null)} />}
+      {open && <PageGuide title={help.title} items={help.items} onClose={close} />}
     </>
   );
 }

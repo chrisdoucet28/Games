@@ -448,12 +448,16 @@ handout) with no guarantee they've seen any other specific lesson first.
   "Article page missing machine-readable dates" on all 140 lessons.
 - **About page text lives in `src/data/ourStory.ts`**, shared by `OurStoryScreen.tsx` and the static
   copy `scripts/prerender.ts` writes for Google. Edit the story there, not in the screen.
-- **"?" help on teacher screens**: `components/shared/HelpButton.tsx` lists only what the current screen
-  can do, from `data/screenHelp.ts`, and "Show me" highlights the real control through its
-  `data-help="..."` attribute. Whenever a teacher-facing feature is added, renamed, moved or removed,
-  update its entry (and attribute) in the same change. Never put a feature teachers need behind a
-  hover-only `title` tooltip, a pale grey button or an unlabeled menu: teachers told us they never
-  found those (2026-12).
+- **"?" help on teacher screens**: `components/shared/HelpButton.tsx` explains the current screen on
+  the screen itself: it outlines the real controls (found by their `data-help="..."` attribute) and
+  walks through them with a small box beside each one. Text lives in `data/screenHelp.ts`. Never turn
+  it back into a side panel or list; the owner rejected that. Whenever a teacher-facing feature is
+  added, renamed, moved or removed, update its entry (and attribute) in the same change. Never put a
+  feature teachers need behind a hover-only `title` tooltip, a pale grey button or an unlabeled menu:
+  teachers told us they never found those (2026-12).
+- **Game start pages**: build them from `components/shared/GameStart.tsx`: `GameSteps` (2-4 short
+  numbered steps, not a paragraph) and `GameChoice` (a plain question with choices that say what they
+  do, never an ON/OFF switch explained in small grey text). Each game passes its own colors.
 
 ## Git workflow (multiple concurrent focus areas)
 

@@ -2,9 +2,9 @@
 // screen, one plain sentence each. When a feature is added, renamed, moved or removed, update its
 // entry here in the same change, or the help will be wrong.
 //
-// `target` matches a data-help="..." attribute on the real control, which "Show me" scrolls to and
+// `target` matches a data-help="..." attribute on the real control, which the guide scrolls to and
 // highlights. If the control isn't on the page right now (e.g. an option from a game's start page,
-// mid-game), the item shows `where` instead of a "Show me" that would do nothing.
+// mid-game), the explanation shows in the middle of the screen with `where` added.
 export type HelpItem = { name: string; body: string; target?: string; where?: string };
 export type ScreenHelp = { title: string; items: HelpItem[] };
 
@@ -31,8 +31,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   "game:auction": {
     title: "Sentence Auction",
     items: [
-      { name: "Correction Mode", body: "When a sentence is wrong, teams also have to correct it to win their bet. You decide if the correction is right.", target: "auction-correction", where: "Choose this on the game's start page." },
-      { name: "Play on Phones", body: "Teams bet secretly on their own phones by scanning a code. No account needed.", target: "auction-phones", where: "Choose this on the game's start page." },
+      { name: "When a sentence is wrong", body: "Move on after the explanation, or make teams write the correct sentence to win their bet. You decide if they got it right.", target: "auction-correction", where: "Choose this on the game's start page." },
+      { name: "Screen or phones", body: "Teams bet on your screen, or on their own phones by scanning a code. No account needed.", target: "auction-phones", where: "Choose this on the game's start page." },
       { name: "Auction bank", body: "Each team bets from its own 200 points. What's left at the end is added to their score." },
       { name: "Bankrupt teams", body: "A team with no points sits out one round, then comes back with 25." },
       ...TOP_BAR,
