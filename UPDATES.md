@@ -27,6 +27,9 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) Topics are added to a class by themselves.** Play first and save your teams to a class
+  afterwards, and the topics you played are marked as covered. The "Was this game for one of your
+  classes?" box after a game is gone.
 - **(Dec 23) A new Students page.** The Students button on the home page gives each class a code and
   shows its student list, with three steps for adding students.
 - **(Dec 23) Every game is easier to start.** All 17 games open with three short steps in simple

@@ -39,7 +39,6 @@ import { FloatingMascots, GameShowcase, HowItWorks, StatBand, EdTechBadge } from
 import { MascotIcon } from "./components/shared/MascotArt";
 import { saveProgress, clearProgress, listClasses, createClass, upsertTeamRoster, deleteFromTeamRoster, saveTeams, getClass } from "./lib/classes";
 import { recordClassCoverage, flushPendingCoverage, recordClassGame } from "./lib/classMembership";
-import { ClassCoverageAssign } from "./components/shared/ClassCoverageAssign";
 import { isPaidStatus } from "./lib/subscription";
 import { playSound, isSoundEnabled, setSoundEnabled, onSoundEnabledChange } from "./lib/sounds";
 import { isMusicEnabled, setMusicEnabled, onMusicEnabledChange } from "./lib/music";
@@ -323,6 +322,15 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // linked opens showSavePicker so the teacher can pick/create one on the spot instead of losing
   // the save entirely.
   const [activeClassId, setActiveClassId] = useState<string | null>(null);
+  // Topics played so far with no class attached. When these teams are later saved to a class, the
+  // topics are added to it quietly (see addPlayedTopicsTo). Emptied when the teams stop being the
+  // same group: another class is opened, or the teams are reset.
+  const playedWithoutClassRef = useRef(new Set<string>());
+  const addPlayedTopicsTo = (classId: string) => {
+    const topics = [...playedWithoutClassRef.current];
+    playedWithoutClassRef.current.clear();
+    if (topics.length > 0) void recordClassCoverage(classId, topics);
+  };
   // Display-only companion to activeClassId — team-setup's Saved Teams panel names which class is
   // linked (not just an "Autosaved" pill with no context), so a teacher can actually tell whether
   // they're still on last period's class before naming new teams into it. Kept in sync everywhere
@@ -554,6 +562,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // index-based color/name pairing (Team Red = slot 0, Team Blue = slot 1, ...). Resets both the
   // setup-screen editing state and the live `teams` array so it works from either screen.
   const resetTeamsToNormal = () => {
+    playedWithoutClassRef.current.clear();
     setTeamNames(DEFAULT_TEAM_NAMES.slice());
     setTeamColors([0, 1, 2, 3, 4]);
     setTeamMascots([null, null, null, null, null]);
@@ -777,6 +786,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   const saveTeamsToClass = (classId: string | null = activeClassId) => {
     if (!classId) return;
     setActiveClassId(classId);
+    addPlayedTopicsTo(classId);
     setTeamsSaveStatus("saving");
     Promise.all([
       saveTeams(classId, teams),
@@ -895,6 +905,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // "Start New Game" from My Classes — brings the class's persistent roster/scores into the
   // normal setup flow, same as if the teacher had typed those names in themselves.
   const startWithClass = (cls: SavedClass) => {
+    playedWithoutClassRef.current.clear();
     setActiveClassId(cls.id);
     setActiveClassName(cls.name);
     // Pre-selects step 1 of Game Setup with this class's own level, so a teacher who already told
@@ -919,6 +930,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // "Resume" from My Classes — skips setup/game-select entirely and drops straight back into
   // the exact game, teams, topics, and question pool that were in play when it was saved.
   const resumeClass = (cls: SavedClass) => {
+    playedWithoutClassRef.current.clear();
     setActiveClassId(cls.id);
     setActiveClassName(cls.name);
     // Same fix as hydrateTeamsFromClass above: `cls.teams` is the class's whole history, not just
@@ -957,6 +969,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // Same idea as resumeClass above, but for the local-only unlinked-session snapshot (see
   // unsavedSessionCandidate's own comment) — no class row to re-link, just the raw game state.
   const resumeUnsavedSession = (snap: UnsavedSession) => {
+    playedWithoutClassRef.current.clear();
     setActiveClassId(null);
     setActiveClassName(null);
     setTeams(snap.teams);
@@ -1000,6 +1013,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         minefieldGridData,
         gameState: serializeStateRef.current?.() ?? null,
       });
+      addPlayedTopicsTo(classId);
       upsertTeamRoster(classId, teams).then(({ roster }) => setTeamRoster(roster)).catch(() => {});
       // This session is now class-linked, so the Supabase-backed autosave above takes over --
       // the local unlinked-session snapshot would otherwise sit there offering to "restore" a
@@ -1094,6 +1108,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     const action = pendingSaveAction;
     setPendingSaveAction(null);
     if (action === "link") {
+      playedWithoutClassRef.current.clear();
       // Switching to a different class mid-sitting — any check-in still active is for the OLD
       // class and must not keep broadcasting under its old code (a teacher switching classes has
       // to explicitly re-click "Start Class Check-In" for the new one).
@@ -1657,11 +1672,15 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // a game that is saved and resumed later, abandoned when class ends, or closed with the tab still
   // means the class worked on that topic. Re-recording the same topic is a harmless no-op.
   useEffect(() => {
-    if (screen === "game" && activeClassId && selectedTopics.length > 0) void recordClassCoverage(activeClassId, selectedTopics);
+    if (screen !== "game") return;
+    if (!activeClassId) selectedTopics.forEach(id => playedWithoutClassRef.current.add(id));
+    else if (selectedTopics.length > 0) void recordClassCoverage(activeClassId, selectedTopics);
   }, [screen, activeClassId, selectedTopics]);
   // Same for a Lesson Plan taught to a class.
   useEffect(() => {
-    if (screen === "lessonplan-play" && activeClassId && pendingLessonTopicId) void recordClassCoverage(activeClassId, [pendingLessonTopicId]);
+    if (screen !== "lessonplan-play" || !pendingLessonTopicId) return;
+    if (!activeClassId) playedWithoutClassRef.current.add(pendingLessonTopicId);
+    else void recordClassCoverage(activeClassId, [pendingLessonTopicId]);
   }, [screen, activeClassId, pendingLessonTopicId]);
 
   // Background autosave while a class-linked game is actually being played. Before this, scores
@@ -2744,7 +2763,6 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <h1 style={{ fontSize: "clamp(24px,5vw,40px)", fontWeight: "900", margin: "0 0 8px", fontFamily: theme.headingFont }}>Game Over!</h1>
         <p style={{ color: theme.accent[1], fontSize: "18px", marginBottom: "28px" }}>{headline} 🎉</p>
 
-        {!activeClassId && !isAnonymous && <ClassCoverageAssign topicIds={selectedTopics} />}
         <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: "20px", padding: "24px", maxWidth: "600px", margin: "0 auto 24px" }}>
           {finalRanking.map(({ item: t, rank, value }, i) => (
             <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "12px 0", borderBottom: i < finalRanking.length - 1 ? "1px solid rgba(255,255,255,0.1)" : "none" }}>
@@ -2773,7 +2791,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             visual weight (plain text, not a filled button) since it's the "leave" action, not a
             "keep going" one. */}
         <button
-          onClick={() => { if (classSessionCode) closeClassSession(); setActiveClassId(null); setActiveClassName(null); setScreen("welcome"); }}
+          onClick={() => { if (classSessionCode) closeClassSession(); playedWithoutClassRef.current.clear(); setActiveClassId(null); setActiveClassName(null); setScreen("welcome"); }}
           style={{ background: "none", border: "none", color: "rgba(255,255,255,0.65)", fontWeight: "700", fontSize: "13px", cursor: "pointer", marginTop: "18px", textDecoration: "underline" }}
         >Done with this class — back to Home</button>
         <FeedbackButton />
