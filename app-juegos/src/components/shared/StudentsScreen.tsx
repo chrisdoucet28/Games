@@ -48,7 +48,7 @@ export function StudentsScreen({ onBack, onOpenClasses, theme, role }: Props) {
           </p>
         </div>
 
-        <ol style={{ listStyle: "none", margin: "0 0 24px", padding: 0, ...centeredRow(10) }}>
+        <ol data-help="students-steps" style={{ listStyle: "none", margin: "0 0 24px", padding: 0, ...centeredRow(10) }}>
           {STEPS.map((s, i) => (
             <li key={s.title} style={{ ...centeredCard(3, 170, 10), background: "white", borderRadius: "14px", padding: "14px", textAlign: "center" }}>
               <div style={{ width: 30, height: 30, margin: "0 auto 6px", borderRadius: "50%", background: theme.accentSolid, color: "white", fontWeight: 900, fontSize: "16px", display: "flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</div>
@@ -64,13 +64,13 @@ export function StudentsScreen({ onBack, onOpenClasses, theme, role }: Props) {
 
         {classes?.length === 0 && (
           <div style={{ textAlign: "center" }}>
-            <button onClick={onOpenClasses} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: 900, cursor: "pointer", fontFamily: theme.headingFont }}>Make your first class</button>
+            <button data-help="students-make" onClick={onOpenClasses} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: 900, cursor: "pointer", fontFamily: theme.headingFont }}>Make your first class</button>
           </div>
         )}
 
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {classes?.map(cls => (
-            <div key={cls.id} style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "16px 18px" }}>
+            <div key={cls.id} data-help="students-class" style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "16px 18px" }}>
               <div style={{ fontWeight: "900", fontSize: "18px", color: "#1E1B4B", fontFamily: theme.headingFont }}>{cls.name}</div>
               <ClassStudentsPanel classId={cls.id} theme={theme} label="Class code and students" />
             </div>

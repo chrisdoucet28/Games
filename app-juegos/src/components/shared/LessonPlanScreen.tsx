@@ -100,7 +100,7 @@ export function LessonPlanScreen({ onBack, theme, onOpenLearn, onSelectTopic }: 
           <p style={{ color: "#6B7280", marginTop: "8px" }}>
             Traditional, ~30-minute class activities for one topic — presentation, practice, and production, no game pressure. Covers every level, A1 to C1.
           </p>
-          <div style={{ display: "inline-flex", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "999px", padding: "4px", marginTop: "14px" }}>
+          <div data-help="learn-switch" style={{ display: "inline-flex", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "999px", padding: "4px", marginTop: "14px" }}>
             <button
               onClick={onOpenLearn}
               style={{ background: "none", border: "none", color: theme.accentSolid, borderRadius: "999px", padding: "8px 18px", fontWeight: "800", fontSize: "13px", fontFamily: theme.headingFont, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}
@@ -114,7 +114,7 @@ export function LessonPlanScreen({ onBack, theme, onOpenLearn, onSelectTopic }: 
         </div>
 
         {availableTopics.length > 0 && (
-          <div style={{ position: "relative", marginBottom: "20px" }}>
+          <div data-help="learn-search" style={{ position: "relative", marginBottom: "20px" }}>
             <Icon name="search" size={15} color="#9CA3AF" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
             <input
               type="text"
@@ -141,7 +141,7 @@ export function LessonPlanScreen({ onBack, theme, onOpenLearn, onSelectTopic }: 
         )}
 
         {availableTopics.length > 0 && (
-          <div style={{ display: "inline-flex", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "999px", padding: "4px", marginBottom: "20px" }}>
+          <div data-help="plans-order" style={{ display: "inline-flex", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "999px", padding: "4px", marginBottom: "20px" }}>
             <button
               onClick={() => setViewMode("type")}
               style={{ background: viewMode === "type" ? theme.accentSolid : "none", color: viewMode === "type" ? "white" : theme.accentSolid, border: "none", borderRadius: "999px", padding: "7px 16px", fontWeight: "800", fontSize: "13px", fontFamily: theme.headingFont, cursor: "pointer" }}
@@ -180,7 +180,7 @@ export function LessonPlanScreen({ onBack, theme, onOpenLearn, onSelectTopic }: 
                       .sort((a, b) => (a.meta.order ?? Number.MAX_SAFE_INTEGER) - (b.meta.order ?? Number.MAX_SAFE_INTEGER))
                       .map((t, i) => (
                         <button
-                          key={t.id} onClick={() => onSelectTopic(t.id)}
+                          key={t.id} data-help="plans-pick" onClick={() => onSelectTopic(t.id)}
                           style={{ textAlign: "left", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "12px", padding: "14px 16px", cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "flex-start", gap: "10px" }}
                         >
                           <span style={{ background: hexToRgba(theme.accentSolid, 0.12), color: theme.accentSolid, borderRadius: "50%", width: "22px", height: "22px", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: "11px", fontWeight: "800" }}>{i + 1}</span>
@@ -202,7 +202,7 @@ export function LessonPlanScreen({ onBack, theme, onOpenLearn, onSelectTopic }: 
                         .sort((a, b) => (a.meta.order ?? Number.MAX_SAFE_INTEGER) - (b.meta.order ?? Number.MAX_SAFE_INTEGER))
                         .map((t, i) => (
                           <button
-                            key={t.id} onClick={() => onSelectTopic(t.id)}
+                            key={t.id} data-help="plans-pick" onClick={() => onSelectTopic(t.id)}
                             style={{ textAlign: "left", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "12px", padding: "14px 16px", cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "flex-start", gap: "10px" }}
                           >
                             {t.meta.order != null && (
@@ -366,19 +366,19 @@ export function LessonPlanSlideshow({ topic, theme, teams, onBack, onPlayGameFor
             <Icon name="back" size={13} /> {slideIndex === 0 ? "Back" : "Previous"}
           </button>
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-            <span style={{ color: "#9CA3AF", fontSize: "12px", fontWeight: "700" }}>Step {slideIndex + 1} of {slides.length}</span>
+            <span data-help="lesson-step" style={{ color: "#374151", fontSize: "14px", fontWeight: "700" }}>Step {slideIndex + 1} of {slides.length}</span>
             {/* PrintableLessonPlan (below) renders the whole lesson regardless of slideIndex, so
                 this works identically from any step — not just the "done" screen's own print
                 button further down, which a teacher would otherwise have to click through the
                 entire lesson to reach. */}
-            <button onClick={() => window.print()} title="Print this lesson" style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px", padding: 0 }}>
+            <button data-help="lesson-print" onClick={() => window.print()} title="Print this lesson" style={{ background: "none", border: "none", color: "#374151", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, fontSize: "14px", display: "inline-flex", alignItems: "center", gap: "4px", padding: 0 }}>
               <Icon name="printer" size={12} /> Print
             </button>
             {/* Previous only steps back one slide at a time — with up to 20+ steps, leaving the
                 lesson mid-way otherwise means clicking it that many times. Skips straight to the
                 index regardless of progress; nothing here is saved, so there's nothing to lose. */}
             {slideIndex > 0 && (
-              <button onClick={onBack} style={{ background: "none", border: "none", color: "#9CA3AF", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, fontSize: "12px", display: "inline-flex", alignItems: "center", gap: "4px", padding: 0 }}>
+              <button data-help="lesson-exit" onClick={onBack} style={{ background: "none", border: "none", color: "#374151", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, fontSize: "14px", display: "inline-flex", alignItems: "center", gap: "4px", padding: 0 }}>
                 <Icon name="close" size={11} /> Exit
               </button>
             )}
@@ -462,7 +462,7 @@ export function LessonPlanSlideshow({ topic, theme, teams, onBack, onPlayGameFor
               <p style={{ color: "#6B7280", fontSize: "14px", marginBottom: "20px" }}>Print this as a worksheet, or head back to try another topic.</p>
               <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
                 {onPlayGameForTopic && (
-                  <button onClick={() => onPlayGameForTopic(topic.id)} style={nextBtnStyle}><Icon name="rocket" size={15} /> Play a Game on This Topic</button>
+                  <button data-help="lesson-game" onClick={() => onPlayGameForTopic(topic.id)} style={nextBtnStyle}><Icon name="rocket" size={15} /> Play a Game on This Topic</button>
                 )}
                 <button onClick={() => window.print()} style={nextBtnStyle}><Icon name="printer" size={15} /> Print this lesson</button>
                 <button onClick={onBack} style={{ background: "none", border: `2px solid ${theme.accentSolid}`, color: theme.accentSolid, borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont }}>Back to Lesson Plans</button>
@@ -773,7 +773,7 @@ function RealWorldReadingStep({ reading, theme, onDone, backRef, assignedTeams }
         <div style={headerStyle}><Icon name="books" size={14} /> Real-World Reading</div>
         <p style={{ textAlign: "center", color: "#6B7280", fontSize: "13px", marginBottom: "16px" }}>How should students experience this text? Choose before revealing it.</p>
         <div style={{ display: "flex", gap: "12px" }}>
-          <button onClick={() => setMode("reading")} style={modeBtnStyle}><Icon name="bookOpen" size={16} /><br />Reading<br /><span style={{ fontWeight: "600", fontSize: "11.5px", color: "#6B7280" }}>Text visible from the start</span></button>
+          <button data-help="lesson-reading" onClick={() => setMode("reading")} style={modeBtnStyle}><Icon name="bookOpen" size={16} /><br />Reading<br /><span style={{ fontWeight: "600", fontSize: "11.5px", color: "#6B7280" }}>Text visible from the start</span></button>
           <button onClick={() => setMode("listening")} style={modeBtnStyle}><Icon name="mic" size={16} /><br />Listening<br /><span style={{ fontWeight: "600", fontSize: "11.5px", color: "#6B7280" }}>Text hidden until after the questions</span></button>
         </div>
       </div>

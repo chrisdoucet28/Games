@@ -44,6 +44,96 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { name: "Settings", body: "Show or hide the class on the Leaderboard, or delete it.", target: "class-settings", where: "Make a class first to see this." },
     ],
   },
+  students: {
+    title: "Students",
+    items: [
+      { name: "How it works", body: "Student accounts are free and optional. Students never need one to play in class.", target: "students-steps" },
+      { name: "Your class", body: "Tap the link in this box to get the class code and see who has joined. You approve each student.", target: "students-class", where: "Make a class first to see this." },
+    ],
+  },
+  "topic-select": {
+    title: "Game Setup",
+    items: [
+      { name: "Level", body: "Shows only the topics for that level.", target: "topic-level" },
+      { name: "Type of topic", body: "Grammar, vocabulary, or real-world themes like food and travel.", target: "topic-focus" },
+      { name: "Search", body: "Looking for something? Type part of its name.", target: "topic-search" },
+      { name: "Pick your topics", body: "Tap one topic or several. If you pick several, the questions are mixed. Tap again to take one off.", target: "topic-pick" },
+      { name: "Select all", body: "Adds every topic in the list. Good for a big review.", target: "topic-all" },
+      { name: "Deselect all", body: "Clears your choices so you can start again.", target: "topic-clear" },
+      { name: "Continue", body: "Next you set up your teams, then choose a game.", target: "topic-go" },
+    ],
+  },
+  "lesson-plans": {
+    title: "Lesson Plans",
+    items: [
+      { name: "Pick a lesson", body: "Each one is about 30 minutes: you explain, students practice, then they speak. You set up your teams first.", target: "plans-pick" },
+      { name: "Search", body: "Looking for something? Type part of its name.", target: "learn-search" },
+      { name: "Two ways to sort", body: "By Type groups grammar, vocabulary and themes. Recommended Order shows what to teach first.", target: "plans-order" },
+      { name: "Learn", body: "Switch to the short lessons, which you can read or print on one topic at a time.", target: "learn-switch" },
+    ],
+  },
+  "lesson-play": {
+    title: "Lesson Plan",
+    items: [
+      { name: "One step at a time", body: "This shows how far you are. Tap Next or Continue to go on, and Previous to go back.", target: "lesson-step" },
+      { name: "Whose turn?", body: "With two or more teams, each question shows the team that answers it." },
+      { name: "Answers", body: "Answers stay hidden until you tap the button, so students can try first." },
+      { name: "Read or listen", body: "Near the end there is a short real-world text. When it has audio, you choose if students read it or listen first.", target: "lesson-reading" },
+      { name: "Finish with a game", body: "The last step can start a game on the same topic, with the same teams.", target: "lesson-game" },
+      { name: "Print", body: "Prints the whole lesson as a worksheet. You can do it from any step.", target: "lesson-print" },
+      { name: "Exit", body: "Goes back to the list of lessons. Your place isn't saved.", target: "lesson-exit", where: "It shows from step 2." },
+    ],
+  },
+  learn: {
+    title: "Learn",
+    items: [
+      { name: "Pick a lesson", body: "Every game topic has a short lesson. Open one to teach from your screen or to print.", target: "learn-pick" },
+      { name: "Search", body: "Looking for something? Type part of its name.", target: "learn-search" },
+      { name: "Lesson Plans", body: "Switch to full 30-minute lessons, with practice and speaking.", target: "learn-switch" },
+    ],
+  },
+  "learn-game": {
+    title: "This game's topics",
+    items: [
+      { name: "Your topics", body: "The short lessons for the topics you picked. Open one to go over it with your class.", target: "learn-pick" },
+      { name: "Print handouts", body: "Prints all of these lessons together, one after the other.", target: "learn-print-all" },
+    ],
+  },
+  "learn-lesson": {
+    title: "Lesson",
+    items: [
+      { name: "Print", body: "Makes a handout of this lesson for your students.", target: "learn-print" },
+      { name: "Start Lesson Plan", body: "Teaches this topic as a full lesson, with practice and speaking.", target: "learn-plan" },
+      { name: "See a mistake?", body: "Tell us here if something is wrong or could be better.", target: "learn-flag" },
+    ],
+  },
+  leaderboard: {
+    title: "Leaderboard",
+    items: [
+      { name: "Teams from every class", body: "Points from teams saved in a class show here. Only the team name, mascot and color appear.", target: "board-team" },
+      { name: "New start each semester", body: "The points here go back to zero every semester." },
+      { name: "Want to stay off it?", body: "Go to My Classes, open the class's Settings, and turn the Leaderboard off." },
+    ],
+  },
+  profile: {
+    title: "My Profile",
+    items: [
+      { name: "Colors", body: "Pick the colors for your ClassCade pages. The games keep their own look.", target: "profile-theme" },
+      { name: "Picture and logo", body: "Your logo appears on the handouts you print.", target: "profile-logo" },
+      { name: "Save", body: "Tap here to keep a new name or new colors.", target: "profile-save" },
+      { name: "Emails", body: "Turn our updates on or off. We write about once a month.", target: "profile-email" },
+    ],
+  },
+  results: {
+    title: "Results",
+    items: [
+      { name: "Points so far", body: "Points from every game add up here, so you can play more than one game in a lesson.", target: "results-points" },
+      { name: "Play Again", body: "Choose another game with the same topics. Teams keep their points.", target: "results-again" },
+      { name: "Review these topics", body: "Opens the short lessons for what you just played.", target: "results-review" },
+      { name: "New Lesson", body: "Pick different topics. Teams keep their points.", target: "results-new" },
+      { name: "Finished?", body: "Tap here before your next class comes in, so their game isn't saved to this one.", target: "results-done" },
+    ],
+  },
   "team-setup": {
     title: "Team Setup",
     items: [

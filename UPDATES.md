@@ -27,6 +27,8 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) The yellow "?" is on more pages.** Choosing topics, Lesson Plans, Learn, Students,
+  Leaderboard, My Profile and the results page now have it. Tap it and the page explains itself.
 - **(Dec 23) My Classes is easier to use.** Each class has three tabs: Play, Students and Progress.
   Deleting a class now asks first.
 - **(Dec 23) Clearer Team Setup.** The phone code explains what it does, and teams you add or rename

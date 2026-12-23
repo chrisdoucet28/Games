@@ -53,7 +53,7 @@ export function FlagLessonButton({ topicId, topicTitle, theme }: FlagLessonButto
     return (
       <button
         onClick={() => setStatus("expanded")}
-        title="Suggest a change to this lesson"
+        data-help="learn-flag" title="Suggest a change to this lesson"
         style={{
           background: "none", border: `2px solid ${theme.accentSolid}`, color: theme.accentSolid,
           borderRadius: "10px", padding: "8px 16px", cursor: "pointer", fontWeight: "700",

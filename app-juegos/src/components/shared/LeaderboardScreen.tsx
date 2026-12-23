@@ -48,6 +48,7 @@ export function LeaderboardScreen({ onBack, theme }: Props) {
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {ranked.map(({ item, rank, value }, i) => (
               <div
+                data-help={i === 0 ? "board-team" : undefined}
                 key={`${item.class_id}-${item.team_name}-${i}`}
                 style={{
                   display: "flex", alignItems: "center", gap: "12px", background: "white",

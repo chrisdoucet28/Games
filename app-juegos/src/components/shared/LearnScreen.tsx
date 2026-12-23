@@ -9,6 +9,7 @@ import { LessonContent } from "./LessonContent";
 import { Icon } from "./Icon";
 import { TopicDiagram } from "./diagrams/GrammarDiagram";
 import { WithHandoutFooter } from "./HandoutFooter";
+import { HelpButton } from "./HelpButton";
 
 type Props = {
   onBack: () => void;
@@ -23,6 +24,8 @@ type Props = {
   // Omitted on the game-scoped "Review these topics" view (filterTopicIds set) — jumping to the
   // full, unscoped index doesn't make sense from inside that flow.
   onOpenLessonPlanIndex?: () => void;
+  // The teacher "?" button. It lives in here because an open lesson and the list need different help.
+  showHelp?: boolean;
 };
 
 // Hides interactive chrome and reveals the ink-economical print block when the browser's
@@ -107,7 +110,7 @@ function PrintableLesson({ t, logoUrl }: { t: (typeof LESSON_TOPICS)[number]; lo
   );
 }
 
-export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, onOpenLessonPlanIndex }: Props) {
+export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, onOpenLessonPlanIndex, showHelp }: Props) {
   const visibleTopics = filterTopicIds ? LESSON_TOPICS.filter(t => filterTopicIds.includes(t.id)) : LESSON_TOPICS;
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -139,6 +142,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
               <Icon name="back" size={13} /> {filterTopicIds && visibleTopics.length === 1 ? "Back" : "Back to Learn"}
             </button>
             <button
+              data-help="learn-print"
               onClick={() => window.print()}
               style={{ background: theme.accentSolid, border: "none", color: "white", borderRadius: "10px", padding: "8px 16px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}
             >
@@ -147,6 +151,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
             <FlagLessonButton topicId={selected.id} topicTitle={selected.lesson.title} theme={theme} />
             {onOpenLessonPlan && LESSON_PLANS[selected.id] && (
               <button
+                data-help="learn-plan"
                 onClick={() => onOpenLessonPlan(selected.id)}
                 style={{ background: theme.accentSolid, border: "none", color: "white", borderRadius: "10px", padding: "8px 16px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}
               >
@@ -168,6 +173,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
             <PrintableLesson t={selected} logoUrl={logoUrl} />
           </div>
         </div>
+        {showHelp && <HelpButton screenId="learn-lesson" />}
       </div>
     );
   }
@@ -191,7 +197,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
             {filterTopicIds ? "A quick refresher on the topics you picked for this game." : "Quick, no-fluff explanations — the same things the games actually test."}
           </p>
           {!filterTopicIds && onOpenLessonPlanIndex && (
-            <div style={{ display: "inline-flex", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "999px", padding: "4px", marginTop: "14px" }}>
+            <div data-help="learn-switch" style={{ display: "inline-flex", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "999px", padding: "4px", marginTop: "14px" }}>
               <div style={{ background: theme.accentSolid, color: "white", borderRadius: "999px", padding: "8px 18px", fontWeight: "800", fontSize: "13px", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}>
                 <Icon name="learn" size={14} /> Learn
               </div>
@@ -205,6 +211,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
           )}
           {filterTopicIds && visibleTopics.length > 0 && (
             <button
+              data-help="learn-print-all"
               onClick={() => window.print()}
               style={{ background: theme.accentSolid, border: "none", color: "white", borderRadius: "10px", padding: "8px 16px", cursor: "pointer", fontWeight: "700", fontFamily: theme.headingFont, marginTop: "14px", display: "inline-flex", alignItems: "center", gap: "6px" }}
             >
@@ -214,7 +221,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
         </div>
 
         {visibleTopics.length > 0 && (
-          <div style={{ position: "relative", marginBottom: "20px" }}>
+          <div data-help="learn-search" style={{ position: "relative", marginBottom: "20px" }}>
             <Icon name="search" size={15} color="#9CA3AF" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
             <input
               type="text"
@@ -257,7 +264,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(200px,1fr))", gap: "10px" }}>
                     {group.topics.filter(t => (t.meta.focus ?? "grammar") === focus).map(t => (
                       <button
-                        key={t.id} onClick={() => setSelectedId(t.id)}
+                        key={t.id} data-help="learn-pick" onClick={() => setSelectedId(t.id)}
                         style={{ textAlign: "left", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "12px", padding: "14px 16px", cursor: "pointer", fontFamily: "inherit" }}
                       >
                         <div style={{ fontWeight: "800", color: theme.heroBg[0], fontSize: "14px", fontFamily: theme.headingFont }}>{t.lesson.title}</div>
@@ -280,6 +287,7 @@ export function LearnScreen({ onBack, theme, filterTopicIds, onOpenLessonPlan, o
           ))}
         </div>
       )}
+      {showHelp && <HelpButton screenId={filterTopicIds ? "learn-game" : "learn"} />}
     </div>
   );
 }

@@ -1940,6 +1940,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   if (screen === "students") return (
     <>
       <StudentsScreen onBack={() => setScreen("welcome")} onOpenClasses={() => setScreen("classes")} theme={theme} role={role} />
+      {role !== "student" && <HelpButton screenId="students" />}
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </>
@@ -1948,6 +1949,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   if (screen === "leaderboard") return (
     <>
       <LeaderboardScreen onBack={() => setScreen("welcome")} theme={theme} />
+      {role !== "student" && <HelpButton screenId="leaderboard" />}
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </>
@@ -1956,6 +1958,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   if (screen === "profile") return (
     <>
       <ProfileScreen onBack={() => setScreen("welcome")} theme={theme} onThemeChange={onThemeChange} isPaid={isPaid} onUpgrade={() => setScreen("billing")} />
+      {role !== "student" && <HelpButton screenId="profile" />}
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </>
@@ -1982,6 +1985,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         onBack={() => setScreen(learnReturnTo)}
         theme={theme}
         filterTopicIds={learnFilter ?? undefined}
+        showHelp={role !== "student"}
         // Topic is already fixed (whatever lesson was open in Learn) before team-setup — same
         // ordering as picking one from the Lesson Plan index below.
         onOpenLessonPlan={id => { setPendingLessonTopicId(id); if (classSessionCode) closeClassSession(); setActiveClassId(null); setActiveClassName(null); setScreen("team-setup"); }}
@@ -2006,6 +2010,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
           />
         </Suspense>
       </Sentry.ErrorBoundary>
+      <HelpButton screenId="lesson-plans" />
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </>
@@ -2044,6 +2049,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             />
           </Suspense>
         </Sentry.ErrorBoundary>
+        <HelpButton screenId="lesson-play" />
         <FeedbackButton />
         <BrandBadge isPaid={isPaid} />
       </>
@@ -2113,7 +2119,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                 <div style={{ color: "#6B7280", fontSize: "12px", marginTop: "2px" }}>Filters the topic list below</div>
               </div>
             </div>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+            <div data-help="topic-level" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
               {LEVELS_META.map(l => (
                 <button key={l.id} onClick={() => setLevel(l.id)} style={{
                   background: level === l.id ? l.color : "white",
@@ -2135,7 +2141,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                 <div style={{ color: "#6B7280", fontSize: "12px", marginTop: "2px" }}>Filters the topic list below</div>
               </div>
             </div>
-            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+            <div data-help="topic-focus" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
               {FOCUS_META.map(f => (
                 <button key={f.id} onClick={() => setFocus(f.id)} style={{
                   flex: 1, minWidth: "120px", background: focus === f.id ? theme.accentSolid : "white",
@@ -2168,7 +2174,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
               </div>
             </div>
 
-            <div style={{ position: "relative", marginBottom: "14px" }}>
+            <div data-help="topic-search" style={{ position: "relative", marginBottom: "14px" }}>
               <Icon name="search" size={15} color="#9CA3AF" style={{ position: "absolute", left: "14px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
               <input
                 type="text"
@@ -2200,10 +2206,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             {filteredTopics.length > 0 && (
               <>
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
-                  <button type="button" onClick={clearSelectedTopics} style={{ background: "white", border: "2px solid #FCA5A5", color: "#B91C1C", borderRadius: "999px", padding: "6px 14px", fontWeight: "800", fontSize: "12px", cursor: "pointer" }}>
+                  <button data-help="topic-clear" type="button" onClick={clearSelectedTopics} style={{ background: "white", border: "2px solid #FCA5A5", color: "#B91C1C", borderRadius: "999px", padding: "6px 14px", fontWeight: "800", fontSize: "12px", cursor: "pointer" }}>
                     Deselect all
                   </button>
-                  <button type="button" onClick={selectAllVisibleTopics} style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.4)}`, color: theme.accentSolid, borderRadius: "999px", padding: "6px 14px", fontWeight: "800", fontSize: "12px", cursor: "pointer" }}>
+                  <button data-help="topic-all" type="button" onClick={selectAllVisibleTopics} style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.4)}`, color: theme.accentSolid, borderRadius: "999px", padding: "6px 14px", fontWeight: "800", fontSize: "12px", cursor: "pointer" }}>
                     Select all {filteredTopics.length}
                   </button>
                 </div>
@@ -2211,11 +2217,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                   // One shared chip renderer for both paths below, so the level badge and
                   // selected/unselected styling never drift apart between the grouped and flat
                   // layouts.
-                  const renderTopicChip = (o: TopicOption) => {
+                  const renderTopicChip = (o: TopicOption, i: number) => {
                     const isSelected = selectedTopics.includes(o.value);
                     const levelColor = LEVELS_META.find(l => l.id === o.level)?.color || "#6366F1";
                     return (
-                      <button key={o.value} onClick={() => toggleTopicSelection(o.value)} style={{
+                      <button key={o.value} data-help={i === 0 ? "topic-pick" : undefined} onClick={() => toggleTopicSelection(o.value)} style={{
                         background: isSelected ? levelColor : "#F0F9FF",
                         color: isSelected ? "white" : theme.heroBg[0],
                         border: `2px solid ${isSelected ? levelColor : hexToRgba(theme.accentSolid, 0.25)}`,
@@ -2262,10 +2268,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
 
           {loadError && <div style={{ color: "#DC2626", fontWeight: "800", textAlign: "center", marginBottom: "12px" }}>{loadError}</div>}
 
-          <button onClick={handleContinueToTeamSetup} disabled={selectedTopics.length === 0} style={{ width: "100%", background: selectedTopics.length === 0 ? "#CBD5E1" : `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px", fontSize: "20px", fontWeight: "900", cursor: selectedTopics.length === 0 ? "not-allowed" : "pointer", fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+          <button data-help="topic-go" onClick={handleContinueToTeamSetup} disabled={selectedTopics.length === 0} style={{ width: "100%", background: selectedTopics.length === 0 ? "#CBD5E1" : `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px", fontSize: "20px", fontWeight: "900", cursor: selectedTopics.length === 0 ? "not-allowed" : "pointer", fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
             Continue <Icon name="next" size={20} />
           </button>
         </div>
+        <HelpButton screenId="topic-select" />
         <FeedbackButton />
         <BrandBadge isPaid={isPaid} />
       </div>
@@ -2774,7 +2781,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <h1 style={{ fontSize: "clamp(24px,5vw,40px)", fontWeight: "900", margin: "0 0 8px", fontFamily: theme.headingFont }}>Game Over!</h1>
         <p style={{ color: theme.accent[1], fontSize: "18px", marginBottom: "28px" }}>{headline} 🎉</p>
 
-        <div style={{ background: "rgba(255,255,255,0.08)", borderRadius: "20px", padding: "24px", maxWidth: "600px", margin: "0 auto 24px" }}>
+        <div data-help="results-points" style={{ background: "rgba(255,255,255,0.08)", borderRadius: "20px", padding: "24px", maxWidth: "600px", margin: "0 auto 24px" }}>
           {finalRanking.map(({ item: t, rank, value }, i) => (
             <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "16px", padding: "12px 0", borderBottom: i < finalRanking.length - 1 ? "1px solid rgba(255,255,255,0.1)" : "none" }}>
               <div><RankBadge rank={rank} size={32} /></div>
@@ -2785,16 +2792,17 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         </div>
         
         <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
-          <button onClick={() => setScreen("game-select")} style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont }}>🎮 Play Again</button>
+          <button data-help="results-again" onClick={() => setScreen("game-select")} style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont }}>🎮 Play Again</button>
           {selectedTopics.some(id => LESSONS[id]) && (
             <button
+              data-help="results-review"
               onClick={() => { setLearnFilter(selectedTopics.filter(id => LESSONS[id])); setLearnReturnTo("results"); setScreen("learn"); }}
               style={{ background: "white", color: theme.heroBg[0], border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" }}
             >
               <Icon name="bookOpen" size={16} /> Review these topics
             </button>
           )}
-          <button onClick={() => setScreen("topic-select")} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont }}>📚 New Lesson</button>
+          <button data-help="results-new" onClick={() => setScreen("topic-select")} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: "800", cursor: "pointer", fontFamily: theme.headingFont }}>📚 New Lesson</button>
         </div>
         {/* Every other button here continues WITH whatever class is currently linked — nothing on
             this screen otherwise gets a teacher back to "no class linked" once one is, so a
@@ -2802,9 +2810,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             visual weight (plain text, not a filled button) since it's the "leave" action, not a
             "keep going" one. */}
         <button
+          data-help="results-done"
           onClick={() => { if (classSessionCode) closeClassSession(); playedWithoutClassRef.current.clear(); setActiveClassId(null); setActiveClassName(null); setScreen("welcome"); }}
           style={{ background: "none", border: "none", color: "rgba(255,255,255,0.65)", fontWeight: "700", fontSize: "13px", cursor: "pointer", marginTop: "18px", textDecoration: "underline" }}
         >Done with this class — back to Home</button>
+        <HelpButton screenId="results" />
         <FeedbackButton />
         <BrandBadge isPaid={isPaid} />
       </div>

@@ -178,7 +178,7 @@ export function ProfileScreen({ onBack, theme, onThemeChange, isPaid, onUpgrade 
               />
 
               <label style={{ display: "block", color: "#4B5563", fontSize: "13px", fontWeight: "700", marginBottom: "8px" }}>App color theme</label>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
+              <div data-help="profile-theme" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "16px" }}>
                 {THEMES.map(t => {
                   const isSelected = selectedThemeId === t.id;
                   return (
@@ -213,7 +213,7 @@ export function ProfileScreen({ onBack, theme, onThemeChange, isPaid, onUpgrade 
                   </button>
                 </div>
               ) : (
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "8px" }}>
+                <div data-help="profile-logo" style={{ display: "flex", gap: "12px", flexWrap: "wrap", marginBottom: "8px" }}>
                   <BrandingSlot label="Profile picture" url={avatarUrl} busy={avatarBusy} onUpload={f => handleBrandingUpload("avatar", f)} onRemove={() => handleBrandingRemove("avatar")} />
                   <BrandingSlot label="School / org logo" url={orgLogoUrl} busy={logoBusy} onUpload={f => handleBrandingUpload("logo", f)} onRemove={() => handleBrandingRemove("logo")} />
                 </div>
@@ -230,7 +230,7 @@ export function ProfileScreen({ onBack, theme, onThemeChange, isPaid, onUpgrade 
               )}
 
               <button
-                type="submit" disabled={saving}
+                type="submit" data-help="profile-save" disabled={saving}
                 style={{ width: "100%", background: saved ? "#22C55E" : `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "12px", padding: "12px", fontSize: "15px", fontWeight: "800", cursor: saving ? "default" : "pointer", opacity: saving ? 0.7 : 1, fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
               >
                 {saving ? "Saving…" : saved ? <><Icon name="check" size={15} /> Saved!</> : "Save"}
@@ -240,7 +240,7 @@ export function ProfileScreen({ onBack, theme, onThemeChange, isPaid, onUpgrade 
         </div>
 
         {marketingOptIn !== null && !loading && (
-          <div style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "16px 20px", marginTop: "16px" }}>
+          <div data-help="profile-email" style={{ background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "16px 20px", marginTop: "16px" }}>
             <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: marketingBusy ? "default" : "pointer" }}>
               <input
                 type="checkbox" checked={marketingOptIn} disabled={marketingBusy}
