@@ -7,8 +7,8 @@ import { getClassSuggestions, setClassSuggestions, getSuggestionCounts, MAX_CLAS
 // Shows only how many students finished each one, never who.
 const TOPIC_BY_ID = new Map(LESSON_TOPICS.map(t => [t.id, t]));
 
-export function ClassSuggestions({ classId, accentColor }: { classId: string; accentColor: string }) {
-  const [open, setOpen] = useState(false);
+export function ClassSuggestions({ classId, accentColor, alwaysOpen = false }: { classId: string; accentColor: string; alwaysOpen?: boolean }) {
+  const [open, setOpen] = useState(alwaysOpen);
   const [ids, setIds] = useState<string[] | null>(null);
   const [counts, setCounts] = useState<SuggestionCount[]>([]);
   const [query, setQuery] = useState("");
@@ -42,16 +42,16 @@ export function ClassSuggestions({ classId, accentColor }: { classId: string; ac
   const full = (ids?.length ?? 0) >= MAX_CLASS_SUGGESTIONS;
 
   return (
-    <div style={{ marginTop: "8px" }}>
-      <button
+    <div style={alwaysOpen ? undefined : { marginTop: "8px" }}>
+      {!alwaysOpen && <button
         type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
         style={{ background: "none", border: "none", padding: 0, color: accentColor, fontSize: "12.5px", fontWeight: 800, cursor: "pointer", textDecoration: "underline" }}
       >
         {open ? "Hide suggestions for students" : "Suggest topics to students"}
-      </button>
+      </button>}
       {open && (
-        <div style={{ marginTop: "8px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: "12px", padding: "12px" }}>
-          <div style={{ fontSize: "12.5px", color: "#4B5563", marginBottom: "10px", lineHeight: 1.45 }}>
+        <div style={{ marginTop: alwaysOpen ? 0 : "8px", background: "#F9FAFB", border: "1px solid #E5E7EB", borderRadius: "12px", padding: "12px" }}>
+          <div style={{ fontSize: "14px", color: "#4B5563", marginBottom: "10px", lineHeight: 1.45 }}>
             Optional. Students in this class see these as topics worth reviewing. There are no due dates and nothing is required, and you only see how many students finished each one, never who.
           </div>
           {ids === null ? <div style={{ fontSize: "12px", color: "#6B7280" }}>Loading…</div> : (

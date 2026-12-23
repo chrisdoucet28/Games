@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getClassCoverage } from "../../lib/classMembership";
 import { LESSON_TOPICS, LEVEL_ORDER, LEVEL_COLOR } from "../../data/learnTopics";
 import { hexToRgba } from "../../data/themes";
@@ -16,17 +16,26 @@ type Props = {
   // Only passed on the student side -- lets each covered topic show whether this student has
   // personally finished it too. Omitted entirely on the teacher side, which has no "done" concept.
   doneIds?: Set<string>;
+  // Shown inside its own tab on My Classes, so no open/close button.
+  alwaysOpen?: boolean;
 };
 
 const TOPIC_BY_ID = new Map(LESSON_TOPICS.map(t => [t.id, t]));
 
-export function ClassCoverageSummary({ classId, accentColor, doneIds }: Props) {
-  const [open, setOpen] = useState(false);
+export function ClassCoverageSummary({ classId, accentColor, doneIds, alwaysOpen = false }: Props) {
+  const [open, setOpen] = useState(alwaysOpen);
   const [topicIds, setTopicIds] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   // false = the database doesn't have this feature yet (an old migration set) -- hide the whole
   // thing instead of showing a broken toggle, same posture as ClassStudentsPanel's `available`.
   const [available, setAvailable] = useState(true);
+
+  useEffect(() => {
+    if (!alwaysOpen) return;
+    getClassCoverage(classId)
+      .then(rows => setTopicIds(rows.map(row => row.topicId)))
+      .catch(err => setError(err instanceof Error ? err.message : "Couldn't load what's been covered."));
+  }, [alwaysOpen, classId]);
 
   const handleOpen = async () => {
     const next = !open;
@@ -52,8 +61,8 @@ export function ClassCoverageSummary({ classId, accentColor, doneIds }: Props) {
   const border = hexToRgba(accentColor, 0.25);
 
   return (
-    <div style={{ marginTop: "12px", borderTop: `1px solid ${hexToRgba(accentColor, 0.15)}`, paddingTop: "10px" }}>
-      <button
+    <div style={alwaysOpen ? undefined : { marginTop: "12px", borderTop: `1px solid ${hexToRgba(accentColor, 0.15)}`, paddingTop: "10px" }}>
+      {!alwaysOpen && <button
         type="button" onClick={handleOpen} aria-expanded={open}
         style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", color: accentColor, fontWeight: 800, fontSize: "13px", fontFamily: "inherit" }}
       >
@@ -64,15 +73,15 @@ export function ClassCoverageSummary({ classId, accentColor, doneIds }: Props) {
           </span>
         )}
         <span style={{ color: "#9CA3AF", fontSize: "11px" }}>{open ? "▲" : "▼"}</span>
-      </button>
+      </button>}
 
       {open && (
-        <div style={{ marginTop: "10px" }}>
+        <div style={{ marginTop: alwaysOpen ? 0 : "10px" }}>
           {error && <div role="alert" style={{ background: "#FEE2E2", color: "#991B1B", borderRadius: "8px", padding: "8px 10px", fontSize: "12.5px" }}>{error}</div>}
           {topicIds === null && !error ? (
             <div style={{ fontSize: "12.5px", color: "#9CA3AF" }}>Loading…</div>
-          ) : known.length === 0 ? (
-            <div style={{ fontSize: "12.5px", color: "#9CA3AF" }}>Nothing recorded yet — this fills in automatically as games finish.</div>
+          ) : error ? null : known.length === 0 ? (
+            <div style={{ fontSize: "14px", color: "#4B5563" }}>Nothing here yet.</div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {byLevel.map(g => (

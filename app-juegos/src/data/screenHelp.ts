@@ -34,6 +34,26 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { name: "Need help?", body: "Tap the yellow ? any time. It explains the page you're on.", target: "help-button" },
     ],
   },
+  classes: {
+    title: "My Classes",
+    items: [
+      { name: "New class", body: "Make one for each group you teach. You only do it once.", target: "class-new" },
+      { name: "Play", body: "Start a game with this class's teams and points, or carry on with a game you stopped.", target: "class-play", where: "Make a class first to see this." },
+      { name: "Students", body: "Get the class code, approve students, and suggest topics for them to review at home.", target: "class-students", where: "Make a class first to see this." },
+      { name: "Progress", body: "See every topic this class has covered.", target: "class-progress", where: "Make a class first to see this." },
+      { name: "Settings", body: "Show or hide the class on the Leaderboard, or delete it.", target: "class-settings", where: "Make a class first to see this." },
+    ],
+  },
+  "team-setup": {
+    title: "Team Setup",
+    items: [
+      { name: "Choose a class", body: "Brings back the teams and points from last time, and saves today's topics. You can skip it.", target: "setup-class" },
+      { name: "Teams", body: "Pick how many teams. Then type names and choose a color and mascot for each one.", target: "setup-teams" },
+      { name: "Reset", body: "Puts names, colors and mascots back to normal, with 0 points.", target: "setup-reset" },
+      { name: "Phones", body: "With a class chosen, students scan one code and stay connected for every phone game.", target: "setup-phones" },
+      { name: "Ready?", body: "Tap here when your teams are set.", target: "setup-go" },
+    ],
+  },
   "game-select": {
     title: "Choose a Game",
     items: [

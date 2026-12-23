@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
 import * as Sentry from "@sentry/react";
 import { TeamIcon, MASCOT_ICON_BY_EMOJI } from "./components/shared/TeamIcon";
 import type { Team, GameMode, QuestionData, SavedClass, Subscription, TeamRosterEntry } from "./types";
@@ -1189,13 +1189,14 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <div style={{ fontWeight: 900, fontSize: "15px", color: theme.heroBg[0] }}>{pickerClasses && pickerClasses.length > 0 ? "Or make a new class" : "Make a new class"}</div>
           <input
-            value={pickerNewName} onChange={e => setPickerNewName(e.target.value)} placeholder="e.g. Tuesday B2 Advanced"
-            style={{ padding: "10px 12px", borderRadius: "10px", border: "2px solid #E5E7EB", fontSize: "14px", boxSizing: "border-box" }}
+            aria-label="Class name" value={pickerNewName} onChange={e => setPickerNewName(e.target.value)} placeholder="e.g. Tuesday B2 Advanced"
+            style={{ padding: "10px 12px", borderRadius: "10px", border: "2px solid #94A3B8", fontSize: "14px", boxSizing: "border-box" }}
           />
           <input
-            value={pickerNewSchool} onChange={e => setPickerNewSchool(e.target.value)} placeholder="School (optional)"
-            style={{ padding: "10px 12px", borderRadius: "10px", border: "2px solid #E5E7EB", fontSize: "14px", boxSizing: "border-box" }}
+            aria-label="School (optional)" value={pickerNewSchool} onChange={e => setPickerNewSchool(e.target.value)} placeholder="School (optional)"
+            style={{ padding: "10px 12px", borderRadius: "10px", border: "2px solid #94A3B8", fontSize: "14px", boxSizing: "border-box" }}
           />
           <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
             <span style={{ fontSize: "12px", color: "#6B7280", fontWeight: "700", marginRight: "2px" }}>Level:</span>
@@ -1217,7 +1218,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             onClick={handleCreateClassForSave} disabled={pickerBusy || !pickerNewName.trim()}
             style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "10px", padding: "10px 16px", fontWeight: 800, cursor: pickerBusy ? "default" : "pointer", opacity: pickerBusy || !pickerNewName.trim() ? 0.6 : 1, fontFamily: theme.headingFont }}
           >
-            + New
+            Create class
           </button>
         </div>
       )}
@@ -1232,9 +1233,9 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       <div style={{ position: "fixed", inset: 0, background: "rgba(15,10,46,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 2000, padding: "20px" }}>
         <div style={{ background: "white", borderRadius: "20px", padding: "24px", maxWidth: "420px", width: "100%", maxHeight: "80vh", overflowY: "auto", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
           <h3 style={{ margin: "0 0 6px", fontSize: "18px", fontWeight: 900, color: theme.heroBg[0], fontFamily: theme.headingFont }}>Save to which class?</h3>
-          <p style={{ margin: "0 0 16px", fontSize: "13px", color: "#6B7280" }}>Pick an existing class, or create a new one — you'll return to it later from "My Classes."</p>
+          <p style={{ margin: "0 0 16px", fontSize: "13px", color: "#6B7280" }}>Pick a class or make a new one. You'll find it later in My Classes.</p>
           {renderClassPickerBody()}
-          <button onClick={() => setShowSavePicker(false)} style={{ marginTop: "16px", background: "none", border: "none", color: "#9CA3AF", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
+          <button onClick={() => setShowSavePicker(false)} style={{ marginTop: "16px", background: "none", border: "none", color: "#374151", fontWeight: 700, cursor: "pointer" }}>Cancel</button>
         </div>
       </div>
     )
@@ -1246,10 +1247,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // handful, rather than the drawer (or the whole page) growing indefinitely.
   const renderClassLinkDrawer = () => (
     showSavePicker && pendingSaveAction === "link" && (
-      <div className="cc-slide-drawer" style={{ marginTop: "10px", border: `2px solid ${hexToRgba(theme.accentSolid, 0.3)}`, borderRadius: "12px", padding: "14px", background: "#F8FAFF" }}>
-        <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#6B7280" }}>Pick an existing class to load its saved teams, or create a new one — teams you name below will be saved to it automatically.</p>
+      <div className="cc-slide-drawer" style={{ margin: "14px auto 0", maxWidth: "460px", textAlign: "left", border: `2px solid ${hexToRgba(theme.accentSolid, 0.3)}`, borderRadius: "12px", padding: "14px", background: "#F8FAFF" }}>
+        <p style={{ margin: "0 0 12px", fontSize: "14px", color: "#374151" }}>Pick a class to bring back its teams and points, or make a new one.</p>
         {renderClassPickerBody("220px")}
-        <button onClick={() => setShowSavePicker(false)} style={{ marginTop: "12px", background: "none", border: "none", color: "#9CA3AF", fontWeight: 700, cursor: "pointer", fontSize: "13px" }}>Cancel</button>
+        <button onClick={() => setShowSavePicker(false)} style={{ marginTop: "12px", background: "none", border: "none", color: "#374151", fontWeight: 700, cursor: "pointer", fontSize: "13px" }}>Cancel</button>
       </div>
     )
   );
@@ -1371,6 +1372,12 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     />
   ) : null;
 
+  // The teams phones can join. On Team Setup that is what's on the page right now: `teams` is only
+  // rebuilt on Continue, so a team added or renamed there would otherwise be missing from phones.
+  const phoneTeams = useMemo<Team[]>(() => screen !== "team-setup" ? teams : teamNames.slice(0, numTeams).map((name, i) => ({
+    id: i, name, color: TEAM_COLORS[teamColors[i] ?? i], mascot: teamMascots[i] ?? null, score: 0,
+  })), [screen, teams, teamNames, numTeams, teamColors, teamMascots]);
+
   // Broadcasts the class channel's current state — called immediately on every relevant change
   // (see the two call sites in startGame/handleGameEnd/resumeClass below) AND on a standing
   // interval, same "resend regardless of change" liveness convention every other phone-mode game
@@ -1394,12 +1401,12 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     const payload: ClassSessionStatePayload = {
       activeGame: classActiveGameRef.current,
       classId: activeClassId,
-      roster: teams.map(t => ({ id: t.id, name: t.name, color: t.color, mascot: t.mascot, rosterId: rosterIdFor(t) })),
+      roster: phoneTeams.map(t => ({ id: t.id, name: t.name, color: t.color, mascot: t.mascot, rosterId: rosterIdFor(t) })),
       connectedTeamIds: Array.from(classConnectedTeamIds),
       ts: Date.now(),
     };
     channel.send({ type: "broadcast", event: "state", payload });
-  }, [teams, classConnectedTeamIds, activeClassId, teamRosterIds, teamRoster]);
+  }, [phoneTeams, classConnectedTeamIds, activeClassId, teamRosterIds, teamRoster]);
 
   useEffect(() => {
     if (!classSessionCode) return;
@@ -1924,6 +1931,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         onUpgrade={() => setScreen("billing")}
         role={role}
       />
+      {role !== "student" && <HelpButton screenId="classes" />}
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </>
@@ -2264,8 +2272,18 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     );
   }
 
+  const setupCard: React.CSSProperties = { background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.3)}`, borderRadius: "16px", padding: "clamp(14px,4vw,22px)", marginBottom: "16px", textAlign: "center" };
+  const setupNote: React.CSSProperties = { color: "#374151", fontSize: "15px", lineHeight: 1.45, margin: "0 auto 14px", maxWidth: "620px" };
+  const setupButton: React.CSSProperties = { background: "white", color: theme.accentSolid, border: `2px solid ${theme.accentSolid}`, borderRadius: "12px", padding: "11px 20px", fontWeight: 800, fontSize: "16px", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" };
+  const setupHeading = (step: number, title: string, optional: boolean) => (
+    <h3 style={{ margin: "0 0 8px", display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "6px 10px", fontSize: "19px", fontWeight: 900, color: theme.heroBg[0], fontFamily: theme.headingFont }}>
+      <span style={{ width: 30, height: 30, borderRadius: "50%", background: theme.accentSolid, color: "white", fontSize: "16px", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{step}</span>
+      {title}
+      {optional && <span style={{ fontSize: "13px", fontWeight: 700, color: "#374151", background: "#E2E8F0", borderRadius: "999px", padding: "3px 10px", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>Optional</span>}
+    </h3>
+  );
   if (screen === "team-setup") return (
-    <div style={{ minHeight: "100vh", background: "#F0F9FF", padding: "clamp(10px,4vw,20px)", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: "#F0F9FF", padding: "clamp(10px,4vw,20px) clamp(10px,4vw,20px) 130px", boxSizing: "border-box", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
       {renderSavePicker()}
       <div style={{ maxWidth: "1100px", margin: "0 auto" }}>
         <button
@@ -2275,54 +2293,46 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
 
         <div style={{ textAlign: "center", marginBottom: "28px" }}>
           <h2 style={{ fontSize: "32px", fontWeight: "900", color: theme.heroBg[0], margin: 0, fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}><Icon name="people" size={28} /> Team Setup</h2>
-          <p style={{ color: "#6B7280", marginTop: "8px" }}>Names, colors, and mascots for each team</p>
+          <p style={{ color: "#374151", fontSize: "16px", margin: "8px 0 0" }}>Only the teams are needed. The rest is optional.</p>
         </div>
 
         <style>{`
           @keyframes ccSlideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
           .cc-slide-drawer { animation: ccSlideDown 0.18s ease-out; transform-origin: top; }
         `}</style>
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", marginBottom: "16px", alignItems: "flex-start" }}>
-          {/* Saved Teams panel — its own visually distinct section rather than a strip squeezed
-              into the top of the team-editor card. Three states: no class linked yet (a "start new
-              game vs. load game" style CTA), linked with an empty roster, or linked with saved
-              teams to tap in. */}
-          <div style={{ flex: "1 1 260px", minWidth: "240px", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "clamp(14px,4vw,20px)" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: activeClassId ? "2px" : "12px" }}>
-              <Icon name="folder" size={16} color={theme.accentSolid} />
-              <span style={{ fontWeight: "800", color: theme.heroBg[0], fontSize: "15px", fontFamily: theme.headingFont, flex: 1 }}>Saved Teams</span>
-              {activeClassId && (
-                <span style={{ fontSize: "11px", fontWeight: "700", color: rosterSaveStatus === "saving" ? "#9CA3AF" : "#166534", display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                  {rosterSaveStatus === "saving" ? "Saving…" : <><Icon name="check" size={10} /> Autosaved</>}
+        {/* Three numbered steps, one under the other. Step 1 says what choosing a class is for: it used to
+            be a side box called "Saved Teams", and teachers didn't know classes did anything. */}
+        <div>
+          <section data-help="setup-class" style={setupCard}>
+            {setupHeading(1, activeClassId ? `Playing with ${activeClassName ?? "this class"}` : "Is this for one of your classes?", !activeClassId)}
+            {!activeClassId ? (
+              <>
+                <p style={setupNote}>Choose a class and ClassCade keeps its teams, points and topics for next time. Or skip this and just play. You can still save your teams to a class later.</p>
+                <button type="button" onClick={() => openSavePicker("link")} style={setupButton}><Icon name="folder" size={15} /> Choose a class</button>
+              </>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: "8px 16px", marginBottom: "14px" }}>
+                <span style={{ fontSize: "15px", fontWeight: 700, color: "#166534", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  {rosterSaveStatus === "saving" ? "Saving…" : <><Icon name="check" size={13} /> Teams and points save by themselves</>}
                 </span>
-              )}
-            </div>
-            {activeClassId && (
-              // Names which class is actually linked — otherwise a teacher moving fast between
-              // back-to-back classes has no way to tell (from this screen alone) whether they're
-              // still on the previous period's class before naming new teams into it. "Switch"
-              // reopens the same link picker so this isn't a one-way door once linked.
-              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "12px", fontSize: "12px", color: "#6B7280" }}>
-                <span>Linked to <strong style={{ color: theme.heroBg[0] }}>{activeClassName ?? "this class"}</strong></span>
-                <button
-                  type="button"
-                  onClick={() => openSavePicker("link")}
-                  style={{ background: "none", border: "none", color: theme.accentSolid, fontWeight: "800", fontSize: "12px", cursor: "pointer", padding: 0, textDecoration: "underline" }}
-                >Switch</button>
+                <button type="button" onClick={() => openSavePicker("link")} style={{ ...setupButton, padding: "7px 14px", fontSize: "14px" }}>Change class</button>
               </div>
             )}
-            {!activeClassId ? (
-              <div style={{ border: "2px dashed #93C5FD", borderRadius: "12px", padding: "16px", textAlign: "center" }}>
-                <p style={{ color: "#6B7280", fontSize: "13px", margin: "0 0 12px" }}>Link this session to a class to load its saved teams — like picking a save file.</p>
-                <button
-                  onClick={() => openSavePicker("link")}
-                  style={{ background: theme.accentSolid, color: "white", border: "none", borderRadius: "10px", padding: "9px 16px", fontWeight: "800", fontSize: "13px", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}
-                ><Icon name="folder" size={13} /> Load saved teams…</button>
+            {/* The linked class already has a game in progress -- same "Resume X" a teacher would see
+                on My Classes for this exact class. */}
+            {activeClassFull?.in_progress && (
+              <div style={{ marginBottom: "14px" }}>
+                <button type="button" onClick={() => resumeClass(activeClassFull)} style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "12px", padding: "13px 22px", fontSize: "17px", fontWeight: 900, cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" }}>
+                  <Icon name="play" size={16} /> Resume {GAME_MODES.find(g => g.id === activeClassFull.selected_game)?.name ?? "an unavailable game"}
+                </button>
               </div>
-            ) : teamRoster.length === 0 ? (
-              <p style={{ color: "#9CA3AF", fontSize: "13px", fontStyle: "italic", margin: 0 }}>No saved teams yet for this class — name a team on the right and it'll be saved here automatically.</p>
+            )}
+            {!activeClassId ? null : teamRoster.length === 0 ? (
+              <p style={{ ...setupNote, marginBottom: 0 }}>This class has no saved teams yet. Name them below and they'll be saved here.</p>
             ) : (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              <>
+              <p style={{ ...setupNote, marginBottom: "10px" }}>Saved teams. Tap one to add it or take it out.</p>
+              <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "12px" }}>
                 {teamRoster.map(entry => {
                   const isActive = isRosterTeamActive(entry);
                   const cap = isPaid ? 5 : FREE_PLAN_LIMITS.maxTeams;
@@ -2374,17 +2384,14 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                   );
                 })}
               </div>
+              </>
             )}
             {renderClassLinkDrawer()}
-          </div>
+          </section>
 
-          {/* Team Editor panel */}
-          <div style={{ flex: "2 1 480px", minWidth: "280px", background: "white", border: `2px solid ${hexToRgba(theme.accentSolid, 0.25)}`, borderRadius: "16px", padding: "clamp(14px,4vw,20px)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "14px", flexWrap: "wrap" }}>
-            <div style={{ fontWeight: "800", color: theme.heroBg[0], fontSize: "16px", fontFamily: theme.headingFont, flex: 1, minWidth: "140px" }}>How many teams?</div>
-            <button onClick={() => resetTeamsToNormal()} title="0 points, no mascots, original colors and names" style={{ background: "none", border: "2px solid #D1D5DB", borderRadius: "20px", padding: "4px 14px", fontWeight: "700", fontSize: "12px", color: "#9CA3AF", cursor: "pointer", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="refresh" size={12} /> Reset teams to normal</button>
-          </div>
-          <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap", alignItems: "center" }}>
+          <section data-help="setup-teams" style={setupCard}>
+          {setupHeading(2, "How many teams?", false)}
+          <div style={{ display: "flex", gap: "10px", marginBottom: "16px", flexWrap: "wrap", alignItems: "center", justifyContent: "center" }}>
             {[1, 2, 3, 4, 5].map(n => {
               const locked = !isPaid && n > FREE_PLAN_LIMITS.maxTeams;
               return (
@@ -2399,10 +2406,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
               );
             })}
             {!isPaid && (
-              <span style={{ color: "#9CA3AF", fontSize: "12px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="gem" size={13} /> Upgrade for up to 5 teams</span>
+              <span style={{ color: "#4B5563", fontSize: "14px", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="gem" size={13} /> Upgrade for up to 5 teams</span>
             )}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: "16px" }}>
+          <p style={setupNote}>Type a name, then pick a color and a mascot.</p>
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "16px" }}>
             {Array.from({ length: numTeams }).map((_, i) => {
               const color = TEAM_COLORS[teamColors[i] ?? i];
               // Same name match (trimmed, case-insensitive) handleSetup itself uses to decide
@@ -2413,7 +2421,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
               const carriedOverScore = teams.find(t => t.name.trim().toLowerCase() === teamNames[i]?.trim().toLowerCase())?.score ?? 0;
 
               return (
-                <div key={i} style={{ border: `3px solid ${color.bg}`, borderRadius: "14px", overflow: "hidden", background: "white" }}>
+                <div key={i} style={{ flex: "0 1 320px", minWidth: "min(100%, 240px)", boxSizing: "border-box", textAlign: "left", border: `3px solid ${color.bg}`, borderRadius: "14px", overflow: "hidden", background: "white" }}>
                   <div style={{ background: color.bg, padding: "10px 12px", display: "flex", alignItems: "center", gap: "8px" }}>
                     <TeamIcon team={{ mascot: teamMascots[i], color }} size={18} color="white" />
                     <span style={{ color: "white", fontWeight: "800", fontSize: "14px" }}>{color.name}</span>
@@ -2445,7 +2453,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                     }}
                     placeholder="Team name..."
                   />
-                  <div style={{ background: color.light, padding: "10px 12px", display: "flex", flexWrap: "wrap", gap: "10px" }}>
+                  <div style={{ background: color.light, padding: "12px", display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "7px" }}>
                     {TEAM_COLORS.map((swatch, swatchIndex) => (
                       <button
                         key={swatchIndex}
@@ -2459,8 +2467,8 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                         title={swatch.name}
                         aria-label={`${teamNames[i] || `Team ${i + 1}`} color ${swatch.name}`}
                         style={{
-                          width: "36px",
-                          height: "36px",
+                          width: "29px",
+                          height: "29px",
                           borderRadius: "50%",
                           background: swatch.bg,
                           cursor: "pointer",
@@ -2509,67 +2517,54 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
                           added, or a roster entry saved under an older option set) — a teacher's
                           already-saved data is never something to trust blindly, so this falls
                           through to "No mascot" rather than crashing on an undefined lookup. */}
-                      {teamMascots[i] && MASCOT_ICON_BY_EMOJI[teamMascots[i]!] ? <MascotIcon name={MASCOT_ICON_BY_EMOJI[teamMascots[i]!]} size={24} /> : <Icon name="close" size={16} color="#9CA3AF" />}
+                      {teamMascots[i] && MASCOT_ICON_BY_EMOJI[teamMascots[i]!] ? <MascotIcon name={MASCOT_ICON_BY_EMOJI[teamMascots[i]!]} size={24} /> : <Icon name="plus" size={16} color={color.dark} />}
                       <span style={{ fontSize: "13px", fontWeight: "700", color: "#374151", flex: 1 }}>
-                        {teamMascots[i] && MASCOT_ICON_BY_EMOJI[teamMascots[i]!] ? MASCOT_ICON_BY_EMOJI[teamMascots[i]!].replace(/^./, c => c.toUpperCase()) : "No mascot"}
+                        {teamMascots[i] && MASCOT_ICON_BY_EMOJI[teamMascots[i]!] ? MASCOT_ICON_BY_EMOJI[teamMascots[i]!].replace(/^./, c => c.toUpperCase()) : "Pick a mascot"}
                       </span>
-                      <span style={{ fontSize: "13px", fontWeight: "800", color: color.bg }}>Change</span>
+                      <span style={{ fontSize: "13px", fontWeight: "800", color: color.dark }}>{teamMascots[i] ? "Change" : "Choose"}</span>
                     </button>
                   )}
                 </div>
               );
             })}
           </div>
-          </div>
+          <button type="button" data-help="setup-reset" onClick={() => resetTeamsToNormal()} style={{ background: "none", border: "none", color: "#374151", fontWeight: 700, fontSize: "14px", cursor: "pointer", marginTop: "16px", padding: "6px", textDecoration: "underline", fontFamily: "inherit" }}>Reset names, mascots and points</button>
+          </section>
         </div>
 
-        {/* Class-linked sittings only (see the plan) — one persistent code for the whole class
-            period so students scan once and auto-follow every later game switch, instead of
-            re-scanning per game. Manual activation, shown once here — never a persistent badge on
-            later screens (a deliberate choice, not a gap to "fix"). */}
-        {activeClassId && (
-          <div style={{ marginBottom: "20px" }}>
-            {!classSessionCode ? (
-              <button onClick={handleStartClassCheckIn} style={{ width: "100%", background: "rgba(15,23,42,0.92)", color: theme.accentSolid, border: `2px solid ${theme.accentSolid}`, borderRadius: "16px", padding: "16px", fontSize: "16px", fontWeight: "900", cursor: "pointer", fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-                <Icon name="phone" size={18} /> Start Class Check-In
-              </button>
-            ) : (
-              <div>
-                <div style={{ fontSize: "13px", fontWeight: "700", color: "#374151", marginBottom: "10px", textAlign: "center" }}>
-                  Today's class code — have students scan or enter this once. They'll automatically follow along as you move between games this period.
-                </div>
-                <PhoneJoinPanel
-                  sessionCode={classSessionCode}
-                  joinUrl={`${window.location.origin}${window.location.pathname}?classJoin=${classSessionCode}`}
-                  teams={teams}
-                  connectedTeamIds={classConnectedTeamIds}
-                  accent={theme.accentSolid}
-                  panelBg="linear-gradient(160deg,#1E293B,#0F172A)"
-                  borderColor={`${theme.accentSolid}66`}
-                />
-              </div>
-            )}
-          </div>
-        )}
+        {/* Class-linked sittings only: one persistent code for the whole class period, so students scan
+            once and follow every later game switch. */}
+        <section data-help="setup-phones" style={setupCard}>
+          {setupHeading(3, "Are students using their phones?", true)}
+          {!activeClassId ? (
+            <p style={{ ...setupNote, marginBottom: 0 }}>Some games can be played on phones. You'll get a code to scan when you start one. If you choose a class in step 1, students scan just once for the whole lesson.</p>
+          ) : !classSessionCode ? (
+            <>
+              <p style={setupNote}>Students scan one code now, with no account needed. Their phones then follow you from game to game.</p>
+              <button type="button" onClick={handleStartClassCheckIn} style={setupButton}><Icon name="phone" size={16} /> Show the phone code</button>
+            </>
+          ) : (
+            <>
+              <p style={setupNote}>Students scan this or type the code, just once. Their phones follow you from game to game.</p>
+              <PhoneJoinPanel
+                sessionCode={classSessionCode}
+                joinUrl={`${window.location.origin}${window.location.pathname}?classJoin=${classSessionCode}`}
+                teams={phoneTeams}
+                connectedTeamIds={classConnectedTeamIds}
+                accent={theme.accentSolid}
+                panelBg="linear-gradient(160deg,#1E293B,#0F172A)"
+                borderColor={`${theme.accentSolid}66`}
+              />
+            </>
+          )}
+        </section>
 
-        <button onClick={handleSetup} style={{ width: "100%", background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px", fontSize: "20px", fontWeight: "900", cursor: "pointer", fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+        <button data-help="setup-go" onClick={handleSetup} style={{ width: "100%", background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px", fontSize: "20px", fontWeight: "900", cursor: "pointer", fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
           {pendingLessonTopicId ? <><Icon name="school" size={20} /> Start Lesson</> : <><Icon name="controller" size={20} /> Choose a Game!</>}
         </button>
 
-        {/* The linked class already has a game in progress -- same "Resume X" a teacher would see
-            on My Classes for this exact class, right here instead, since this is where a class
-            actually gets linked day to day (auto-matched roster names, or the Switch drawer
-            above) -- no extra screen, nothing to visit first. Full-width and below the main CTA
-            so it reads as its own clear choice, not a small aside easy to miss. */}
-        {activeClassFull?.in_progress && (
-          <button
-            onClick={() => resumeClass(activeClassFull)}
-            style={{ width: "100%", marginTop: "12px", background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px", fontSize: "20px", fontWeight: "900", cursor: "pointer", fontFamily: theme.headingFont, display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}
-          >
-            <Icon name="play" size={20} /> Resume {GAME_MODES.find(g => g.id === activeClassFull.selected_game)?.name ?? "an unavailable game"}
-          </button>
-        )}
       </div>
+      <HelpButton screenId="team-setup" />
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </div>

@@ -10,10 +10,11 @@ import { Icon } from "./Icon";
 // approval, and the approved list. A teacher only ever sees the name a student typed (and pending vs
 // approved) — the database never hands over an email or any check-in information. Student accounts
 // are optional extras: a class runs identically with none of this in use.
-type Props = { classId: string; theme: Theme; label?: string };
+// alwaysOpen: shown inside its own tab, so no open/close button. onWaiting reports how many students need approval.
+type Props = { classId: string; theme: Theme; label?: string; alwaysOpen?: boolean; onWaiting?: (count: number) => void };
 
-export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props) {
-  const [open, setOpen] = useState(false);
+export function ClassStudentsPanel({ classId, theme, label = "Students", alwaysOpen = false, onWaiting }: Props) {
+  const [open, setOpen] = useState(alwaysOpen);
   const [members, setMembers] = useState<ClassMemberRow[] | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,16 +26,25 @@ export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props
 
   const loadMembers = useCallback(async () => {
     try {
-      setMembers(await listClassMembers(classId));
+      const rows = await listClassMembers(classId);
+      setMembers(rows);
+      onWaiting?.(rows.filter(m => m.status === "pending").length);
       setAvailable(true);
     } catch {
       // A silent failure here just means no badge; opening the panel shows a real message.
       setAvailable(false);
     }
-  }, [classId]);
+  }, [classId, onWaiting]);
 
   // Loaded up front (not only when opened) so a waiting request shows as a badge on the closed panel.
   useEffect(() => { loadMembers(); }, [loadMembers]);
+
+  useEffect(() => {
+    if (!alwaysOpen) return;
+    ensureClassJoinCode(classId)
+      .then(setCode)
+      .catch(err => setError(err instanceof Error ? err.message : "Couldn't load the class code."));
+  }, [alwaysOpen, classId]);
 
   const handleOpen = async () => {
     const next = !open;
@@ -109,8 +119,8 @@ export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props
   };
 
   return (
-    <div style={{ marginTop: "12px", borderTop: `1px solid ${hexToRgba(theme.accentSolid, 0.15)}`, paddingTop: "10px" }}>
-      <button
+    <div style={alwaysOpen ? undefined : { marginTop: "12px", borderTop: `1px solid ${hexToRgba(theme.accentSolid, 0.15)}`, paddingTop: "10px" }}>
+      {!alwaysOpen && <button
         type="button" onClick={handleOpen} aria-expanded={open}
         style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "8px", color: theme.accentSolid, fontWeight: 800, fontSize: "13px", fontFamily: theme.headingFont }}
       >
@@ -122,12 +132,12 @@ export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props
           </span>
         )}
         <span style={{ color: "#9CA3AF", fontSize: "11px" }}>{open ? "▲" : "▼"}</span>
-      </button>
+      </button>}
 
       {open && (
-        <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div style={{ fontSize: "12px", color: "#6B7280", lineHeight: 1.5 }}>
-            Students with a ClassCade student account can use this code to ask to join. It's optional — your class works exactly the same without it.
+        <div style={{ marginTop: alwaysOpen ? 0 : "10px", display: "flex", flexDirection: "column", gap: "12px" }}>
+          <div style={{ fontSize: "14px", color: "#4B5563", lineHeight: 1.45 }}>
+            Give students this code so they can join with a free account and practice at home. It's optional. They never need an account to play in class.
           </div>
 
           {error && <div role="alert" style={{ background: "#FEE2E2", color: "#991B1B", borderRadius: "8px", padding: "8px 10px", fontSize: "12.5px" }}>{error}</div>}
@@ -139,7 +149,7 @@ export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props
               </span>
               <button type="button" onClick={() => copy("code")} style={smallBtn}>{copied === "code" ? "Copied!" : "Copy code"}</button>
               <button type="button" onClick={() => copy("link")} style={smallBtn}>{copied === "link" ? "Copied!" : "Copy link"}</button>
-              <button type="button" onClick={handleRegenerate} style={{ ...smallBtn, color: "#6B7280" }}>New code</button>
+              <button type="button" onClick={handleRegenerate} style={smallBtn}>New code</button>
             </div>
           )}
 
@@ -171,7 +181,7 @@ export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props
                         {m.student_name}
                         <button
                           type="button" disabled={busyId === m.id} onClick={() => remove(m)} aria-label={`Remove ${m.student_name}`} title="Remove from class"
-                          style={{ background: "none", border: "none", color: "#86EFAC", cursor: "pointer", padding: "0 4px", fontSize: "15px", lineHeight: 1 }}
+                          style={{ background: "none", border: "none", color: "#166534", cursor: "pointer", padding: "0 4px", fontSize: "15px", lineHeight: 1 }}
                         >×</button>
                       </span>
                     ))}
@@ -181,13 +191,13 @@ export function ClassStudentsPanel({ classId, theme, label = "Students" }: Props
                       them. This is the one place on the whole site that tells a teacher this is
                       possible at all; nothing else mentions it. */}
                   <div style={{ marginTop: "10px", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: "10px", padding: "8px 10px", fontSize: "12px", color: "#1E3A8A", lineHeight: 1.5 }}>
-                    💡 Your approved students can browse Learn and take practice quizzes on their own, anytime — no assignment needed. "Topics Covered" in My Classes shows what your class has actually worked on.
+                    💡 Your approved students can browse Learn and take practice quizzes on their own, anytime. Everything your class has covered is ready for them to review.
                   </div>
                 </div>
               )}
 
               {members !== null && pending.length === 0 && approved.length === 0 && (
-                <div style={{ fontSize: "12.5px", color: "#9CA3AF" }}>No students yet. Share the code or link above.</div>
+                <div style={{ fontSize: "14px", color: "#4B5563" }}>No students yet. Share the code or link above.</div>
               )}
             </>
           )}
