@@ -3,7 +3,7 @@
 // datePublished / dateModified (see lessonJsonLd in src/lib/seo.ts).
 export const LESSON_DATES: Record<string, { published: string; modified: string }> = {
   past_simple: { published: "2026-08-27", modified: "2026-09-01" },
-  present_simple_vs_continuous: { published: "2026-08-27", modified: "2026-08-27" },
+  present_simple_vs_continuous: { published: "2026-08-27", modified: "2026-12-23" },
   irregular_verbs: { published: "2026-08-27", modified: "2026-08-27" },
   future_will_going_to: { published: "2026-08-27", modified: "2026-08-27" },
   zero_conditional: { published: "2026-08-27", modified: "2026-08-27" },
@@ -143,4 +143,5 @@ export const LESSON_DATES: Record<string, { published: string; modified: string 
   business_professional_vocabulary: { published: "2026-08-27", modified: "2026-08-27" },
   media_misinformation: { published: "2026-08-27", modified: "2026-09-16" },
   predictions_impressions: { published: "2026-12-22", modified: "2026-12-22" },
+  present_continuous_plans: { published: "2026-12-23", modified: "2026-12-23" },
 };
