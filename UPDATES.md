@@ -27,6 +27,9 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) New B2 grammar topic: Predictions & Impressions.** Ten phrases students often struggle
+  to build sentences with (*tends to, is likely to, is known for, seems to…*), with its own Learn
+  lesson, lesson plan and a narrated reading, ready to play in the games.
 - **(Dec 22) Order Up Diner: fairer, less frustrating timing.** Tickets no longer start with a
   lone grammar item and nothing else to pair it with; a ticket's clock now freezes the moment a
   phone team hits Submit *or* a screen-mode team marks their order "Ready to judge" — so a team
