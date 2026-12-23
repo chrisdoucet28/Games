@@ -21,6 +21,19 @@ const OPPONENT: HelpItem = { name: "Only one team?", body: "They can play agains
 const game = (title: string, items: HelpItem[]): ScreenHelp => ({ title, items: [...items, ...TOP_BAR] });
 
 export const SCREEN_HELP: Record<string, ScreenHelp> = {
+  // Also the first-time tour: it opens by itself once for a new teacher (LessonGamesGenerator.tsx).
+  welcome: {
+    title: "Home",
+    items: [
+      { name: "Welcome to ClassCade!", body: "Here is a quick look around. It takes less than a minute." },
+      { name: "Start a Game", body: "Pick a topic, set up your teams and choose a game. The questions are ready for you.", target: "home-start" },
+      { name: "Lesson Plans", body: "A full lesson to teach from your screen, with a game at the end.", target: "home-lessons" },
+      { name: "My Classes", body: "Save a class to keep its teams and points, and to see which topics you've covered.", target: "home-classes" },
+      { name: "Students", body: "Give your students a code to join your class, so they can practice at home.", target: "home-students" },
+      { name: "Learn", body: "A short lesson for every topic, which you can also print.", target: "home-learn" },
+      { name: "Need help?", body: "Tap the yellow ? any time. It explains the page you're on.", target: "help-button" },
+    ],
+  },
   "game-select": {
     title: "Choose a Game",
     items: [

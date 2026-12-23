@@ -459,6 +459,11 @@ handout) with no guarantee they've seen any other specific lesson first.
   numbered steps, not a paragraph) and `GameChoice` (a plain question with choices that say what they
   do, never an ON/OFF switch explained in small grey text). Each game passes its own colors.
 
+- **"What's new" popup** (`data/whatsNew.ts`): when something teachers would want to know about goes live,
+  add it at the top of that list as well as to UPDATES.md. Every teacher sees the popup once a month,
+  from the 5th; it shows the newest three items. The home page's "?" help (`welcome` in
+  `data/screenHelp.ts`) doubles as the first-time tour for new teachers.
+
 ## Git workflow (multiple concurrent focus areas)
 
 Work on this repo is split across parallel conversation threads by concern, each on its own

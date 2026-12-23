@@ -16,7 +16,7 @@ const findTarget = (id?: string) => (id ? document.querySelector<HTMLElement>(`[
 
 type Box = { top: number; left: number; width: number; height: number };
 
-function PageGuide({ title, items, onClose }: { title: string; items: HelpItem[]; onClose: () => void }) {
+function PageGuide({ title, items, skippable, onClose }: { title: string; items: HelpItem[]; skippable: boolean; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const [boxes, setBoxes] = useState<(Box | null)[]>([]);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -96,6 +96,7 @@ function PageGuide({ title, items, onClose }: { title: string; items: HelpItem[]
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: "#4B5563" }}>{index + 1} of {items.length}</span>
           <span style={{ display: "flex", gap: 8 }}>
+            {index === 0 && skippable && <button type="button" onClick={onClose} style={{ ...NAV, background: "white", color: INK, border: `2px solid ${INK}` }}>Skip</button>}
             {index > 0 && <button type="button" onClick={() => step(-1)} style={{ ...NAV, background: "white", color: INK, border: `2px solid ${INK}` }}>Back</button>}
             <button ref={nextRef} type="button" onClick={() => (last ? onClose() : step(1))} style={{ ...NAV, background: INK, color: "white", border: `2px solid ${INK}` }}>{last ? "Done" : "Next"}</button>
           </span>
@@ -105,20 +106,21 @@ function PageGuide({ title, items, onClose }: { title: string; items: HelpItem[]
   );
 }
 
-export function HelpButton({ screenId }: { screenId: string }) {
+// `autoOpen` starts the guide without a tap: that is the first-time tour on the home page.
+export function HelpButton({ screenId, autoOpen = false, onClosed }: { screenId: string; autoOpen?: boolean; onClosed?: () => void }) {
   const help = SCREEN_HELP[screenId];
   const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => { setOpen(false); onClosed?.(); }, [onClosed]);
   if (!help) return null;
 
   return (
     <>
       <button
-        type="button" onClick={() => setOpen(true)} aria-label={`Help: what you can do on ${help.title}`}
+        type="button" data-help="help-button" onClick={() => setOpen(true)} aria-label={`Help: what you can do on ${help.title}`}
         className="cc-no-print"
         style={{ position: "fixed", left: 16, bottom: 64, zIndex: 1500, width: 48, height: 48, borderRadius: "50%", background: YELLOW, color: INK, border: `3px solid ${INK}`, boxShadow: `3px 3px 0 ${INK}`, fontSize: 24, fontWeight: 900, lineHeight: 1, cursor: "pointer", fontFamily: FONT }}
       >?</button>
-      {open && <PageGuide title={help.title} items={help.items} onClose={close} />}
+      {(open || autoOpen) && <PageGuide title={help.title} items={help.items} skippable={autoOpen} onClose={close} />}
     </>
   );
 }

@@ -589,6 +589,7 @@ function AuthenticatedApp() {
         checkoutRedirect={checkoutRedirect}
         initialScreen={initialScreen}
         role={effectiveRoleInfo.role}
+        user={session.user}
         onGameScreenChange={setInGameScreen}
       />
     </div>

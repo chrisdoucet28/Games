@@ -7,6 +7,10 @@ import { filteredGameModes } from "./data/gameCategories";
 import { GameSelectPanel } from "./components/shared/GameSelectPanel";
 import { GameFilterBar } from "./components/shared/GameFilterBar";
 import { HelpButton } from "./components/shared/HelpButton";
+import { WhatsNewButton, WhatsNewModal } from "./components/shared/WhatsNew";
+import { hasRecentNews, whatsNewPeriod } from "./data/whatsNew";
+import { getSeenNotices, isNewTeacher, markNoticesSeen } from "./lib/teacherNotices";
+import type { User } from "@supabase/supabase-js";
 // TOPIC_OPTIONS (lightweight metadata, needed immediately for topic-select) lives in its own
 // module now, separate from topics.ts's TOPIC_LIBRARY (the ~5MB actual question content) — see
 // data/topicOptions.ts's header comment. TOPIC_LIBRARY itself is loaded via a dynamic import()
@@ -255,6 +259,8 @@ type LessonGamesGeneratorProps = {
   // openSavePicker, and goToAccountScreen below for the three places that matters, and App.tsx's
   // `!session` branch for how this prop gets set.
   isAnonymous?: boolean;
+  // The signed-in account, only used to show the first-time tour and "What's new" once each.
+  user?: User;
   // Opens the sign-in/sign-up modal (App.tsx owns it, not this component) with a human-readable
   // `reason` ("to start this game", "to open My Classes", ...) and a `resume` callback that
   // App.tsx calls exactly once, right after a session actually appears, to run whatever action was
@@ -266,7 +272,7 @@ type LessonGamesGeneratorProps = {
   onGameScreenChange?: (isGameScreen: boolean) => void;
 };
 
-export default function LessonGamesGenerator({ theme, onThemeChange, subscription, onSubscriptionChange, checkoutRedirect, initialScreen, role, isAnonymous, onRequireAuth, onGameScreenChange }: LessonGamesGeneratorProps) {
+export default function LessonGamesGenerator({ theme, onThemeChange, subscription, onSubscriptionChange, checkoutRedirect, initialScreen, role, isAnonymous, user, onRequireAuth, onGameScreenChange }: LessonGamesGeneratorProps) {
   // Read inside startGame/openSavePicker/goToAccountScreen instead of the raw `isAnonymous` prop
   // directly — App.tsx keeps this SAME LessonGamesGenerator instance mounted across the anonymous→
   // logged-in transition (so in-progress team/topic state survives it), but a gated action's own
@@ -1018,6 +1024,21 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // points at Billing) all need a real account to show anything meaningful — wraps the same
   // setScreen call those buttons already made, so a click behaves exactly as before once logged
   // in, and opens the auth prompt first when it isn't.
+  // The first-time tour and the monthly "What's new" popup (home page only). The closed flags keep
+  // them shut straight away; markNoticesSeen is what remembers it for next time.
+  const [closedNotices, setClosedNotices] = useState({ tour: false, whatsNew: false });
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
+  const closeTour = useCallback(() => {
+    if (!user || role !== "teacher" || getSeenNotices(user).tour || !isNewTeacher(user)) return;
+    setClosedNotices({ tour: true, whatsNew: true });
+    markNoticesSeen(user, { tour: true, whatsNew: whatsNewPeriod() });
+  }, [user, role]);
+  const closeWhatsNew = useCallback(() => {
+    setWhatsNewOpen(false);
+    setClosedNotices(c => ({ ...c, whatsNew: true }));
+    if (user && getSeenNotices(user).whatsNew !== whatsNewPeriod()) markNoticesSeen(user, { whatsNew: whatsNewPeriod() });
+  }, [user]);
+
   const goToAccountScreen = (target: "classes" | "students" | "leaderboard" | "profile" | "billing") => {
     if (isAnonymousRef.current) {
       const reason = target === "classes" ? "to open My Classes"
@@ -1742,6 +1763,12 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   const finalRanking = teams.length ? denseRank(teams, t => t.score).sort((a, b) => b.value - a.value) : [];
   const winners = finalRanking.filter(r => r.rank === 0).map(r => r.item);
 
+  // At most one of these opens by itself on the home page. A new teacher gets the tour and not also
+  // "What's new" that month, since everything is new to them.
+  const seenNotices = user && role === "teacher" ? getSeenNotices(user) : null;
+  const showTour = Boolean(user && seenNotices && !closedNotices.tour && !seenNotices.tour && isNewTeacher(user));
+  const showWhatsNew = whatsNewOpen || Boolean(seenNotices && !showTour && !closedNotices.whatsNew && seenNotices.whatsNew !== whatsNewPeriod() && hasRecentNews());
+
   if (screen === "welcome") return (
     <div ref={appRef} style={{ minHeight: "100vh", position: "relative", overflowX: "hidden", background: `linear-gradient(160deg,${theme.heroBg[0]} 0%,${theme.heroBg[1]} 45%,${theme.heroBg[2]} 100%)`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "32px 20px 40px", fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
       <ThemeAmbience themeId={theme.id} />
@@ -1827,11 +1854,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             genuinely different amounts of class time and this is the one place that says so. */}
         <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap", marginBottom: "18px" }}>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-            <button onClick={() => { setActiveClassId(null); setActiveClassName(null); setPendingLessonTopicId(null); setScreen("topic-select"); }} style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px 48px", fontSize: "20px", fontWeight: "900", cursor: "pointer", boxShadow: `0 8px 32px ${hexToRgba(theme.cta[1], 0.45)}`, letterSpacing: "0.01em", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" }}><Icon name="rocket" size={20} /> Start a Game</button>
+            <button data-help="home-start" onClick={() => { setActiveClassId(null); setActiveClassName(null); setPendingLessonTopicId(null); setScreen("topic-select"); }} style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px 48px", fontSize: "20px", fontWeight: "900", cursor: "pointer", boxShadow: `0 8px 32px ${hexToRgba(theme.cta[1], 0.45)}`, letterSpacing: "0.01em", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" }}><Icon name="rocket" size={20} /> Start a Game</button>
             <span style={{ color: "rgba(255,255,255,0.65)", fontSize: "12.5px", fontWeight: "700" }}>Perfect for the last 30 minutes of class!</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
-            <button onClick={() => setScreen("lessonplan")} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px 48px", fontSize: "20px", fontWeight: "900", cursor: "pointer", boxShadow: `0 8px 32px ${hexToRgba(theme.accent[1], 0.45)}`, letterSpacing: "0.01em", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" }}><Icon name="school" size={20} /> Lesson Plans</button>
+            <button data-help="home-lessons" onClick={() => setScreen("lessonplan")} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "16px", padding: "18px 48px", fontSize: "20px", fontWeight: "900", cursor: "pointer", boxShadow: `0 8px 32px ${hexToRgba(theme.accent[1], 0.45)}`, letterSpacing: "0.01em", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "8px" }}><Icon name="school" size={20} /> Lesson Plans</button>
             <span style={{ color: "rgba(255,255,255,0.65)", fontSize: "12.5px", fontWeight: "700" }}>~30 min lesson + ~30 min playing</span>
           </div>
         </div>
@@ -1839,11 +1866,11 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         {/* Secondary toolbar: one shared quiet pill (not 4-5 independent bordered buttons) so this
             reads as a lower-priority row instead of competing with the primary fork above it. */}
         <div style={{ display: "inline-flex", alignItems: "center", gap: "2px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "999px", padding: "6px", flexWrap: "wrap", justifyContent: "center" }}>
-          <button onClick={() => goToAccountScreen("classes")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="books" size={14} /> My Classes</button>
+          <button data-help="home-classes" onClick={() => goToAccountScreen("classes")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="books" size={14} /> My Classes</button>
           {!STUDENT_ACCOUNTS_PAUSED && (
-            <button onClick={() => goToAccountScreen("students")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="people" size={14} /> Students</button>
+            <button data-help="home-students" onClick={() => goToAccountScreen("students")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="people" size={14} /> Students</button>
           )}
-          <button onClick={() => { setLearnFilter(null); setLearnReturnTo("welcome"); setScreen("learn"); }} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="learn" size={14} /> Learn</button>
+          <button data-help="home-learn" onClick={() => { setLearnFilter(null); setLearnReturnTo("welcome"); setScreen("learn"); }} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="learn" size={14} /> Learn</button>
           <button onClick={() => goToAccountScreen("leaderboard")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="trophy" size={14} /> Leaderboard</button>
           <button onClick={() => goToAccountScreen("profile")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="person" size={14} /> My Profile</button>
           {/* Hidden during the free-launch phase — see FREE_LAUNCH_ALL_PREMIUM in data/constants.ts.
@@ -1859,6 +1886,9 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <StatBand topics={realTopicOptions.length} games={GAME_MODES.length} headingFont={theme.headingFont} />
         <EdTechBadge />
       </div>
+      <HelpButton screenId="welcome" autoOpen={showTour} onClosed={closeTour} />
+      {user && <WhatsNewButton onClick={() => setWhatsNewOpen(true)} />}
+      {showWhatsNew && <WhatsNewModal theme={theme} onClose={closeWhatsNew} />}
       <FeedbackButton />
       <BrandBadge isPaid={isPaid} />
     </div>
