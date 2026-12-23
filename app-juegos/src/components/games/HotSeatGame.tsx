@@ -6,7 +6,7 @@ import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
-import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
@@ -554,10 +554,14 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
               teams.length === 1
                 ? { title: "Listen", body: "The teacher describes a word out loud." }
                 : inputMode === "phone"
-                ? { title: "Look", body: "Teammates see the word on their phones. The guesser doesn't." }
+                ? { title: "Look", body: teamStructure === "solo" ? "One student guesses. Everyone else sees the word on their phones." : "Teammates see the word on their phones. The guesser doesn't." }
                 : { title: "Turn away", body: "One player from the team turns away from the screen." },
-              { title: "Describe", body: teams.length === 1 ? "No spelling, and no saying the word." : "Their teammates describe the word. No spelling, and no saying it." },
-              { title: "Guess", body: `Guess as many as you can. Each word is worth ${POINTS_PER_WORD} points.` },
+              teams.length === 1
+                ? { title: "Guess", body: "Say the word you think it is." }
+                : { title: "Describe", body: (inputMode === "phone" && teamStructure === "solo" ? "The whole class describes the word." : "Their teammates describe the word.") + " No spelling, and no saying it." },
+              teams.length === 1
+                ? { title: "Score", body: `Each word is worth ${POINTS_PER_WORD} points. Get as many as you can.` }
+                : { title: "Guess", body: `Guess as many as you can. Each word is worth ${POINTS_PER_WORD} points.` },
             ]}
           />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
@@ -576,14 +580,22 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
               handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
           {teams.length > 1 && (
             <>
-              {introStep === "setup" && (
-                <ScreenOrPhones
-                  question="Where will they see the word?" colors={START_COLORS}
-                  screen="The guesser has to turn away."
-                  phone="Only the students describing can see it."
-                  value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-                />
-              )}
+              {/* All the ways to play in ONE question that never disappears. The two phone choices are
+                  teamStructure ("groups" = teammates describe, "solo" = the whole class describes). */}
+              <GameChoice
+                question="How do you want to play?" colors={START_COLORS} helpId="start-where"
+                value={inputMode === "screen" ? "screen" : teamStructure}
+                onChange={id => {
+                  if (id === "screen") { handlePickScreenMode(); return; }
+                  setTeamStructure(id);
+                  if (introStep !== "qr") handlePickPhoneMode();
+                }}
+                choices={[
+                  { id: "screen", icon: "screen", title: "On this screen", body: "The guesser turns away. Teammates see the word here." },
+                  { id: "groups", icon: "people", title: "Phones: by team", body: "Teammates describe the word to their own guesser." },
+                  { id: "solo", icon: "person", title: "Phones: whole class", body: "One student guesses. Everyone else describes." },
+                ]}
+              />
 
               {introStep === "qr" && sessionCode && (() => {
                 const joinUrl = buildJoinUrl(sessionCode);
@@ -591,21 +603,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                   <PhoneJoinPanel
                     sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
                     accent="#FDBA74" panelBg="linear-gradient(160deg,#7C2D12,#1C0701)" borderColor="#F9731666"
-                    footer={
-                      <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#FED7AA99", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                        Switch back to Play on Screen
-                      </button>
-                    }
-                  >
-                    <GameChoice
-                      question="Who is on each team?" colors={START_COLORS} helpId="start-teams"
-                      value={teamStructure} onChange={setTeamStructure}
-                      choices={[
-                        { id: "groups", icon: "people", title: "A group", body: "Teammates describe. Their phones show the word." },
-                        { id: "solo", icon: "person", title: "One student", body: "The whole class describes for whoever is guessing." },
-                      ]}
-                    />
-                  </PhoneJoinPanel>
+                  />
                 );
               })()}
             </>

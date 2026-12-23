@@ -804,25 +804,18 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
             of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
             code (see handlePickPhoneMode) rather than starting a new one. */}
         <>
-          {introStep === "setup" && (
-            <ScreenOrPhones
-              question="How will teams answer?" colors={START_COLORS}
-              screen="One team at a time says its sentences out loud."
-              phone="Everyone types at the same time, each with their own word. You judge when the round ends."
-              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-            />
-          )}
+          <ScreenOrPhones
+            question="How will teams answer?" colors={START_COLORS}
+            screen="One team at a time says its sentences out loud."
+            phone="Everyone types at the same time, each with their own word. You judge when the round ends."
+            value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+          />
 
           {introStep === "qr" && sessionCode && (
             <PhoneJoinPanel
               sessionCode={sessionCode} joinUrl={buildJoinUrl(sessionCode)} teams={teams} connectedTeamIds={connectedTeamIds}
               phoneCountByTeam={Object.fromEntries(teams.map(t => [String(t.id), (connectedByTeam[String(t.id)] ?? []).length]))}
               accent="#A5B4FC" panelBg="linear-gradient(160deg,#312E81,#1E1B4B)" borderColor="#4338CA66"
-              footer={
-                <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#C7D2FE99", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                  Switch back to Play on Screen
-                </button>
-              }
             />
           )}
         </>

@@ -837,14 +837,12 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
             handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         {propTeams.length > 1 && !isThemeMode && (
           <>
-            {introStep === "setup" && (
-              <ScreenOrPhones
-                question="How will teams answer when they fight for a zone?" colors={START_COLORS}
-                screen="You tap the team that answers first."
-                phone="Teams buzz in on their phones. Everything else stays on this screen."
-                value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-              />
-            )}
+            <ScreenOrPhones
+              question="How will teams answer when they fight for a zone?" colors={START_COLORS}
+              screen="You tap the team that answers first."
+              phone="Teams buzz in on their phones. Everything else stays on this screen."
+              value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+            />
 
             {introStep === "qr" && sessionCode && (() => {
               const joinUrl = buildJoinUrl(sessionCode);
@@ -852,11 +850,6 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 <PhoneJoinPanel
                   sessionCode={sessionCode} joinUrl={joinUrl} teams={propTeams} connectedTeamIds={connectedTeamIds}
                   accent="#F9A8D4" panelBg="linear-gradient(160deg,#831843,#4C0519)" borderColor="#F9A8D455"
-                  footer={
-                    <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                      Switch back to Play on Screen
-                    </button>
-                  }
                 />
               );
             })()}

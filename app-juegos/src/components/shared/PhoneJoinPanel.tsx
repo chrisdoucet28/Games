@@ -40,7 +40,7 @@ function isLightBackground(bg: string): boolean {
 export function PhoneJoinPanel({ sessionCode, joinUrl, teams, connectedTeamIds, accent, panelBg, borderColor, children, footer, phoneCountByTeam }: PhoneJoinPanelProps) {
   const light = isLightBackground(panelBg);
   return (
-    <div style={{ background: panelBg, border: `2px solid ${borderColor}`, borderRadius: "20px", padding: "20px", maxWidth: "360px", marginLeft: "auto", marginRight: "auto", ...(light ? { color: "#1F2937" } : {}) }}>
+    <div style={{ background: panelBg, border: `2px solid ${borderColor}`, borderRadius: "20px", padding: "20px", maxWidth: "360px", marginLeft: "auto", marginRight: "auto", marginBottom: "22px", color: light ? "#1F2937" : "white" }}>
       <div style={{ fontWeight: "800", fontSize: "14px", color: accent, marginBottom: "12px" }}>📱 Scan to join, or go to the site and enter this code:</div>
       <div style={{ background: "white", borderRadius: "12px", padding: "12px", display: "inline-block", ...(light ? { boxShadow: "0 1px 4px rgba(0,0,0,0.12)" } : {}) }}>
         <QRCodeSVG value={joinUrl} size={160} />
@@ -51,7 +51,7 @@ export function PhoneJoinPanel({ sessionCode, joinUrl, teams, connectedTeamIds, 
         {teams.map(t => (
           <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: light ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.06)", borderRadius: "8px", padding: "6px 10px", fontSize: "13px" }}>
             <span><TeamIcon team={t} /> {t.name}</span>
-            <span style={{ color: connectedTeamIds.has(t.id) ? (light ? "#15803D" : "#4ADE80") : "#6B7280", fontWeight: "700" }}>
+            <span style={{ color: connectedTeamIds.has(t.id) ? (light ? "#15803D" : "#4ADE80") : (light ? "#4B5563" : "#D1D5DB"), fontWeight: "700" }}>
               {connectedTeamIds.has(t.id)
                 ? (phoneCountByTeam && (phoneCountByTeam[String(t.id)] ?? 0) > 0
                     ? `✅ ${phoneCountByTeam[String(t.id)]} phone${phoneCountByTeam[String(t.id)] === 1 ? "" : "s"}`

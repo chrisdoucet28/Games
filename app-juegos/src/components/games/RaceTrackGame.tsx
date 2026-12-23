@@ -871,14 +871,12 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             starting a new one. */}
         {teams.length > 1 && (
           <>
-            {introStep === "setup" && (
-              <ScreenOrPhones
-                question="How will teams answer first?" colors={START_COLORS}
-                screen="You tap the team that answers first."
-                phone="Teams buzz in on their phones."
-                value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-              />
-            )}
+            <ScreenOrPhones
+              question="How will teams answer first?" colors={START_COLORS}
+              screen="You tap the team that answers first."
+              phone="Teams buzz in on their phones."
+              value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+            />
 
             {introStep === "qr" && sessionCode && (() => {
               const joinUrl = buildJoinUrl(sessionCode);
@@ -886,11 +884,6 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                 <PhoneJoinPanel
                   sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
                   accent="#F87171" panelBg="linear-gradient(160deg,#1E293B,#0B0F17)" borderColor="#EF444466"
-                  footer={
-                    <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#5A7399", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                      Switch back to Play on Screen
-                    </button>
-                  }
                 />
               );
             })()}

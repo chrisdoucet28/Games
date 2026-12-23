@@ -6,7 +6,7 @@ import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS, RELAY_QUESTION_STARTERS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
-import { GameTitle, GameSteps, GameChoice, ScreenOrPhones, GameNumbers } from "../shared/GameStart";
+import { GameTitle, GameSteps, GameChoice, GameNumbers } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
@@ -892,8 +892,12 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
             steps={[
               together
                 ? { title: "Split up", body: "Every team plays at once. One person guesses. Teammates see the word on their phones." }
-                : { title: "Come up", body: isSolo ? "You have a secret word to find." : "One person from each team comes to the front. Each has a secret word to find." },
-              { title: "Ask", body: `Ask yes/no questions about your word. You get up to ${QUESTIONS_PER_PERSON}.` },
+                : isSolo ? { title: "Get a word", body: "You have a secret word to find." }
+                : inputMode === "phone" ? { title: "Get a word", body: "One person guesses. Teammates see the secret word on their phones." }
+                : { title: "Come up", body: "One person from each team comes to the front. Each has a secret word to find." },
+              { title: "Ask", body: together
+                ? `Ask yes/no questions about your word. You get up to ${QUESTIONS_PER_PERSON}.`
+                : `Ask one yes/no question. Then ${isSolo ? "the computer" : "the next team"} goes. You get up to ${QUESTIONS_PER_PERSON}.` },
               { title: "Guess", body: `Fewer questions, more points: from ${MAX_POINTS} down to ${MIN_POINTS}.` },
             ]}
           />
@@ -916,14 +920,26 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
               the word and the controls since there's no second phone to be the answerer), the same
               fallback a one-phone team already needed for in-person play. */}
           <>
-            {introStep === "setup" && (
-              <ScreenOrPhones
-                question="Where will you play?" colors={START_COLORS}
-                screen="One person comes up at a time. You keep track of the questions."
-                phone="Teammates see the word on their phones, so every student can join in."
-                value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-              />
-              )}
+            {/* All the ways to play in ONE question that never disappears, so a teacher sees them all
+                before choosing and can change their mind. "All at once" vs "Take turns" is PlayStyle;
+                solo has nobody to play alongside, so it only gets one phone choice. */}
+            <GameChoice
+              question="How do you want to play?" colors={START_COLORS} helpId="start-where"
+              value={inputMode === "screen" ? "screen" : isSolo ? "turns" : playStyle}
+              onChange={id => {
+                if (id === "screen") { handlePickScreenMode(); return; }
+                if (!isSolo) setPlayStyle(id);
+                if (introStep !== "qr") handlePickPhoneMode();
+              }}
+              choices={isSolo ? [
+                { id: "screen", icon: "screen", title: "On this screen", body: "You keep track of the questions." },
+                { id: "turns", icon: "phone", title: "On a phone", body: "The student plays from their own phone." },
+              ] : [
+                { id: "screen", icon: "screen", title: "On this screen", body: "One person from each team comes up. No phones." },
+                { id: "together", icon: "bolt", title: "Phones: all at once", body: "Every team plays at the same time. 2 phones or more per team." },
+                { id: "turns", icon: "phone", title: "Phones: take turns", body: "One question, then the next team. 1 phone or more per team." },
+              ]}
+            />
 
               {introStep === "qr" && sessionCode && (() => {
                 const joinUrl = buildJoinUrl(sessionCode);
@@ -933,37 +949,16 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                 // own PhoneJoinPanel call already uses).
                 propTeams.forEach(t => { phoneCountByTeam[String(t.id)] = (connectedByTeam[String(t.id)] ?? []).length; });
                 return (
-                  <>
-                  {/* "Take turns" vs "All at once" — see PlayStyle. Hidden for solo (one team vs
-                      the CPU has nobody to play alongside). */}
-                  {!isSolo && (
-                    <GameChoice
-                      question="How should teams play?" colors={START_COLORS} helpId="start-teams"
-                      value={playStyle} onChange={setPlayStyle}
-                      choices={[
-                        { id: "together", icon: "bolt", title: "All at once", body: "Every team plays at the same time. Each team needs 2 phones or more." },
-                        { id: "turns", icon: "refresh", title: "Take turns", body: "One question per team, then the next team." },
-                      ]}
-                    />
-                  )}
                   <PhoneJoinPanel
                     sessionCode={sessionCode} joinUrl={joinUrl} teams={propTeams} connectedTeamIds={connectedTeamIds}
                     phoneCountByTeam={phoneCountByTeam}
                     accent="#5EEAD4" panelBg="linear-gradient(160deg,#0F766E,#022C22)" borderColor="#2DD4BF66"
                     footer={
-                      <>
-                        <div style={{ fontSize: "12px", color: "#99F6E4", marginBottom: "8px", lineHeight: 1.5 }}>
-                          Every student can join on their own phone — pick the same team to share it.
-                          However many phones are on a team when you hit "Let's Play!" is that team's
-                          people count for the whole game, so uneven teams are fine.
-                        </div>
-                        <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#99F6E499", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                          Switch back to Play on Screen
-                        </button>
-                      </>
+                      <div style={{ fontSize: "14px", color: "#CCFBF1", lineHeight: 1.5 }}>
+                        Every student can join. Uneven teams are fine.
+                      </div>
                     }
                   />
-                  </>
                 );
               })()}
           </>
@@ -973,12 +968,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
               mode skips this entirely (see the explainer below it): each team's real count comes
               from how many phones actually join it, so an uneven class never has to be forced into
               one shared number. */}
-          {inputMode === "screen" ? (
-            <GameNumbers question="How many people are on each team?" options={[1, 2, 3, 4, 5, 6]} value={peoplePerTeam} onChange={setPeoplePerTeam} colors={START_COLORS} helpId="start-teams" />
-          ) : (
-            <p style={{ margin: "0 auto 20px", maxWidth: "460px", fontSize: "14px", lineHeight: 1.4, color: START_COLORS.muted }}>
-              Each team's size is the number of phones that join it, so uneven teams are fine.
-            </p>
+          {inputMode === "screen" && (
+            <GameNumbers question={isSolo ? "How many people are playing?" : "How many people are on each team?"} options={[1, 2, 3, 4, 5, 6]} value={peoplePerTeam} onChange={setPeoplePerTeam} colors={START_COLORS} helpId="start-teams" />
           )}
 
           {/* How many full laps through that roster to play — without this a team was done for good
@@ -1025,7 +1016,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
           )}
           {teamsNeedingSecondPhone.length > 0 && (
             <div style={{ fontSize: "13px", color: "#FDE68A", fontWeight: "700", marginBottom: "10px", maxWidth: "460px", marginLeft: "auto", marginRight: "auto", lineHeight: 1.5 }}>
-              "All at once" needs a 2nd phone on: {teamsNeedingSecondPhone.join(", ")} — or switch to "Take turns" above.
+              "All at once" needs a 2nd phone on: {teamsNeedingSecondPhone.join(", ")}. Or choose "Phones: take turns" above.
             </div>
           )}
           <button

@@ -1038,14 +1038,12 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
             of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
-          {introStep === "setup" && (
-            <ScreenOrPhones
-              question="How will teams hand in sentences?" colors={START_COLORS}
-              screen="Teams write them down and you post them here."
-              phone="Teams type them on their phones. You judge them here."
-              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-            />
-          )}
+          <ScreenOrPhones
+            question="How will teams hand in sentences?" colors={START_COLORS}
+            screen="Teams write them down and you post them here."
+            phone="Teams type them on their phones. You judge them here."
+            value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+          />
 
           {introStep === "qr" && sessionCode && (() => {
             const joinUrl = buildJoinUrl(sessionCode);
@@ -1053,11 +1051,6 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
               <PhoneJoinPanel
                 sessionCode={sessionCode} joinUrl={joinUrl} teams={propTeams} connectedTeamIds={connectedTeamIds}
                 accent="#92400E" panelBg="linear-gradient(160deg,#FFFFFF,#FEF3C7)" borderColor="#FDE68A"
-                footer={
-                  <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                    Switch back to Play on Screen
-                  </button>
-                }
               >
                 {/* Used to offer a "write it down, tell the teacher" (spoken) choice alongside
                     typing here — removed as a pointless extra decision, same reasoning as Order

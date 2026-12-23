@@ -38,9 +38,11 @@ export function GameChoice<T extends string>({ question, choices, value, onChang
   question: string; choices: Choice<T>[]; value: T; onChange: (id: T) => void; colors: StartColors; helpId?: string;
 }) {
   const gap = choices.length > 2 ? 10 : 12;
-  const minWidth = choices.length <= 2 ? 220 : choices.length === 3 ? 160 : 125;
+  // Three choices with icons: more room, and the explanation gets the card's full width.
+  const roomy = choices.length === 3 && choices.some(c => c.icon);
+  const minWidth = choices.length <= 2 ? 220 : choices.length === 3 ? (roomy ? 200 : 160) : 125;
   return (
-    <div role="radiogroup" aria-label={question} data-help={helpId} style={{ maxWidth: 620, margin: "0 auto 22px" }}>
+    <div role="radiogroup" aria-label={question} data-help={helpId} style={{ maxWidth: roomy ? 760 : 620, margin: "0 auto 22px" }}>
       <div style={{ fontSize: 17, fontWeight: 900, color: colors.text, marginBottom: 10 }}>{question}</div>
       <div style={centeredRow(gap)}>
         {choices.map(c => {
@@ -48,14 +50,15 @@ export function GameChoice<T extends string>({ question, choices, value, onChang
           return (
             <button
               key={c.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(c.id)}
-              style={{ ...centeredCard(choices.length, minWidth, gap), display: "flex", alignItems: "flex-start", gap: 11, textAlign: "left", padding: choices.length > 2 ? 12 : 14, borderRadius: 14, cursor: "pointer", fontFamily: "inherit", color: colors.text, background: on ? colors.selected : colors.panel, border: `3px solid ${on ? colors.accent : colors.border}` }}
+              style={{ ...centeredCard(choices.length, minWidth, gap), display: "flex", flexWrap: roomy ? "wrap" : "nowrap", alignItems: "flex-start", alignContent: "flex-start", gap: roomy ? "6px 9px" : 11, textAlign: "left", padding: choices.length > 2 ? 12 : 14, borderRadius: 14, cursor: "pointer", fontFamily: "inherit", color: colors.text, background: on ? colors.selected : colors.panel, border: `3px solid ${on ? colors.accent : colors.border}` }}
             >
               {c.icon && <span style={{ flexShrink: 0, marginTop: 2, color: on ? colors.accent : colors.muted }}><Icon name={c.icon} size={22} /></span>}
               <span style={{ flex: 1 }}>
                 <span style={{ display: "block", fontWeight: 900, fontSize: 16 }}>{c.title}</span>
-                {c.body && <span style={{ display: "block", fontSize: 14, lineHeight: 1.4, color: colors.muted, marginTop: 2 }}>{c.body}</span>}
+                {c.body && !roomy && <span style={{ display: "block", fontSize: 14, lineHeight: 1.4, color: colors.muted, marginTop: 2 }}>{c.body}</span>}
               </span>
               <span aria-hidden="true" style={{ flexShrink: 0, width: 22, height: 22, boxSizing: "border-box", borderRadius: "50%", border: `2px solid ${on ? colors.accent : colors.muted}`, background: on ? colors.accent : "transparent", color: colors.onAccent, display: "flex", alignItems: "center", justifyContent: "center" }}>{on && <Icon name="check" size={12} />}</span>
+              {c.body && roomy && <span style={{ flexBasis: "100%", fontSize: 14, lineHeight: 1.4, color: colors.muted }}>{c.body}</span>}
             </button>
           );
         })}

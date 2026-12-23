@@ -599,14 +599,12 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
-        {introStep === "setup" && (
-          <ScreenOrPhones
-            question="Where will teams play?" colors={START_COLORS}
-            screen="One player hits the moles here."
-            phone="The team that's playing hits the moles on its own phone."
-            value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-          />
-        )}
+        <ScreenOrPhones
+          question="Where will teams play?" colors={START_COLORS}
+          screen="One player hits the moles here."
+          phone="The team that's playing hits the moles on its own phone."
+          value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+        />
 
         {introStep === "qr" && sessionCode && (() => {
           const joinUrl = buildJoinUrl(sessionCode);
@@ -614,11 +612,6 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             <PhoneJoinPanel
               sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
               accent="#BEF264" panelBg="linear-gradient(160deg,#3F6212,#1A2E05)" borderColor="#BEF26466"
-              footer={
-                <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                  Switch back to Play on Screen
-                </button>
-              }
             />
           );
         })()}

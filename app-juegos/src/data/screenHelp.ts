@@ -89,11 +89,11 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     { name: "The computer", body: "With only one team, the computer plays against them. You choose how good it is.", target: "start-difficulty", where: ONE_TEAM },
   ]),
   "game:hotseat": game("Hot Seat", [
-    phones("On phones, only the students describing can see the word. Nobody has to turn away."),
+    { name: "Three ways to play", body: "On your screen, on phones with each team describing for its own guesser, or on phones with the whole class describing. Students scan a code. No account needed.", target: "start-where", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
   ]),
   "game:relay": game("Word Relay", [
-    phones("On phones, all the teams can play at the same time."),
+    { name: "Three ways to play", body: "On your screen, on phones with every team at once, or on phones taking turns. Students scan a code. No account needed.", target: "start-where", where: START },
     { name: "Rounds", body: "More rounds means more words for every student.", target: "start-length", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
   ]),

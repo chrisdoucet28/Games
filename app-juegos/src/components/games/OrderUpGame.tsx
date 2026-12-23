@@ -1021,14 +1021,12 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
-          {introStep === "setup" && (
-            <ScreenOrPhones
-              question="How will teams answer?" colors={START_COLORS}
-              screen="Teams write their sentence down and you judge it."
-              phone="Teams type it on their phones. You judge it here."
-              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-            />
-          )}
+          <ScreenOrPhones
+            question="How will teams answer?" colors={START_COLORS}
+            screen="Teams write their sentence down and you judge it."
+            phone="Teams type it on their phones. You judge it here."
+            value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+          />
 
           {introStep === "qr" && sessionCode && (() => {
             const joinUrl = buildJoinUrl(sessionCode);
@@ -1036,11 +1034,6 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
               <PhoneJoinPanel
                 sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
                 accent="#BE185D" panelBg="linear-gradient(160deg,#FFFFFF,#FFE4E6)" borderColor="#FBCFE8"
-                footer={
-                  <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                    Switch back to Play on Screen
-                  </button>
-                }
               >
                 {/* Used to offer a "Show your teacher" (spoken) choice alongside typing here —
                     removed as a pointless extra decision: screen mode already covers in-person

@@ -891,14 +891,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
               code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
           <>
-          {introStep === "setup" && (
-            <ScreenOrPhones
-              question="Where will teams see their secret topic?" colors={START_COLORS}
-              screen="Teams come up one at a time to read it."
-              phone="Each team reads it privately on its phone."
-              value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-            />
-          )}
+          <ScreenOrPhones
+            question="Where will teams see their secret topic?" colors={START_COLORS}
+            screen="Teams come up one at a time to read it."
+            phone="Each team reads it privately on its phone."
+            value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+          />
 
           {introStep === "qr" && sessionCode && (() => {
             const joinUrl = buildJoinUrl(sessionCode);
@@ -907,16 +905,11 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
                 accent="#38BDF8" panelBg="linear-gradient(160deg,#1E3A5F,#0F172A)" borderColor="#38BDF866"
                 footer={
-                  <>
-                    {teacherJoining && (
+                    teacherJoining && (
                       <div style={{ fontSize: "12px", color: "#FCD34D", fontWeight: "700", marginBottom: "10px", lineHeight: 1.5 }}>
                         <Icon name="phone" size={12} /> Teacher playing too? Scan this with your own phone too and join as "Teacher" — that way your role stays hidden from the class, same as theirs.
                       </div>
-                    )}
-                    <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                      Switch back to Play on Screen
-                    </button>
-                  </>
+                    )
                 }
               />
             );

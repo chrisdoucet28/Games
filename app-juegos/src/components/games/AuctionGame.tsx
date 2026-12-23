@@ -559,13 +559,11 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             of Screen vs Phones for it specifically; picking Phones reuses the existing class-level
             code (see handlePickPhoneMode/ensurePhoneSession) rather than starting a new one. */}
         <>
-        {introStep === "setup" && (
-          <ScreenOrPhones
-            question="Where will teams bet?" colors={START_COLORS}
-            screen="You tap in each team's bet." phone="Teams scan a code and bet in secret. No account needed."
-            value={inputMode} onScreen={handlePickScreenMode} onPhone={handlePickPhoneMode}
-          />
-        )}
+        <ScreenOrPhones
+          question="Where will teams bet?" colors={START_COLORS}
+          screen="You tap in each team's bet." phone="Teams scan a code and bet in secret. No account needed."
+          value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
+        />
 
         {introStep === "qr" && sessionCode && (() => {
           const joinUrl = buildJoinUrl(sessionCode);
@@ -573,11 +571,6 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             <PhoneJoinPanel
               sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
               accent="#FCD34D" panelBg="linear-gradient(160deg,#3B0764,#1E1033)" borderColor="#FCD34D66"
-              footer={
-                <button onClick={handlePickScreenMode} style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>
-                  Switch back to Play on Screen
-                </button>
-              }
             />
           );
         })()}
