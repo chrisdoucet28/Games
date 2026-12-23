@@ -2586,6 +2586,7 @@ export const REAL_WORLD_READINGS: Record<string, RealWorldReading> = {
 
   predictions_impressions: {
     title: "The Old Cinema on Mill Street",
+    audioUrl: `${MEDIA_BASE}/audio/real-world/predictions_impressions.mp3`,
     passage: [
       "For almost twenty years, the old cinema on Mill Street has been empty. Most people walk past it without looking. Last month, however, workers put up a large fence around the building, and since then the whole town has been talking. Something is happening, and everyone seems to have an opinion about it.",
       "The building is believed to be about a hundred years old. Our town is known for its market and its stone bridge, but older residents say the cinema was once just as famous. It is widely considered the most beautiful building on the street, although at the moment it appears to be falling down. Part of the roof is missing, and pigeons tend to sit in the broken windows.",
