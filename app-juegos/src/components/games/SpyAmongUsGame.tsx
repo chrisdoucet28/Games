@@ -1110,9 +1110,10 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                     <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "6px" }}>
                       {isSpy(peekTeam.id) ? "You are the SPY!" : "You are a CREWMATE"}
                     </div>
-                    <div style={{ fontWeight: "900", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.04em", opacity: 0.85, marginBottom: "6px" }}>
-                      Your topic: {isSpy(peekTeam.id) ? spyRound.spyTopic : round.crewmateTopic}
-                    </div>
+                    <div style={{ fontWeight: "900", marginBottom: "10px", lineHeight: 1.25 }}>
+              <div style={{ fontSize: "14px", opacity: 0.85 }}>Your topic</div>
+              <div style={{ fontSize: "24px", overflowWrap: "anywhere" }}>{isSpy(peekTeam.id) ? spyRound.spyTopic : round.crewmateTopic}</div>
+            </div>
                     <div
                       style={{
                         background: "rgba(0,0,0,0.25)",

@@ -860,6 +860,10 @@ export type RocketFuelStatePayload = {
   // first dealt a prompt; present and possibly 0 once it has been (0 means it's done for this turn,
   // not disconnected).
   timeLeftByDevice: Record<string, number>;
+  // Seconds of thinking time left on this device's current prompt. Its clock above stands still
+  // and its writing box stays shut until this hits 0 or the student taps "I'm ready" — the phone
+  // version of screen mode's reading time.
+  readingLeftByDevice: Record<string, number>;
   // The most recent time bonus THIS device earned — `key` only ever increases, so a phone can
   // tell "I haven't shown this one yet" from "this is the same bonus I already showed" even
   // across re-broadcasts. Absent for a device that's never earned one. Purely a display signal
@@ -870,10 +874,13 @@ export type RocketFuelStatePayload = {
   ts: number;
 };
 
-// Broadcast phone -> screen. Only one action — there's no live judging to react to from a phone,
-// just "here's my sentence for this prompt," validated against promptByDevice so a stray/duplicate
+// Broadcast phone -> screen. "ready" ends this device's thinking time early and starts its clock.
+// Otherwise there's no live judging to react to from a phone, just "submit" — "here's my sentence
+// for this prompt," validated against promptByDevice so a stray/duplicate
 // send can't double-submit or submit for a prompt that's already moved on.
-export type RocketFuelActionPayload = { teamId: string | number; deviceId: string; action: "submit"; text: string };
+export type RocketFuelActionPayload =
+  | { teamId: string | number; deviceId: string; action: "submit"; text: string }
+  | { teamId: string | number; deviceId: string; action: "ready" };
 
 function rocketChannelName(code: string): string {
   return `rocket-${code}`;

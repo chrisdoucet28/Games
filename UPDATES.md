@@ -27,6 +27,18 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 23) New How to Play videos for all 17 games.** Slower, with less text and simple English. When the
+  phone version is different, both are shown side by side.
+- **(Dec 23) Hot Potato and Vault Heist have new points and secret awards.** Each Hot Potato round and each vault
+  lock is worth more than the last. At the end, three surprise awards give extra points.
+- **(Dec 23) Zombie Siege has a new look.** A big counter shows how many zombies are left, the prompt and team
+  buttons fit next to the map, and a tick shows which teams have spoken. The prompt also no longer gets stuck
+  when a team is out.
+- **(Dec 23) Battleship is shorter with 5 teams.** They now play on 3x3 boards.
+- **(Dec 23) Rocket Fuel on phones: time to think.** Students get 10 seconds before the clock starts, or tap
+  "I'm ready". At the end, the losing rockets now fall one at a time.
+- **(Dec 23) Easier to read.** Bigger moles and questions in Word Whack, clearer orders in Order Up, bigger topics
+  in Spy Among Us, long questions that fit in Race Track, and real points on the King of the Hill zones.
 - **(Dec 23) The yellow "?" is on more pages.** Choosing topics, Lesson Plans, Learn, Students,
   Leaderboard, My Profile and the results page now have it. Tap it and the page explains itself.
 - **(Dec 23) My Classes is easier to use.** Each class has three tabs: Play, Students and Progress.

@@ -39,6 +39,9 @@ const POINTS_PER_CORRECT = 20;
 // feedback: without this, a student could lose several seconds of their turn just processing the
 // prompt before they'd even started trying to answer it.
 const READING_SECONDS = 10;
+// Phones only: the next word is dealt the instant a sentence is sent, while that phone is still
+// showing "Sent!" — these extra seconds cover it so the student still gets the full reading time.
+const SENT_SCREEN_SECONDS = 2;
 // A correct answer hands back a random one of these to the turn clock — never points, since fuel
 // is a secret until launch and shouldn't gain a luck element; time is the reward instead, with the
 // exact amount (including sometimes nothing, so it's not a bonus every single time) a fun surprise
@@ -51,7 +54,15 @@ const TIME_BONUS_OPTIONS = [0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 10, 10, 10, 10, 
 const LAUNCH_BONUS_BY_RANK = [50, 30, 15, 5];
 const MAX_FLIGHT_PX = 460;
 const MIN_HEIGHT_FRACTION = 0.12; // even a 0-fuel rocket still visibly lifts off
-const ASCENT_MS = 14000;
+// The launch: every rocket rises together, then the losing rockets drop out ONE AT A TIME, lowest
+// first, each with a turn of its own (splutter, fall right out of view, then a pause) before the
+// next one starts. The flight gets longer with more teams instead of squeezing the drops together.
+const RISE_MS = 4000;
+const SPLUTTER_MS = 900;
+const FALL_MS = 1300;
+const PAUSE_MS = 1100;
+const DROP_MS = SPLUTTER_MS + FALL_MS + PAUSE_MS;
+const WINNER_CLIMB_MS = 2500;
 const IGNITION_MS = 550;
 const HOLD_MS = 1600;
 const LIFTOFF_MS = 1800;
@@ -297,6 +308,8 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // team's live turn (the effect below), and is cleared along with that team's prompts whenever
   // its turn ends (clearPromptsForTeam) so its NEXT turn starts with a fresh clock, not 0.
   const [deviceTimeLeft, setDeviceTimeLeft] = useState<Record<string, number>>({});
+  // Each device's own thinking time on its current prompt; its clock stands still until this is 0.
+  const [deviceReadingLeft, setDeviceReadingLeft] = useState<Record<string, number>>({});
 
   const cursorRef = useRef(0);
   const readingKeyRef = useRef(0);
@@ -306,6 +319,11 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   const connectedByTeamRef = useRef<Record<string, string[]>>({});
   const promptsByDeviceRef = useRef<Record<string, QuestionData>>({});
   const deviceTimeLeftRef = useRef<Record<string, number>>({});
+  const deviceReadingLeftRef = useRef<Record<string, number>>({});
+  const updateDeviceReading = (next: Record<string, number>) => {
+    deviceReadingLeftRef.current = next;
+    setDeviceReadingLeft(next);
+  };
   // The most recent time bonus each device has earned, broadcast so that device's own phone can
   // show it on the "Sent!" screen — see liveSession.ts's lastBonusByDevice. key only ever
   // increases (bonusKeyCounterRef), so a phone can tell a fresh bonus from one it already showed.
@@ -385,12 +403,13 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // device the instant it submits (so it can keep going without waiting). Mutates the ref
   // synchronously so the channel effect's own sendState (and a same-tick caller) always reads the
   // latest assignment rather than a stale closure value.
-  const dealPromptTo = (deviceId: string) => {
+  const dealPromptTo = (deviceId: string, readingSeconds: number = READING_SECONDS) => {
     const next = nextPoolPrompt();
     const updated = { ...promptsByDeviceRef.current };
     if (next) updated[deviceId] = next; else delete updated[deviceId];
     promptsByDeviceRef.current = updated;
     setPromptsByDevice(updated);
+    updateDeviceReading({ ...deviceReadingLeftRef.current, [deviceId]: readingSeconds });
     // Starts this device's own clock the first time it's ever dealt a prompt this turn — a late
     // joiner gets a full TURN_SECONDS of their own, not whatever's left of anyone else's.
     if (deviceTimeLeftRef.current[deviceId] === undefined) {
@@ -415,6 +434,9 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
     deviceIds.forEach(id => delete updatedClocks[id]);
     deviceTimeLeftRef.current = updatedClocks;
     setDeviceTimeLeft(updatedClocks);
+    const updatedReading = { ...deviceReadingLeftRef.current };
+    deviceIds.forEach(id => delete updatedReading[id]);
+    updateDeviceReading(updatedReading);
     const updatedBonuses = { ...lastBonusByDeviceRef.current };
     deviceIds.forEach(id => delete updatedBonuses[id]);
     lastBonusByDeviceRef.current = updatedBonuses;
@@ -474,12 +496,20 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       const ids = Object.keys(clocks);
       if (ids.length === 0) return;
       const updatedClocks: Record<string, number> = {};
+      const updatedReading = { ...deviceReadingLeftRef.current };
       const justExpired: string[] = [];
       ids.forEach(id => {
+        // Still thinking about its word: that runs down first, the clock waits.
+        if (clocks[id] > 0 && updatedReading[id] > 0) {
+          updatedReading[id] -= 1;
+          updatedClocks[id] = clocks[id];
+          return;
+        }
         const next = clocks[id] > 0 ? clocks[id] - 1 : clocks[id];
         updatedClocks[id] = next;
         if (clocks[id] > 0 && next === 0) justExpired.push(id);
       });
+      updateDeviceReading(updatedReading);
       deviceTimeLeftRef.current = updatedClocks;
       setDeviceTimeLeft(updatedClocks);
       if (justExpired.length > 0) {
@@ -514,7 +544,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       // currentQ here — there's nothing for it to show that would mean anything (each phone is
       // working a different prompt), so phase === "team-turn"'s render branches on inputMode
       // instead of ever touching currentQ in this mode.
-      Object.values(connectedByTeamRef.current).flat().forEach(dealPromptTo);
+      Object.values(connectedByTeamRef.current).flat().forEach(deviceId => dealPromptTo(deviceId));
     } else {
       drawPrompt();
     }
@@ -602,14 +632,33 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
     return () => clearTimeout(t);
   }, [phase]);
 
+  // Which rockets fly, how much fuel each has, and the order the losers fall in. Solo races one
+  // rocket per round (see roundFuelRef) — every earlier round is a grey "shadow" rocket — while
+  // teams each fly their own total. Whoever has the most fuel (ties included) never falls. Losing
+  // teams on equal fuel still fall one by one; the results screen shows them as level.
+  const getLaunchField = () => {
+    const isSolo = teams.length === 1;
+    const rounds = isSolo ? Array.from({ length: round }, (_, i) => i + 1) : [];
+    const compareTeams: Team[] = isSolo
+      ? rounds.map(r => r === round ? teams[0] : {
+          id: shadowRoundId(r), name: `Round ${r}`, color: SHADOW_COLOR, mascot: null, score: 0,
+        })
+      : teams;
+    const compareFuelById: Record<string | number, number> = isSolo
+      ? Object.fromEntries(rounds.map(r => [r === round ? teams[0].id : shadowRoundId(r), roundFuelRef.current[r] ?? 0]))
+      : fuelRef.current;
+    const fallOrder = rankByFuel(compareTeams, compareFuelById).filter(r => r.rank > 0).map(r => r.team.id).reverse();
+    return { isSolo, compareTeams, compareFuelById, fallOrder, flightMs: RISE_MS + fallOrder.length * DROP_MS + WINNER_CLIMB_MS };
+  };
+
   useEffect(() => {
     if (phase !== "launching") return;
     const liftoffT = setTimeout(() => setLaunched(true), 50);
     // All points — base fuel points AND the launch-rank bonus — land together right as the
     // flight resolves, so the scoreboard stays blank through the whole simulation. Solo now uses
     // the same shared-frame comparative climb as multi-team (see the render branch below), so it
-    // shares the same fixed ASCENT_MS timing too — no more fuel-scaled flight length.
-    const finishT = setTimeout(finalizeLaunch, ASCENT_MS + HOLD_MS);
+    // shares the same timing too.
+    const finishT = setTimeout(finalizeLaunch, getLaunchField().flightMs + HOLD_MS);
     return () => { clearTimeout(liftoffT); clearTimeout(finishT); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
@@ -645,6 +694,8 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
         roster: teams.map(t => ({ id: t.id, name: t.name, color: t.color, mascot: t.mascot })),
         promptByDevice,
         timeLeftByDevice: { ...deviceTimeLeftRef.current },
+        readingLeftByDevice: Object.fromEntries(
+          Object.entries(deviceReadingLeftRef.current).map(([id, s]) => [id, Math.min(s, READING_SECONDS)])),
         lastBonusByDevice: { ...lastBonusByDeviceRef.current },
         connectedTeamIds: Array.from(connectedTeamIdsRef.current),
         ts: Date.now(),
@@ -688,12 +739,17 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       const action = payload as RocketFuelActionPayload;
       if (phaseRef.current !== "team-turn") return;
       if (!promptsByDeviceRef.current[action.deviceId]) return;
+      if (action.action === "ready") {
+        updateDeviceReading({ ...deviceReadingLeftRef.current, [action.deviceId]: 0 });
+        sendStateRef.current?.();
+        return;
+      }
       const text = action.text.trim();
       if (!text) return;
       const prompt = promptsByDeviceRef.current[action.deviceId];
       submissionIdRef.current += 1;
       setSubmissions(prev => [...prev, { id: submissionIdRef.current, deviceId: action.deviceId, teamId: action.teamId, text, word: prompt.word }]);
-      dealPromptTo(action.deviceId);
+      dealPromptTo(action.deviceId, READING_SECONDS + SENT_SCREEN_SECONDS);
       // See TIME_BONUS_OPTIONS — the reward is time, never points. Goes to THIS device's own
       // clock only, never a shared pool (see liveSession.ts's Rocket Fuel section for why) — a
       // teammate's bonus should never buy anyone else extra time.
@@ -771,7 +827,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   };
 
   const arenaStyle: React.CSSProperties = {
-    margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden",
+    margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden", color: "white",
     background: "radial-gradient(ellipse at 50% 110%,#1E1B4B 0%,#0B0B2E 55%,#030014 100%)",
   };
 
@@ -807,7 +863,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
           <ScreenOrPhones
             question="How will teams answer?" colors={START_COLORS}
             screen="One team at a time says its sentences out loud."
-            phone="Everyone types at the same time, each with their own word. You judge when the round ends."
+            phone="Everyone writes at the same time, each with their own word and 10 seconds to think. You judge when the round ends."
             value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
           />
 
@@ -925,10 +981,10 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
             {inputMode === "screen" && (
               // No number shown here on purpose — a live count would tip off every other team.
               // A correct answer just makes the rocket visibly gulp down a bit of fuel.
-              <div style={{ textAlign: "center", marginBottom: "10px", position: "relative", height: "70px" }}>
+              <div style={{ textAlign: "center", marginBottom: "10px", position: "relative", height: "84px" }}>
                 <div key={`shake-${turnFuel}`} style={{ display: "inline-flex", alignItems: "flex-end", gap: "4px", filter: `drop-shadow(0 0 10px ${activeTeam.color.bg})`, animation: turnFuel > 0 ? "rfMiniShake 0.45s ease-in-out" : "none" }}>
-                  <MascotSprite mascot={activeTeam.mascot} fallback={null} size={26} />
-                  <Icon name="rocket" size={44} />
+                  <MascotSprite mascot={activeTeam.mascot} fallback={null} size={34} />
+                  <Icon name="rocket" size={64} color={activeTeam.color.bg} style={{ filter: "drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)" }} />
                 </div>
                 {turnFuel > 0 && (
                   <div key={`burst-${turnFuel}`} style={{ position: "absolute", left: "50%", bottom: "0", animation: "rfFuelRise 0.6s ease-out forwards" }}><Icon name="fuel" size={20} color="#FDBA74" /></div>
@@ -970,10 +1026,11 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
                         <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", justifyContent: "center" }}>
                           {deviceIds.map((deviceId, i) => {
                             const dt = deviceTimeLeft[deviceId];
+                            const thinking = (dt ?? 0) > 0 && (deviceReadingLeft[deviceId] ?? 0) > 0;
                             const color = dt === undefined ? "#94A3B8" : dt <= 0 ? "#6B7280" : dt > TURN_SECONDS * 0.5 ? "#4ADE80" : dt > TURN_SECONDS * 0.25 ? "#FBBF24" : "#F87171";
                             return (
                               <span key={deviceId} style={{ background: "rgba(0,0,0,0.3)", border: `1.5px solid ${color}`, color, borderRadius: "7px", padding: "3px 8px", fontSize: "11px", fontWeight: "800" }}>
-                                {i + 1}: {dt === undefined ? "—" : `${dt}s`}
+                                {i + 1}: {dt === undefined ? "—" : `${dt}s`}{thinking && <> <Icon name="bookOpen" size={11} /></>}
                               </span>
                             );
                           })}
@@ -985,7 +1042,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
               </div>
             ) : (
               <div style={{ maxWidth: "520px", margin: "0 auto" }}>
-                <QuestionCard question={currentQ} showAnswer={showAnswer} onReveal={() => setShowAnswer(true)} gameId="rocket" />
+                <QuestionCard question={currentQ} showAnswer={showAnswer} onReveal={() => setShowAnswer(true)} gameId="rocket" big />
                 <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "14px" }}>
                   {showAnswer ? (
                     <>
@@ -1085,37 +1142,19 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
     // target from an earlier round this same game — while the round just played renders as the
     // real, full-color team rocket. TOTAL_ROUNDS is always >= 2, so solo always has at least one
     // shadow to race by its very first launch.
-    const isSolo = teams.length === 1;
-    const roundsThisLaunch = isSolo ? Array.from({ length: round }, (_, i) => i + 1) : [];
-    const compareTeams: Team[] = isSolo
-      ? roundsThisLaunch.map(r => r === round ? teams[0] : {
-          id: shadowRoundId(r), name: `Round ${r}`, color: SHADOW_COLOR, mascot: null, score: 0,
-        })
-      : teams;
-    // Solo reads each rocket's fuel from its own round's tally (roundFuelRef), never the
-    // cumulative fuelRef total (fuelRef stays a per-launch-cycle sum, used only for scoring).
-    // Multi-team is unaffected — it still reads the real per-team cumulative total.
-    const compareFuelById: Record<string | number, number> = isSolo
-      ? Object.fromEntries(roundsThisLaunch.map(r => [r === round ? teams[0].id : shadowRoundId(r), roundFuelRef.current[r] ?? 0]))
-      : fuelRef.current;
+    const { isSolo, compareTeams, compareFuelById, fallOrder, flightMs } = getLaunchField();
     // actualMaxFuel (unfloored) decides who's actually in the lead — maxFuel below is only
     // floored at 1 to keep the height-fraction division safe, and using the floored value here
     // too would make everyone "the leader" whenever the whole class scored zero.
     const actualMaxFuel = Math.max(...compareTeams.map(t => compareFuelById[t.id] ?? 0));
     const maxFuel = Math.max(1, actualMaxFuel);
-    const frameH = MAX_FLIGHT_PX + 90;
-    // Everyone rises together for the first third of the climb, then the pack peels off one
-    // tier at a time — dead last stalls and tumbles away first, then the next tier up, and so
-    // on, so the standings reveal themselves in order instead of every loser dropping out at
-    // once. Whoever's still in the lead at the end (tied leaders included, so a tie visibly ends
-    // together) never falls — it just keeps climbing to its real height. A shadow with more fuel
-    // than the round just played climbs higher and stays the leader, exactly like a real rival —
-    // beating your own past rounds is not guaranteed.
-    const RISE_PCT = 32;
-    const FALL_STEP_PCT = 10;
+    const frameH = MAX_FLIGHT_PX + 130; // room for the name labels the rockets stand on (paddingBottom below)
+    // See RISE_MS above for the sequence. A shadow with more fuel than the round just played stays
+    // the leader, exactly like a real rival — beating your own past rounds is not guaranteed.
+    const pct = (ms: number) => +((ms / flightMs) * 100).toFixed(3);
     const COMMON_PX = 0.38 * MAX_FLIGHT_PX;
-    const rankById = Object.fromEntries(rankByFuel(compareTeams, compareFuelById).map(r => [r.team.id, r.rank]));
-    const maxRank = Math.max(...Object.values(rankById));
+    // After each drop, the rockets still flying climb one step higher.
+    const levelPx = (drops: number) => Math.round(COMMON_PX + (0.8 * MAX_FLIGHT_PX - COMMON_PX) * (drops / Math.max(1, fallOrder.length)));
     return (
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         <Starfield />
@@ -1146,47 +1185,53 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
 
             {/* One shared field flies past the whole fleet at once, rather than each rocket
                 getting its own — everyone's climbing through the same sky together. */}
-            {phase === "launching" && launched && <Flyby flightMs={Math.max(1000, ASCENT_MS - LIFTOFF_MS)} count={FLYBY_COUNT} frameH={frameH} keyPrefix="fleet" />}
+            {phase === "launching" && launched && <Flyby flightMs={Math.max(1000, flightMs - LIFTOFF_MS)} count={FLYBY_COUNT} frameH={frameH} keyPrefix="fleet" />}
 
             {compareTeams.map(t => {
               const fuel = compareFuelById[t.id] ?? 0;
-              const isLeader = fuel === actualMaxFuel;
               const heightFraction = Math.max(MIN_HEIGHT_FRACTION, fuel / maxFuel);
               const finalPx = heightFraction * MAX_FLIGHT_PX;
               const keyframeName = `rfClimb_${t.id}`;
-              // Rank 0 is the lead tier; higher ranks are worse. Steps-from-worst turns that into
-              // a fall order — the worst tier has 0 steps (falls the instant the shared rise
-              // ends), each better tier gets one more step (one more beat of "still hanging on")
-              // before it's their turn to drop.
-              const stepsFromWorst = maxRank - (rankById[t.id] ?? 0);
-              const fallStartPct = RISE_PCT + stepsFromWorst * FALL_STEP_PCT;
-              const keyframeCss = isLeader
-                ? `@keyframes ${keyframeName} {
-                    0% { transform: translateY(0); }
-                    ${RISE_PCT}% { transform: translateY(-${COMMON_PX}px); }
-                    100% { transform: translateY(-${finalPx}px); }
-                  }`
-                : `@keyframes ${keyframeName} {
-                    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-                    ${RISE_PCT}% { transform: translateY(-${COMMON_PX}px) rotate(0deg); opacity: 1; }
-                    ${fallStartPct}% { transform: translateY(-${COMMON_PX}px) rotate(0deg); opacity: 1; }
-                    ${fallStartPct + 6}% { transform: translateY(-${COMMON_PX * 0.85}px) rotate(-10deg); opacity: 1; }
-                    100% { transform: translateY(180px) rotate(${340 + (1 - heightFraction) * 260}deg); opacity: 0; }
-                  }`;
+              const myDrop = fallOrder.indexOf(t.id); // -1 = the winner
+              const drops = myDrop === -1 ? fallOrder.length : myDrop;
+              const y = (px: number) => `transform: translateY(${-px}px) rotate(0deg); opacity: 1;`;
+              const climb = Array.from({ length: drops }, (_, k) => {
+                const start = RISE_MS + k * DROP_MS;
+                return `${pct(start + SPLUTTER_MS + FALL_MS)}% { ${y(levelPx(k))} animation-timing-function: ease-in-out; }
+                    ${pct(start + DROP_MS)}% { ${y(levelPx(k + 1))} }`;
+              }).join("\n");
+              const dropAt = RISE_MS + drops * DROP_MS;
+              const dropPx = levelPx(drops);
+              const keyframeCss = `@keyframes ${keyframeName} {
+                    0% { ${y(0)} animation-timing-function: ease-in-out; }
+                    ${pct(RISE_MS)}% { ${y(levelPx(0))} }
+                    ${climb}
+                    ${myDrop === -1
+                      ? `100% { ${y(finalPx)} }`
+                      : `${pct(dropAt + SPLUTTER_MS * 0.3)}% { transform: translateY(${-dropPx + 6}px) rotate(-14deg); opacity: 1; }
+                    ${pct(dropAt + SPLUTTER_MS * 0.6)}% { transform: translateY(${-dropPx - 4}px) rotate(12deg); opacity: 1; }
+                    ${pct(dropAt + SPLUTTER_MS)}% { transform: translateY(${-dropPx + 10}px) rotate(-20deg); opacity: 1; animation-timing-function: ease-in; }
+                    ${pct(dropAt + SPLUTTER_MS + FALL_MS)}% { transform: translateY(160px) rotate(-200deg); opacity: 1; }
+                    ${pct(dropAt + SPLUTTER_MS + FALL_MS) + 0.01}% { transform: translateY(160px) rotate(-200deg); opacity: 0; }
+                    100% { transform: translateY(160px) rotate(-200deg); opacity: 0; }`}
+                  }
+                  @keyframes ${keyframeName}_flame { 0%, ${pct(dropAt)}% { opacity: 1; } ${pct(dropAt + SPLUTTER_MS * 0.6)}%, 100% { opacity: 0; } }`;
               return (
-                <div key={t.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", width: "70px", height: "100%", position: "relative" }}>
+                <div key={t.id} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", width: "70px", height: "100%", boxSizing: "border-box", paddingBottom: "74px", position: "relative" }}>
                   <style>{keyframeCss}</style>
                   <div style={{
                     position: "relative",
-                    animation: launched ? `${keyframeName} ${ASCENT_MS}ms cubic-bezier(0.4,0,0.2,1) forwards` : "none",
+                    animation: launched ? `${keyframeName} ${flightMs}ms linear forwards` : "none",
                   }}>
                     {(phase === "igniting" || (phase === "launching" && launched)) && (
-                      <div style={{ position: "absolute", left: "50%", bottom: "-18px", transform: "translateX(-50%)", animation: "rfFlameFlicker 0.15s ease-in-out infinite" }}><Icon name="flame" size={22} color="#F97316" /></div>
+                      <div style={{ position: "absolute", left: "50%", bottom: "-18px", marginLeft: "-11px", animation: launched && myDrop !== -1 ? `${keyframeName}_flame ${flightMs}ms linear forwards` : "none" }}>
+                        <div style={{ animation: "rfFlameFlicker 0.15s ease-in-out infinite" }}><Icon name="flame" size={22} color="#F97316" /></div>
+                      </div>
                     )}
                     <div style={{ position: "absolute", left: "-8px", top: "6px", filter: `drop-shadow(0 0 4px ${t.color.bg})` }}>
                       <MascotSprite mascot={t.mascot} fallback={null} size={18} />
                     </div>
-                    <div style={{ filter: `drop-shadow(0 0 8px ${t.color.bg})`, animation: phase === "launchpad" ? "none" : "rfShake 0.1s linear infinite" }}><Icon name="rocket" size={40} /></div>
+                    <div style={{ filter: `drop-shadow(0 0 8px ${t.color.bg})`, animation: phase === "launchpad" ? "none" : "rfShake 0.1s linear infinite" }}><Icon name="rocket" size={52} color={t.color.bg} style={{ filter: "drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)" }} /></div>
                   </div>
                   {/* Centered explicitly (not just via the flex parent's static position) and
                       capped with maxWidth so a long custom team name wraps onto another line

@@ -937,7 +937,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
               ] : [
                 { id: "screen", icon: "screen", title: "On this screen", body: "One person from each team comes up. No phones." },
                 { id: "together", icon: "bolt", title: "Phones: all at once", body: "Every team plays at the same time. 2 phones or more per team." },
-                { id: "turns", icon: "phone", title: "Phones: take turns", body: "One question, then the next team. 1 phone or more per team." },
+                { id: "turns", icon: "phone", title: "Phones: take turns", body: "One question, then the next team. Choose this if every team is one student." },
               ]}
             />
 

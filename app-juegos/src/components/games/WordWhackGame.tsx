@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
-import { TeamIcon, MascotSprite } from "../shared/TeamIcon";
+import { TeamIcon } from "../shared/TeamIcon";
+import { WhackMole } from "../shared/WhackMole";
 import { Icon } from "../shared/Icon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { GameProps } from "../../types";
@@ -730,46 +731,25 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                 <FlagPromptButton gameId="whack" questionData={{ raw: game.prompt }} />
               </div>
               <div style={{ fontSize: "11px", fontWeight: "800", color: "#BEF264", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "4px" }}>Whack the correct answer</div>
-              <div style={{ fontWeight: "800", fontSize: "clamp(15px,2.5vw,19px)", color: "white" }}>{game.prompt || "…"}</div>
+              <div style={{ fontWeight: "800", fontSize: "clamp(20px,3.2vw,30px)", lineHeight: 1.3, color: "white" }}>{game.prompt || "…"}</div>
             </div>
 
             <div style={{ position: "relative" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "12px", maxWidth: "420px", margin: "0 auto" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "14px", maxWidth: "620px", margin: "0 auto" }}>
                 {Array.from({ length: TOTAL_HOLES }).map((_, holeIdx) => {
                   const mole = game.moles.find(m => m.holeIdx === holeIdx);
                   const holeFx = game.fx && game.fx.holeIdx === holeIdx ? game.fx : null;
                   return (
-                    <div key={holeIdx} style={{ position: "relative", height: "88px" }}>
-                      <div style={{ position: "absolute", left: "50%", bottom: "6px", transform: "translateX(-50%)", width: "70px", height: "26px", borderRadius: "50%", background: "radial-gradient(ellipse,#1A2E05,#0F1A05)", boxShadow: "inset 0 4px 8px rgba(0,0,0,0.6)" }} />
+                    <div key={holeIdx} style={{ position: "relative", height: "132px" }}>
+                      <div style={{ position: "absolute", left: "50%", bottom: "2px", transform: "translateX(-50%)", width: "86%", maxWidth: "170px", height: "38px", borderRadius: "50%", background: "radial-gradient(ellipse,#1A2E05,#0F1A05)", boxShadow: "inset 0 4px 8px rgba(0,0,0,0.6)" }} />
                       {mole && (
-                        <button
-                          key={mole.key}
-                          onClick={() => game.hitMole(mole)}
-                          className="ww-mole"
-                          style={{
-                            // Centered via left/right/margin (not transform) so that no animation or
-                            // pseudo-class state can ever knock the button off-center by clobbering a
-                            // transform-based centering trick — transform is free for pure motion/scale.
-                            position: "absolute", left: 0, right: 0, margin: "0 auto", bottom: "10px",
-                            width: "92px", minHeight: "56px", border: "none", borderRadius: "14px", cursor: "pointer",
-                            background: "linear-gradient(160deg,#A16207,#78350F)", color: "#FEF3C7",
-                            fontWeight: "800", fontSize: mole.text.length > 14 ? "9.5px" : mole.text.length > 9 ? "10.5px" : "12px",
-                            lineHeight: 1.15, padding: "8px 5px", boxShadow: "0 4px 10px rgba(0,0,0,0.5)",
-                            // Long single words (e.g. "cosmopolitan", "extracurricular") have no space to wrap
-                            // on — without this they overflow past the button's own edge, so the tail of the
-                            // word renders outside the actual clickable hitbox and clicking it does nothing.
-                            overflowWrap: "break-word", wordBreak: "break-word", hyphens: "auto",
-                            display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center",
-                            animation: holeFx?.kind === "miss" ? "wwBonk 0.35s ease-in-out" : "wwPopUp 0.3s ease-out",
-                          }}
-                        >
-                          <MascotSprite mascot={activeTeam.mascot} fallback="🦫" size={15} /> {mole.text}
-                        </button>
+                        <WhackMole key={mole.key} text={mole.text} mascot={activeTeam.mascot} onHit={() => game.hitMole(mole)}
+                          animation={holeFx?.kind === "miss" ? "wwBonk 0.35s ease-in-out" : "wwPopUp 0.3s ease-out"} />
                       )}
                       {holeFx?.kind === "hit" && (
-                        <div style={{ position: "absolute", left: "50%", bottom: "30px", transform: "translateX(-50%)", pointerEvents: "none" }}>
+                        <div style={{ position: "absolute", left: "50%", bottom: "44px", transform: "translateX(-50%)", pointerEvents: "none" }}>
                           <div style={{ position: "absolute", width: "70px", height: "70px", left: "-35px", top: "-35px", borderRadius: "50%", background: "radial-gradient(circle,#BEF264AA,transparent 70%)", animation: "wwHitBurst 0.5s ease-out forwards" }} />
-                          <div style={{ fontWeight: "900", fontSize: "16px", color: "#BEF264", textShadow: "0 2px 4px rgba(0,0,0,0.6)" }}>+{BASE_HIT_PTS + Math.min(MAX_COMBO_BONUS, (game.combo - 1) * COMBO_STEP)}</div>
+                          <div style={{ fontWeight: "900", fontSize: "30px", color: "#BEF264", textShadow: "0 2px 4px rgba(0,0,0,0.6)" }}>+{BASE_HIT_PTS + Math.min(MAX_COMBO_BONUS, (game.combo - 1) * COMBO_STEP)}</div>
                         </div>
                       )}
                     </div>

@@ -491,19 +491,19 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
                   }}
                 >
                   {phase === "preview" && (
-                    <>{card.isStar ? <div style={{ animation: "csStarPulse 1.1s ease-in-out infinite" }}><Icon name="star" size={36} /></div> : <div style={{ opacity: 0.35 }}><Icon name="tent" size={30} /></div>}</>
+                    <>{card.isStar ? <div style={{ animation: "csStarPulse 1.1s ease-in-out infinite" }}><Icon name="star" size={56} color="#FCD34D" /></div> : <div style={{ opacity: 0.35 }}><Icon name="tent" size={30} /></div>}</>
                   )}
                   {(phase === "shuffling" || phase === "picking" || phase === "answering") && (
                     <>
                       <div style={{ opacity: 0.4 }}><Icon name="tent" size={30} /></div>
                       {phase !== "shuffling" && (
-                        <div style={{ position: "absolute", bottom: "8px", fontSize: "10px", fontWeight: "900", color: "#FCD34D", letterSpacing: "0.03em", textAlign: "center" }}>{SLOT_LABELS[slot]}</div>
+                        <div style={{ position: "absolute", bottom: "8px", fontSize: "12px", fontWeight: "900", color: "#FCD34D", letterSpacing: "0.02em", textAlign: "center" }}>{SLOT_LABELS[slot]}</div>
                       )}
                     </>
                   )}
                   {revealed && (
                     <>
-                      {card.isStar && <div style={{ marginBottom: "4px" }}><Icon name="star" size={22} /></div>}
+                      {card.isStar && <div style={{ marginBottom: "4px" }}><Icon name="star" size={32} color="#B91C1C" /></div>}
                       <div style={{ fontSize: "10px", fontWeight: "800", color: card.isStar ? "#450A0A" : "#78350F", textAlign: "center", lineHeight: 1.4, padding: "0 4px" }}>{card.task}</div>
                       {pickerTeams.length > 0 && (
                         <div style={{ position: "absolute", top: "-10px", right: "-10px", display: "flex", flexDirection: "column", gap: "2px" }}>
@@ -521,13 +521,13 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
                   )}
                 </div>
                 {revealed && pickerTeams.length > 0 && (
-                  <div style={{ marginTop: "6px" }}>
+                  <div style={{ position: "absolute", left: "5px", right: "5px", bottom: "5px" }}>
                     {pickerTeams.map(t => {
                       const pick = teamPicks[t.id];
                       const won = card.isStar && pick.correct;
                       const partial = !card.isStar && pick.correct;
                       return (
-                        <div key={t.id} style={{ background: won ? "rgba(34,197,94,0.18)" : partial ? "rgba(96,165,250,0.18)" : "rgba(248,113,113,0.18)", border: `2px solid ${won ? "#22C55E" : partial ? "#60A5FA" : "#F87171"}`, borderRadius: "8px", padding: "3px 6px", marginBottom: "3px", textAlign: "center", fontSize: "11px", fontWeight: "800", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
+                        <div key={t.id} style={{ background: won ? "#15803D" : partial ? "#1D4ED8" : "#B91C1C", borderRadius: "8px", padding: "3px 4px", marginTop: "3px", textAlign: "center", fontSize: "11px", fontWeight: "800", color: "white", display: "flex", alignItems: "center", justifyContent: "center", gap: "3px" }}>
                           {t.name}: {won ? <><Icon name="star" size={10} /> +120</> : partial ? "+30" : "0"}
                         </div>
                       );

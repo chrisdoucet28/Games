@@ -10,12 +10,22 @@ import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
 import { setMusicContext, setMusicGame, stopMusic } from "../../lib/music";
+import { GameAwards } from "../shared/GameAwards";
+import { pickAwardWinners, readSavedStats, secondsLabel, type GameAward } from "../../lib/gameAwards";
 
 const GM = GAME_MODES.find(g => g.id === "hotpotato")!;
 
 const TURN_SECONDS_OPTIONS = [15, 20, 25, 30];
 const ROUND_SECONDS_MULT = 4;
 const TOTAL_ROUNDS = 5;
+// When a round ends, every team EXCEPT the one holding the potato gets that round's points, and
+// they grow each round. Nobody loses points: the old version (start with 150, lose 45) meant a team
+// could never finish with more than it started with.
+const ROUND_POINTS = [20, 40, 60, 80, 100];
+const roundPoints = (round: number) => ROUND_POINTS[Math.min(round, ROUND_POINTS.length) - 1];
+// Counted quietly for the secret awards at the end. Never show these during the game.
+type PotatoStats = { held: number; right: number; fastestMs: number | null; earned: number };
+const blankStats = (): PotatoStats => ({ held: 0, right: 0, fastestMs: null, earned: 0 });
 // How long the CPU realistically "holds" the potato before passing it back — standing in for
 // the fact it can't actually answer a real question out loud. It never actually fails to pass
 // (there's no answer for it to get wrong, and no strategic choice for it to make — with only two
@@ -63,12 +73,24 @@ const STYLE_TAG = (
     @keyframes cpuThinkPulse{0%,100%{opacity:0.5;transform:scale(0.9)}50%{opacity:1;transform:scale(1.15)}}
     @keyframes cardShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px) rotate(-0.4deg)}40%{transform:translateX(3px) rotate(0.4deg)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
     @keyframes roundPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.09)}}
-    @keyframes burstPop{0%{transform:translate(-50%,-50%) scale(0.3);opacity:1}60%{transform:translate(-50%,-50%) scale(1.4);opacity:1}100%{transform:translate(-50%,-50%) scale(1.8);opacity:0}}
-    @keyframes burstBit{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-70px) scale(1.3)}}
+    @keyframes burstPop{0%{transform:scale(0.3);opacity:1}60%{transform:scale(1.7);opacity:1}100%{transform:scale(2.2);opacity:0}}
+    @keyframes burstBit{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-80px) scale(1.4)}}
     .hp-btn:hover{filter:brightness(1.08)}
     .hp-btn:active{transform:translate(4px,4px) !important;box-shadow:0 0 0 #1A1A2E !important}
   `}</style>
 );
+
+// The hot potato itself, drawn around (0,0): used on the ring, where the plain one-colour icon read as a blob.
+function PotatoArt() {
+  return (
+    <g>
+      {[-10, 0, 10].map((x, i) => <path key={x} d={`M${x},-20 q-5,-6 0,-11 q5,-5 0,-10`} fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" opacity={i === 1 ? 0.95 : 0.7} />)}
+      <path d="M-4,-17 C10,-20 24,-10 23,3 C22,15 9,19 -5,17 C-19,16 -25,7 -23,-3 C-21,-12 -14,-16 -4,-17 Z" fill="#C2803A" stroke="#1A1A2E" strokeWidth="3" />
+      <path d="M-15,-6 C-12,-11 -5,-13 1,-13" fill="none" stroke="#F0C48A" strokeWidth="4" strokeLinecap="round" />
+      {[[-8, 6], [7, -3], [12, 8], [-14, 1]].map(([x, y]) => <ellipse key={x} cx={x} cy={y} rx="2.6" ry="1.8" fill="#7C4A17" />)}
+    </g>
+  );
+}
 
 function ChaosBackdrop() {
   return (
@@ -76,7 +98,7 @@ function ChaosBackdrop() {
       {AMBIENT_BITS.map((b, i) => (
         <div key={i} style={{
           position: "absolute", left: `${b.left}%`, top: `${b.top}%`,
-          animation: `drift ${b.dur}s ease-in-out infinite ${b.delay}s`,
+          color: "#9A3412", animation: `drift ${b.dur}s ease-in-out infinite ${b.delay}s both`,
         }}><Icon name={b.icon} size={b.size} /></div>
       ))}
     </div>
@@ -94,6 +116,10 @@ type HotPotatoSnapshot = {
   turnSeconds: number;
   // Solo-only; defaults for saves made before this field existed.
   cpuDifficulty: Difficulty;
+  // Everything below defaults for saves made before the secret awards existed.
+  stats?: Record<string | number, PotatoStats>;
+  finished?: boolean;      // all rounds played, so resuming goes to the awards or the final screen
+  awardsGiven?: number;    // how many awards were already paid
 };
 
 function validateHotPotatoSnapshot(raw: unknown, teamCount: number): HotPotatoSnapshot | undefined {
@@ -104,6 +130,7 @@ function validateHotPotatoSnapshot(raw: unknown, teamCount: number): HotPotatoSn
   return {
     round: s.round, holderIdx: s.holderIdx, history: Array.isArray(s.history) ? s.history : [], turnSeconds: s.turnSeconds,
     cpuDifficulty: s.cpuDifficulty === "easy" || s.cpuDifficulty === "hard" ? s.cpuDifficulty : "medium",
+    stats: s.stats, finished: s.finished === true, awardsGiven: typeof s.awardsGiven === "number" ? s.awardsGiven : 0,
   };
 }
 
@@ -124,24 +151,46 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
     [isSolo, propTeams, cpuScore]
   );
   const updateScore = (id: string | number, delta: number, opts?: { silent?: boolean }) => {
+    if (statsRef.current[id]) statsRef.current[id].earned += delta;
     if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
     else { onUpdateScore(id, delta, opts); }
   };
 
   const showSpanish = level === "A1" || level === "A2";
-  // Both bumped 1.5x (same ratio) in a cross-game balance pass: Hot Potato's typical full-game
-  // total was near the bottom of the roster alongside Race Track/Vault Heist/Minefield.
-  const STARTING_BANK = 150;
-  const PENALTY_PTS = 45;
-
   const resumed = useRef(validateHotPotatoSnapshot(initialGameState, teams.length)).current;
+  const statsRef = useRef(readSavedStats(resumed?.stats, teams, blankStats));
+  const awardsGivenRef = useRef(resumed?.awardsGiven ?? 0);
+  // When the current question appeared, and how long the holder took (set when the answer shows).
+  const questionStartRef = useRef(0);
+  const answerMsRef = useRef<number | null>(null);
+
+  // Kept below the rounds' total (300) so the rounds still decide most of the game.
+  // Smallest to biggest, so the best one comes last. Needs one finished round, so ending the game
+  // straight away doesn't hand out hundreds of points.
+  const getAwards = (): GameAward[] => {
+    if (!history.length) return [];
+    const st = (t: { id: string | number }) => statsRef.current[t.id];
+    const all: GameAward[] = [
+      { id: "lightning", icon: "bolt", color: "#F59E0B", title: "Lightning", reason: "The fastest right answer", points: 50, winners: pickAwardWinners(teams, t => st(t).fastestMs, "low", secondsLabel) },
+      { id: "brain", icon: "idea", color: "#8B5CF6", title: "Big Brain", reason: "The most right answers", points: 75, winners: pickAwardWinners(teams, t => st(t).right || null, "high", v => `${v} right ${v === 1 ? "answer" : "answers"}`) },
+      { id: "cool", icon: "hand", color: "#0EA5E9", title: "Cool Hands", reason: "Held the potato the least time", points: 100, winners: pickAwardWinners(teams, t => st(t).held, "low", v => `Only ${v} ${v === 1 ? "second" : "seconds"}`) },
+    ];
+    return all.filter(a => a.winners.length > 0);
+  };
+  const giveAward = (index: number) => {
+    if (index < awardsGivenRef.current) return;
+    awardsGivenRef.current = index + 1;
+    const award = getAwards()[index];
+    award?.winners.forEach(w => updateScore(w.team.id, award.points, { silent: true }));
+  };
 
   const [turnSeconds, setTurnSeconds] = useState(resumed?.turnSeconds ?? TURN_SECONDS_OPTIONS[0]);
   const [cpuDifficulty, setCpuDifficulty] = useState<Difficulty>(() => resumed?.cpuDifficulty ?? "medium");
   const Q_SECONDS = turnSeconds;
   const ROUND_SECONDS = turnSeconds * ROUND_SECONDS_MULT;
 
-  const [phase, setPhase] = useState<"intro" | "play" | "exploding" | "roundend" | "gameover">(resumed ? "play" : "intro");
+  const [phase, setPhase] = useState<"intro" | "play" | "exploding" | "roundend" | "awards" | "gameover">(resumed ? (resumed.finished ? "awards" : "play") : "intro");
+  const goToEnd = () => setPhase(awardsGivenRef.current < getAwards().length ? "awards" : "gameover");
   // Reuses Word Whack's own tracks (see GAME_OVERRIDES in lib/music.ts) — same frantic, silly
   // carnival energy, not a distinct Suno pair of its own.
   useEffect(() => {
@@ -155,9 +204,14 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
 
   useEffect(() => {
     if (!forceFinalRef) return;
-    forceFinalRef.current = phase === "gameover" ? null : () => { setPhase("gameover"); return true; };
+    forceFinalRef.current = phase === "gameover" ? null : () => {
+      // Pressed during the awards: pay the ones not opened yet, so no team loses them.
+      if (phase === "awards") { getAwards().forEach((_, i) => giveAward(i)); setPhase("gameover"); }
+      else goToEnd();
+      return true;
+    };
     return () => { if (forceFinalRef) forceFinalRef.current = null; };
-  }, [forceFinalRef, phase]);
+  });
   const [round, setRound] = useState(() => resumed?.round ?? 1);
   const [qi, setQi] = useState(0);
   const [holderIdx, setHolderIdx] = useState(() => resumed?.holderIdx ?? 0);
@@ -181,9 +235,22 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): HotPotatoSnapshot => ({ round, holderIdx, history, turnSeconds, cpuDifficulty });
+    // A round that already paid its points must not be played (and paid) again after Resume.
+    const paid = phase === "roundend";
+    const finished = phase === "awards" || phase === "gameover" || (paid && round >= TOTAL_ROUNDS);
+    serializeStateRef.current = (): HotPotatoSnapshot => ({
+      round: paid && !finished ? round + 1 : round, holderIdx, turnSeconds, cpuDifficulty, finished,
+      history: phase === "exploding" ? history.slice(0, -1) : history,
+      stats: statsRef.current, awardsGiven: awardsGivenRef.current,
+    });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, round, holderIdx, history, turnSeconds, cpuDifficulty]);
+  }, [serializeStateRef, phase, round, holderIdx, history, turnSeconds, cpuDifficulty]);
+
+  // A finished game resumed with every award already paid (or none to give) goes straight to the end.
+  useEffect(() => {
+    if (phase === "awards" && awardsGivenRef.current >= getAwards().length) setPhase("gameover");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const roundTimeRef = useRef(ROUND_SECONDS);
   const timerPaused = useRef(false);
@@ -191,20 +258,20 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   const qTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const roundEndedRef = useRef(false);
   const holderIdxRef = useRef(0);
-  const seededStartRef = useRef(false);
-  const penalizedRoundRef = useRef<number | null>(null);
+  const paidRoundRef = useRef<number | null>(null);
 
   useEffect(() => { holderIdxRef.current = holderIdx; }, [holderIdx]);
 
   useEffect(() => {
-    if (phase === "roundend" && penalizedRoundRef.current !== round) {
-      penalizedRoundRef.current = round;
+    if (phase === "roundend" && paidRoundRef.current !== round) {
+      paidRoundRef.current = round;
       // Silent: the explosion itself is this game's own feedback for running out of time —
       // unsilenced, the shared "wrong" sound (one of the loudest/harshest in the whole roster)
       // stacked directly on top of it every single explosion, which read as a much louder,
       // harsher bang than the "hotpotato" sound alone was ever mixed for.
       playSound("hotpotato");
-      updateScore(teams[holderIdxRef.current].id, -PENALTY_PTS, { silent: true });
+      const holderId = teams[holderIdxRef.current].id;
+      teams.forEach(t => { if (t.id !== holderId) updateScore(t.id, roundPoints(round), { silent: true }); });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, round, teams]);
@@ -252,6 +319,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
     roundTimerRef.current = setInterval(() => {
       if (timerPaused.current) return;
       roundTimeRef.current -= 1;
+      statsRef.current[teams[holderIdxRef.current].id].held += 1;
       setRoundTimeLeft(roundTimeRef.current);
       if (roundTimeRef.current <= 0) {
         if (roundTimerRef.current) clearInterval(roundTimerRef.current);
@@ -260,7 +328,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           const loser = teams[holderIdxRef.current];
           setHistory(h => [...h, { round, holderName: loser.name, holderId: loser.id }]);
           setPhase("exploding");
-          setTimeout(() => setPhase("roundend"), 750);
+          setTimeout(() => setPhase(p => (p === "exploding" ? "roundend" : p)), 750);
         }
       }
     }, 1000);
@@ -271,6 +339,8 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
     if (phase !== "play") return;
     setQTimeLeft(Q_SECONDS);
     setShowAnswer(false);
+    questionStartRef.current = Date.now();
+    answerMsRef.current = null;
     if (qTimerRef.current) clearInterval(qTimerRef.current);
     qTimerRef.current = setInterval(() => {
       setQTimeLeft(t => {
@@ -289,10 +359,16 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   const revealAnswer = () => {
     if (qTimerRef.current) clearInterval(qTimerRef.current);
     timerPaused.current = true;
+    answerMsRef.current = Date.now() - questionStartRef.current;
     setShowAnswer(true);
   };
 
   const confirmPass = () => {
+    const mine = statsRef.current[teams[holderIdx].id];
+    // No reveal time means the clock ran out first (or it's the computer passing on its own).
+    const ms = Math.min(answerMsRef.current ?? Date.now() - questionStartRef.current, Q_SECONDS * 1000);
+    mine.right += 1;
+    mine.fastestMs = mine.fastestMs === null ? ms : Math.min(mine.fastestMs, ms);
     // The only audible feedback for the pass itself — until now the whole hand-to-hand toss was
     // completely silent apart from the background music, with nothing marking "answered in time"
     // short of watching the potato icon move. Reuses the dice-roll clatter rather than a new
@@ -323,7 +399,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   };
 
   const startNextRound = () => {
-    if (round >= TOTAL_ROUNDS) { setPhase("gameover"); return; }
+    if (round >= TOTAL_ROUNDS) { goToEnd(); return; }
     setShowAnswer(false);
     setRound(r => r + 1);
     setPhase("play");
@@ -367,11 +443,11 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
         <GameTitle icon="potato" name="Hot Potato" colors={START_COLORS} />
         <GameSteps
           colors={START_COLORS}
-          note={<>{TOTAL_ROUNDS} rounds. Every team starts with {STARTING_BANK} points.</>}
+          note={<>{TOTAL_ROUNDS} rounds. Each round is worth more points. Secret awards at the end!</>}
           steps={[
             { title: "Answer", body: "The team holding the potato gets a question." },
             { title: "Pass", body: "Right answer: pass it on. Wrong or too slow: keep it." },
-            { title: "Boom", body: `Holding it when the round ends? Lose ${PENALTY_PTS} points.` },
+            { title: "Boom", body: "Holding it when the round ends? You get 0. All the other teams get points." },
           ]}
         />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
@@ -439,13 +515,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           />
         )}
 
-        <button onClick={() => {
-          if (!seededStartRef.current) {
-            teams.forEach(team => updateScore(team.id, STARTING_BANK));
-            seededStartRef.current = true;
-          }
-          setPhase("play");
-        }} className="hp-btn" style={{ background: "#F97316", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
+        <button onClick={() => setPhase("play")} className="hp-btn" style={{ background: "#F97316", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
           <Icon name="potato" size={18} /> Start Round 1!
         </button>
       </div>
@@ -459,14 +529,23 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
         <ChaosBackdrop />
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ marginBottom: "8px" }}><Icon name="explosion" size={52} /></div>
+          <div style={{ marginBottom: "8px" }}><Icon name="explosion" size={64} color="#FEF08A" /></div>
           <div style={{ fontWeight: "900", fontSize: "22px", color: "white", textShadow: "0 2px 6px rgba(124,45,18,0.5)", marginBottom: "6px" }}>Round {round} Over!</div>
           <div style={{ background: "white", border: "3px solid #EF4444", borderRadius: "16px", padding: "16px", marginBottom: "16px", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
             <div style={{ fontWeight: "800", fontSize: "16px", color: "#991B1B", marginBottom: "4px", display: "flex", alignItems: "center", justifyContent: "center", gap: "5px" }}>
               <Icon name="potato" size={15} /> {lastEntry?.holderName} was holding the potato!
             </div>
-            <div style={{ fontWeight: "900", fontSize: "24px", color: "#DC2626" }}>−{PENALTY_PTS} pts</div>
+            <div style={{ fontWeight: "900", fontSize: "24px", color: "#DC2626" }}>0 points</div>
           </div>
+          <div style={{ background: "white", border: "3px solid #22C55E", borderRadius: "16px", padding: "16px", marginBottom: "16px", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", justifyContent: "center", marginBottom: "6px" }}>
+              {teams.filter(t => t.id !== lastEntry?.holderId).map(t => (
+                <span key={t.id} style={{ background: t.color.light, border: `3px solid ${t.color.bg}`, borderRadius: "12px", padding: "6px 14px", fontWeight: "800", fontSize: "15px", color: t.color.dark, display: "inline-flex", alignItems: "center", gap: "6px" }}><TeamIcon team={t} /> {t.name}</span>
+              ))}
+            </div>
+            <div style={{ fontWeight: "900", fontSize: "24px", color: "#15803D" }}>+{roundPoints(round)} points{teams.length > 2 ? " each" : ""}</div>
+          </div>
+          {round < TOTAL_ROUNDS && <div style={{ fontWeight: "900", fontSize: "17px", color: "white", textShadow: "0 2px 6px rgba(124,45,18,0.6)", marginBottom: "14px" }}>Next round: {roundPoints(round + 1)} points!</div>}
           {history.length > 0 && (
             <div style={{ background: "rgba(255,255,255,0.92)", border: "2px solid #FED7AA", borderRadius: "14px", padding: "12px", marginBottom: "16px", textAlign: "left" }}>
               <div style={{ fontWeight: "800", fontSize: "13px", color: "#7C2D12", marginBottom: "8px" }}>Round history:</div>
@@ -475,7 +554,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
                 return (
                   <div key={i} style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px", fontSize: "13px" }}>
                     <span style={{ color: "#78350F", fontWeight: "600" }}>Round {h.round}</span>
-                    <span style={{ fontWeight: "800", color: t?.color.dark ?? "#374151", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="potato" size={12} /> {h.holderName} −{PENALTY_PTS}pts</span>
+                    <span style={{ fontWeight: "800", color: t?.color.dark ?? "#374151", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="potato" size={12} /> {h.holderName}: 0 points</span>
                   </div>
                 );
               })}
@@ -486,10 +565,23 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
               <Icon name="play" size={16} /> Start Round {round + 1}
             </button>
           ) : (
-            <button onClick={() => setPhase("gameover")} className="hp-btn" style={{ background: "#1E1B4B", color: "white", border: "none", borderRadius: "16px", padding: "14px 40px", fontSize: "17px", fontWeight: "900", cursor: "pointer", transition: "transform 0.15s ease" }}>
-              <Icon name="checkeredFlag" size={16} /> See Final Results
+            <button onClick={goToEnd} className="hp-btn" style={{ background: "#1E1B4B", color: "white", border: "none", borderRadius: "16px", padding: "14px 40px", fontSize: "17px", fontWeight: "900", cursor: "pointer", transition: "transform 0.15s ease" }}>
+              <Icon name="trophy" size={16} /> Secret awards!
             </button>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === "awards") {
+    const awards = getAwards();
+    return (
+      <div style={{ ...arenaStyle, padding: "20px 20px 34px" }}>
+        <ChaosBackdrop />
+        {STYLE_TAG}
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <GameAwards awards={awards} startAt={Math.min(awardsGivenRef.current, awards.length - 1)} onReveal={giveAward} onDone={() => setPhase("gameover")} />
         </div>
       </div>
     );
@@ -499,24 +591,26 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
     const penaltyCounts: Record<string | number, number> = {};
     teams.forEach(t => { penaltyCounts[t.id] = 0; });
     history.forEach(h => { penaltyCounts[h.holderId] = (penaltyCounts[h.holderId] || 0) + 1; });
-    const sorted = [...teams].sort((a, b) => penaltyCounts[a.id] - penaltyCounts[b.id]);
+    const earned = (t: { id: string | number }) => statsRef.current[t.id].earned;
+    const best = Math.max(...teams.map(earned));
+    const sorted = [...teams].sort((a, b) => earned(b) - earned(a));
     return (
       <div style={{ ...arenaStyle, textAlign: "center", padding: "20px 20px 30px" }}>
         <ChaosBackdrop />
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ marginBottom: "8px" }}><Icon name="potato" size={52} /></div>
+          <div style={{ marginBottom: "8px" }}><svg width="84" height="70" viewBox="-30 -44 60 66"><PotatoArt /></svg></div>
           <div style={{ fontWeight: "900", fontSize: "24px", color: "white", textShadow: "0 2px 6px rgba(124,45,18,0.5)", marginBottom: "16px" }}>Game Over!</div>
           <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "10px", marginBottom: "20px" }}>
             {sorted.map(t => {
               const count = penaltyCounts[t.id] || 0;
-              const isWorst = count === Math.max(...Object.values(penaltyCounts));
+              const isBest = best > 0 && earned(t) === best;
               return (
-                <div key={t.id} style={{ background: isWorst ? "#FEE2E2" : "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "14px", textAlign: "center", boxShadow: "3px 3px 0 #1A1A2E" }}>
-                  <div style={{ marginBottom: "4px", color: count === 0 ? "#F59E0B" : isWorst ? "#92400E" : "#EA580C" }}>{count === 0 ? <Icon name="trophy" size={26} /> : isWorst ? <Icon name="potato" size={26} /> : <Icon name="warning" size={24} />}</div>
-                  <div style={{ fontWeight: "800", color: isWorst ? "#991B1B" : t.color.dark, fontSize: "14px", marginBottom: "4px" }}><TeamIcon team={t} /> {t.name}</div>
-                  <div style={{ fontSize: "12px", fontWeight: "700", color: "#6B7280" }}>Held potato {count}×</div>
-                  <div style={{ fontWeight: "900", color: isWorst ? "#DC2626" : "#374151", fontSize: "15px", marginTop: "4px" }}>−{count * PENALTY_PTS} pts</div>
+                <div key={t.id} style={{ background: isBest ? "#FEF9C3" : "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "14px", textAlign: "center", boxShadow: "3px 3px 0 #1A1A2E" }}>
+                  <div style={{ marginBottom: "4px", color: isBest ? "#F59E0B" : "#92400E" }}><Icon name={isBest ? "trophy" : "potato"} size={26} /></div>
+                  <div style={{ fontWeight: "800", color: t.color.dark, fontSize: "15px", marginBottom: "4px" }}><TeamIcon team={t} /> {t.name}</div>
+                  <div style={{ fontSize: "12px", fontWeight: "700", color: "#6B7280" }}>Caught with the potato {count}×</div>
+                  <div style={{ fontWeight: "900", color: "#1A1A2E", fontSize: "22px", marginTop: "4px" }}>+{earned(t)} points</div>
                 </div>
               );
             })}
@@ -528,7 +622,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
               return (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px", fontSize: "13px" }}>
                   <span style={{ color: "#78350F", fontWeight: "600" }}>Round {h.round}</span>
-                  <span style={{ fontWeight: "800", color: t?.color.dark ?? "#374151", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="potato" size={12} /> {h.holderName} −{PENALTY_PTS}pts</span>
+                  <span style={{ fontWeight: "800", color: t?.color.dark ?? "#374151", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="potato" size={12} /> {h.holderName}: 0 points</span>
                 </div>
               );
             })}
@@ -554,7 +648,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
             <div style={{ color: "white" }}>
               <div style={{ fontWeight: "900", fontSize: "16px", display: "flex", alignItems: "center", gap: "5px" }}><Icon name="potato" size={15} /> Round {round} / {TOTAL_ROUNDS}</div>
-              <div style={{ fontSize: "12px", opacity: 0.85 }}>Pass it before time runs out!</div>
+              <div style={{ fontSize: "14px", fontWeight: "800" }}>{roundPoints(round)} points if you don't have the potato</div>
             </div>
             <div style={{
               display: "flex", alignItems: "center", gap: "7px",
@@ -572,7 +666,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: "12px", position: "relative" }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: "26px", marginTop: "56px", position: "relative" }}>
           <svg width={SVG_SIZE} height={SVG_SIZE} style={{ overflow: "visible" }}>
             <circle cx={CX} cy={CY} r={CIRCLE_R} fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2" strokeDasharray="6 4" />
             {teams.map((_, i) => {
@@ -589,55 +683,49 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
               const isCatching = justCaught && i === holderIdx;
               return (
                 <g key={t.id}>
-                  <circle cx={pos.x} cy={pos.y} r={isHolder ? 33 : 27}
+                  <circle cx={pos.x} cy={pos.y} r={isHolder ? 36 : 30}
                     fill={isHolder ? t.color.bg : "white"} stroke={t.color.bg} strokeWidth={isHolder ? 3 : 2}
                     style={{ filter: isHolder ? `drop-shadow(0 0 9px ${t.color.bg}95)` : "none", transition: "all 0.4s" }} />
-                  <text x={pos.x} y={pos.y - (isHolder ? 5 : 3)} textAnchor="middle" dominantBaseline="middle"
-                    fontSize={isHolder ? "13" : "11"} fontWeight="800" fill={isHolder ? "white" : t.color.dark}
-                    style={{ userSelect: "none", pointerEvents: "none" }}>
-                    {/* Cutoff is per-circle-size, not just a flat guess — the default "Team Red"/
-                        "Team Blue" names (8-9 chars) are exactly what was getting clipped to
-                        "Team R…" before, on every device, not just narrow screens. */}
-                    {(() => { const max = isHolder ? 9 : 7; return t.name.length > max ? t.name.slice(0, max - 1).trimEnd() + "…" : t.name; })()}
-                  </text>
-                  {isHolder && (
-                    <text x={pos.x} y={pos.y + 10} textAnchor="middle" fontSize="8" fill="rgba(255,255,255,0.85)" fontWeight="700" style={{ userSelect: "none" }}>
-                      {cpuIsHolding ? "THINKING…" : "HOLDING"}
-                    </text>
-                  )}
-                  {/* little figure below each position */}
+                  {/* the team's mascot (or a little figure) stands in its circle; the full name sits underneath */}
                   <text
-                    x={pos.x} y={pos.y + (isHolder ? 52 : 44)} textAnchor="middle" fontSize="18"
+                    x={pos.x} y={pos.y + 10} textAnchor="middle" fontSize={isHolder ? 32 : 26}
                     style={{
                       userSelect: "none", transformBox: "fill-box", transformOrigin: "center",
                       animation: isThrowing ? "figureThrow 0.5s ease-out" : isCatching ? "figureCatch 0.42s ease-out" : `figureBob 2s ease-in-out infinite ${i * 0.2}s`,
                     }}
                   >{t.mascot ?? "🧍"}</text>
+                  {(() => {
+                    const label = t.name.length > 16 ? t.name.slice(0, 15).trimEnd() + "…" : t.name;
+                    const w = label.length * 9 + 22, top = pos.y + (isHolder ? 28 : 23);
+                    return (
+                      <g>
+                        <rect x={pos.x - w / 2} y={top} width={w} height={26} rx={13} fill={t.color.bg} stroke="#1A1A2E" strokeWidth={2} />
+                        <text x={pos.x} y={top + 14} textAnchor="middle" dominantBaseline="middle" fontSize="15" fontWeight="900" fill="white" style={{ userSelect: "none", pointerEvents: "none" }}>{label}</text>
+                      </g>
+                    );
+                  })()}
                 </g>
               );
             })}
 
             {!isExploding && (
-              <g style={{ transition: passing ? "transform 0.65s cubic-bezier(0.34,1.56,0.64,1)" : "transform 0s" }} transform={`translate(${potatoX},${potatoY})`}>
-                <circle r="22" fill="#F97316" opacity="0.15" />
-                {passing && <text key={"trail" + passId} x="-16" y="-4" fontSize="16" style={{ animation: "trailFade 0.5s ease-out forwards" }}>💨</text>}
+              <g style={{ transition: passing ? "transform 0.65s cubic-bezier(0.34,1.56,0.64,1)" : "transform 0s" }} transform={`translate(${potatoX},${potatoY - 42})`}>
+                                {passing && <text key={"trail" + passId} x="-16" y="-4" fontSize="16" style={{ animation: "trailFade 0.5s ease-out forwards" }}>💨</text>}
                 <g key={passing ? "throwing" + passId : "idle"} style={{
                   transformBox: "fill-box", transformOrigin: "center",
                   animation: passing ? "potatoTumble 0.65s linear" : potatoWobble,
                 }}>
-                  <g transform="translate(-13,-13)" style={{ filter: passing ? "drop-shadow(0 0 8px #F97316)" : "none" }}>
-                    <Icon name="potato" size={26} style={{ color: "#B45309" }} />
-                  </g>
-                  {!passing && qTimeLeft <= 3 && <text x="15" y="-12" fontSize="13" style={{ animation: "sweatDrop 0.9s ease-in-out infinite" }}>💦</text>}
+                  <PotatoArt />
+                  {!passing && qTimeLeft <= 3 && <text x="24" y="-12" fontSize="16" style={{ animation: "sweatDrop 0.9s ease-in-out infinite" }}>💦</text>}
                 </g>
               </g>
             )}
 
             {isExploding && (
               <g transform={`translate(${teamPos[holderIdx].x},${teamPos[holderIdx].y})`}>
-                <circle r="30" fill="#FCD34D" style={{ animation: "burstPop 0.7s ease-out forwards" }} />
+                <circle r="30" fill="#FCD34D" style={{ transformBox: "fill-box", transformOrigin: "center", animation: "burstPop 0.7s ease-out forwards" }} />
                 {[0, 45, 90, 135, 180, 225, 270, 315].map(a => (
-                  <text key={a} x="0" y="0" fontSize="18" textAnchor="middle" style={{ ["--a" as any]: `${a}deg`, animation: "burstBit 0.7s ease-out forwards" }}>
+                  <text key={a} x="0" y="0" fontSize="18" textAnchor="middle" style={{ ["--a" as any]: `${a}deg`, transformBox: "fill-box", transformOrigin: "center", animation: "burstBit 0.7s ease-out forwards" }}>
                     {a % 90 === 0 ? "💥" : "🥔"}
                   </text>
                 ))}

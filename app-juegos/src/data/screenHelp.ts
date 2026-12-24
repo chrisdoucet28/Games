@@ -159,7 +159,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   },
   "game:auction": game("Sentence Auction", [
     { name: "When a sentence is wrong", body: "Move on after the explanation, or make teams write the correct sentence to win their bet. You decide if they got it right.", target: "auction-correction", where: START },
-    phones("Teams bet on your screen, or in secret on their own phones."),
+    phones("On your screen, teams write down their bet or whisper it to you, and you tap them in when all are ready. On phones, every bet is secret."),
     { name: "Betting points", body: "Each team bets from its own 200 points. What's left at the end is added to their score." },
     { name: "No points left", body: "A team with no points sits out one round, then comes back with 25." },
   ]),
@@ -174,6 +174,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   "game:vault": game("Vault Heist", [
     { name: "Time for each sentence", body: "Give your class more or less time to rewrite each sentence.", target: "start-difficulty", where: START },
     { name: "Out of time", body: "The answer is shown and the next team plays. No lock is lost." },
+    { name: "Points", body: "The locks pay 10, 20, 30, 40 and 50 points. A lock pays only the first time a team opens it." },
+    { name: "Secret awards", body: "At the end, three surprise awards give extra points. Nothing on screen shows who is winning them." },
     { ...OPPONENT, name: "The computer", body: "With only one team, the computer plays against them. You choose how good it is." },
   ]),
   "game:hill": game("King of the Hill", [
@@ -183,13 +185,15 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   "game:hotpotato": game("Hot Potato", [
     { name: "See the questions first", body: "Shows every question and answer in the game, so you can teach anything new before playing.", target: "start-preview", where: START },
     { name: "Answer time", body: "Give teams more or less time. Longer answers also make each round longer.", target: "start-difficulty", where: START },
+    { name: "Points", body: "The rounds pay 20, 40, 60, 80 and 100 points to every team except the one holding the potato." },
+    { name: "Secret awards", body: "At the end, three surprise awards give extra points. Nothing on screen shows who is winning them." },
   ]),
   "game:castle": game("Castle Defense", [
     { name: "Four moves", body: "Attack, cast a spell, raise a shield or recover. Each one has its own kind of question." },
     OPPONENT,
   ]),
   "game:racetrack": game("Race Track", [
-    phones("Tap the first team to answer, or let teams buzz in on their phones."),
+    phones("On your screen, teams raise a hand to answer, no shouting. On phones, they press a buzzer."),
     { name: "The Shop", body: "Teams collect coins on the track and spend them on power-ups, like extra spaces or a shield." },
   ]),
   "game:minefield": game("Minefield", [
@@ -206,17 +210,19 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     { name: "Game length", body: "Choose 8, 12 or 18 minutes to fit the time you have.", target: "start-length", where: START },
     { name: "Customer patience", body: "Give teams more or less time to write each sentence.", target: "start-difficulty", where: START },
     { name: "See the words first", body: "Shows the words and grammar that can come up in the game.", target: "start-preview", where: START },
+    { name: "Three of the same food", body: "A team that serves the same food three times gets 30 extra points." },
+    { name: "Only one team?", body: "The game is the same. They try to serve as many customers as they can before time runs out." },
   ]),
   "game:bounty": game("Bounty Board", [
     phones("Teams write their sentences down, or type them on their phones."),
     { name: "The computer", body: "With only one team, the computer plays against them. You choose how good it is.", target: "start-difficulty", where: ONE_TEAM },
   ]),
   "game:hotseat": game("Hot Seat", [
-    { name: "Three ways to play", body: "On your screen, on phones with each team describing for its own guesser, or on phones with the whole class describing. Students scan a code. No account needed.", target: "start-where", where: START },
+    { name: "Three ways to play", body: "On your screen, on phones, or on phones with no teams: every team is one student, and everyone else describes. Students scan a code. No account needed.", target: "start-where", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
   ]),
   "game:relay": game("Word Relay", [
-    { name: "Three ways to play", body: "On your screen, on phones with every team at once, or on phones taking turns. Students scan a code. No account needed.", target: "start-where", where: START },
+    { name: "Three ways to play", body: "On your screen, on phones with every team at once, or on phones taking turns. If every team is one student, choose taking turns: the other teams answer the questions. Students scan a code. No account needed.", target: "start-where", where: START },
     { name: "Rounds", body: "More rounds means more words for every student.", target: "start-length", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
   ]),

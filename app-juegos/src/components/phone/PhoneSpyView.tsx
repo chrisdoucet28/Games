@@ -66,8 +66,9 @@ export function PhoneSpyView({ state, teamId, onAction }: Props) {
             {isSpy ? "You are the SPY!" : "You are a CREWMATE"}
           </div>
           {role.topic && (
-            <div style={{ fontWeight: "900", fontSize: "12px", textTransform: "uppercase", letterSpacing: "0.04em", opacity: 0.85, marginBottom: "6px" }}>
-              Your topic: {role.topic}
+            <div style={{ fontWeight: "900", marginBottom: "10px", lineHeight: 1.25 }}>
+              <div style={{ fontSize: "14px", opacity: 0.85 }}>Your topic</div>
+              <div style={{ fontSize: "24px", overflowWrap: "anywhere" }}>{role.topic}</div>
             </div>
           )}
           {(() => {

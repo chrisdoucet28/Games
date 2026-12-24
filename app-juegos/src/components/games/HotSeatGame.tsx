@@ -558,7 +558,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                 : { title: "Turn away", body: "One player from the team turns away from the screen." },
               teams.length === 1
                 ? { title: "Guess", body: "Say the word you think it is." }
-                : { title: "Describe", body: (inputMode === "phone" && teamStructure === "solo" ? "The whole class describes the word." : "Their teammates describe the word.") + " No spelling, and no saying it." },
+                : { title: "Describe", body: (inputMode === "phone" && teamStructure === "solo" ? "Everyone else describes the word." : "Their teammates describe the word.") + " No spelling, and no saying it." },
               teams.length === 1
                 ? { title: "Score", body: `Each word is worth ${POINTS_PER_WORD} points. Get as many as you can.` }
                 : { title: "Guess", body: `Guess as many as you can. Each word is worth ${POINTS_PER_WORD} points.` },
@@ -581,7 +581,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
           {teams.length > 1 && (
             <>
               {/* All the ways to play in ONE question that never disappears. The two phone choices are
-                  teamStructure ("groups" = teammates describe, "solo" = the whole class describes). */}
+                  teamStructure ("groups" = teammates describe, "solo" = every team is ONE student, so there are no teammates and everyone else describes). */}
               <GameChoice
                 question="How do you want to play?" colors={START_COLORS} helpId="start-where"
                 value={inputMode === "screen" ? "screen" : teamStructure}
@@ -592,8 +592,8 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                 }}
                 choices={[
                   { id: "screen", icon: "screen", title: "On this screen", body: "The guesser turns away. Teammates see the word here." },
-                  { id: "groups", icon: "people", title: "Phones: by team", body: "Teammates describe the word to their own guesser." },
-                  { id: "solo", icon: "person", title: "Phones: whole class", body: "One student guesses. Everyone else describes." },
+                  { id: "groups", icon: "people", title: "On phones", body: "The same game, but teammates see the word on their phones." },
+                  { id: "solo", icon: "person", title: "On phones, no teams", body: "Every team is one student. One guesses, everyone else describes." },
                 ]}
               />
 

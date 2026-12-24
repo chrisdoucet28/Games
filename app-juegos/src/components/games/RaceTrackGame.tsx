@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon, type IconName } from "../shared/Icon";
 import { RankBadge } from "../shared/RankBadge";
@@ -131,8 +131,11 @@ function buildTrack(): TrackSpace[] {
   return track;
 }
 
-function computeTrackPositions(): { x: number; y: number }[] {
-  const T = 55, B = 420, L = 50, R = 750;
+// The track is drawn 800 units wide and `height` tall. On a wide screen the question sits inside it,
+// so the height grows when a long question needs more room (see trackHeight in the component).
+const TRACK_TOP = 55, TRACK_BOTTOM_MARGIN = 60;
+function computeTrackPositions(height: number): { x: number; y: number }[] {
+  const T = TRACK_TOP, B = height - TRACK_BOTTOM_MARGIN, L = 50, R = 750;
   const perim = 2 * (R - L) + 2 * (B - T);
   const step = perim / (TOTAL + 1);
   const pos: { x: number; y: number }[] = [];
@@ -148,8 +151,6 @@ function computeTrackPositions(): { x: number; y: number }[] {
   }
   return pos;
 }
-const TPOS = computeTrackPositions();
-const TRACK_PATH_D = TPOS.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ") + " Z";
 
 function luckyOutcome(team: RaceTeamState, landedIdx: number, teamName: string): { finalIdx: number; msg: React.ReactNode; plainMsg?: string; patch: Partial<RaceTeamState> } {
   const roll = Math.floor(Math.random() * 5);
@@ -838,8 +839,38 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
     }
   }, [phase]);
 
+  // Question-inside-the-track layout: measured, not guessed, so a long question makes the track taller
+  // instead of spilling over it. It only ever grows, so revealing an answer doesn't make the board jump
+  // back and forth. Below 640px there is no usable middle, so the question goes under the track.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
+  const [stageWidth, setStageWidth] = useState(860);
+  const [grownHeight, setGrownHeight] = useState(560);
+  const questionInside = stageWidth >= 640;
+  const trackHeight = questionInside ? grownHeight : 480;
+  const TPOS = useMemo(() => computeTrackPositions(trackHeight), [trackHeight]);
+  const TRACK_PATH_D = TPOS.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ") + " Z";
+  const boardVisible = phase !== "intro" && phase !== "gameover";
+  useEffect(() => {
+    const stage = stageRef.current, center = centerRef.current;
+    if (!boardVisible || !stage || !center) return;
+    const measure = () => {
+      const w = stage.clientWidth;
+      if (!w) return;
+      setStageWidth(w);
+      if (w < 640) return;
+      const needed = Math.ceil(center.offsetHeight / (w / 800)) + TRACK_TOP + TRACK_BOTTOM_MARGIN + 56;
+      setGrownHeight(h => Math.max(h, needed));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    ro.observe(center);
+    return () => ro.disconnect();
+  }, [boardVisible]);
+
   const arenaStyle: React.CSSProperties = {
-    margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden",
+    margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden", color: "white",
     background: "radial-gradient(ellipse at 40% 40%,#0E2040 0%,#060E1C 100%)",
   };
 
@@ -855,7 +886,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           colors={START_COLORS}
           note={<>Tasks get harder as the leader moves ahead. Spend coins in the Shop.</>}
           steps={[
-            { title: "Answer", body: isSolo ? "Do the task before time runs out." : "Every team sees the same task. The first correct answer wins the turn." },
+            { title: "Answer", body: isSolo ? "Do the task before time runs out." : "Every team sees the same task. Be the first to raise a hand or buzz in, then answer. A correct answer wins the turn." },
             { title: "Roll", body: "Roll the dice and move. Special spaces help you or slow you down." },
             { title: "Finish", body: "First to the finish line wins." },
           ]}
@@ -872,8 +903,8 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
         {teams.length > 1 && (
           <>
             <ScreenOrPhones
-              question="How will teams answer first?" colors={START_COLORS}
-              screen="You tap the team that answers first."
+              question="How will teams show they want to answer?" colors={START_COLORS}
+              screen="Teams raise a hand, no shouting. The first hand answers, and you tap the team that gets it right."
               phone="Teams buzz in on their phones."
               value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
             />
@@ -950,7 +981,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           <button onClick={() => setShopOpen(v => !v)} className="rt-btn" style={{ background: "#172438", color: "#F7C948", border: "1px solid #F7C948", borderRadius: "8px", padding: "6px 14px", fontWeight: "800", fontSize: "12px", cursor: "pointer" }}><Icon name="cart" size={13} /> Shop</button>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "8px", marginBottom: "12px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: stageWidth < 640 ? "repeat(2,minmax(0,1fr))" : teamsGridCols(teams.length), gap: "8px", marginBottom: "12px" }}>
           {teams.map(t => {
             const rt = raceTeams[t.id];
             const pct = Math.round((rt.pos / TOTAL) * 100);
@@ -961,10 +992,10 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                 boxShadow: isActive ? "3px 3px 0 #F7C948" : "2px 2px 0 #1A1A2E",
               }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "4px" }}>
-                  <span style={{ fontWeight: "800", fontSize: "12px", color: "#F3F4F6" }}>{rt.car} {t.name}</span>
-                  <span style={{ fontSize: "11px", color: "#9CA3AF", fontWeight: "700" }}>{pct}%</span>
+                  <span style={{ fontWeight: "800", fontSize: "16px", color: "#F3F4F6" }}>{rt.car} {t.name}</span>
+                  <span style={{ fontSize: "14px", color: "#D1D5DB", fontWeight: "700" }}>{pct}%</span>
                 </div>
-                <div style={{ fontSize: "11px", color: "#9CA3AF", fontWeight: "700", marginTop: "2px", display: "flex", alignItems: "center", gap: "3px" }}>Space {rt.pos}/{TOTAL} · <Icon name="coin" size={11} />{rt.coins}</div>
+                <div style={{ fontSize: "14px", color: "#D1D5DB", fontWeight: "700", marginTop: "2px", display: "flex", alignItems: "center", gap: "3px" }}>Space {rt.pos}/{TOTAL} · <Icon name="coin" size={14} color="#F7C948" />{rt.coins}</div>
                 <div style={{ display: "flex", gap: "3px", marginTop: "4px", flexWrap: "wrap" }}>
                   {rt.shields > 0 && <span style={{ fontSize: "10px", fontWeight: "800", padding: "1px 6px", borderRadius: "10px", background: "#1E3A5F", color: "#60A5FA", display: "inline-flex", alignItems: "center", gap: "2px" }}><Icon name="shield" size={9} />×{rt.shields}</span>}
                   {rt.skip && <span style={{ fontSize: "10px", fontWeight: "800", padding: "1px 6px", borderRadius: "10px", background: "#4B2E0E", color: "#F87171", display: "inline-flex", alignItems: "center", gap: "2px" }}><Icon name="sleep" size={9} /> skip</span>}
@@ -983,15 +1014,15 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           })}
         </div>
 
-        <div style={{ position: "relative", background: "#060F1C", borderRadius: "14px", overflow: "hidden", marginBottom: "12px" }}>
-          <svg viewBox="0 0 800 480" style={{ width: "100%", height: "auto", display: "block" }}>
+        <div ref={stageRef} style={{ position: "relative", background: "#060F1C", borderRadius: "14px", overflow: "hidden", marginBottom: "12px" }}>
+          <svg viewBox={`0 0 800 ${trackHeight}`} style={{ width: "100%", height: "auto", display: "block" }}>
             <defs>
               <radialGradient id="rtbg" cx="50%" cy="50%" r="65%">
                 <stop offset="0%" stopColor="#0E1F38" />
                 <stop offset="100%" stopColor="#050C17" />
               </radialGradient>
             </defs>
-            <rect x={0} y={0} width={800} height={480} fill="url(#rtbg)" />
+            <rect x={0} y={0} width={800} height={trackHeight} fill="url(#rtbg)" />
             <path d={TRACK_PATH_D} fill="none" stroke="#0F1F35" strokeWidth={32} strokeLinejoin="round" />
             {ZONES.map((zone, zi) => {
               const zoneStart = zi === 0 ? 0 : ZONES[zi - 1].end;
@@ -1004,43 +1035,38 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             {[15, 30, 45].map((boundary, bi) => {
               const nextZone = ZONES[bi + 1];
               const pos = TPOS[boundary];
-              const rawLx = pos.x + (pos.x < 400 ? -46 : 46);
-              const rawLy = pos.y + (pos.y < 240 ? -20 : 20);
-              // Clamp so the 64x20 label rect always stays inside the 800x480 viewBox —
-              // the raw offset alone can push labels near the right/bottom edges (like the
-              // Fill Blank boundary) past the canvas, clipping them off.
-              const lx = Math.min(Math.max(rawLx, 34), 766);
-              const ly = Math.min(Math.max(rawLy, 12), 468);
+              // Labels sit in the free margin above or below the track, never on it or in the middle.
+              const lx = Math.min(Math.max(pos.x, 58), 742);
+              const ly = pos.y < trackHeight / 2 ? 18 : trackHeight - 20;
               return (
                 <g key={boundary}>
-                  <circle cx={pos.x} cy={pos.y} r={14} fill="#0D1E36" stroke={nextZone.color} strokeWidth={2.5} />
+                  <circle cx={pos.x} cy={pos.y} r={16} fill="#0D1E36" stroke={nextZone.color} strokeWidth={2.5} />
                   <text x={pos.x} y={pos.y + 1} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill={nextZone.color} fontWeight="bold">▶</text>
-                  <rect x={lx - 32} y={ly - 10} width={64} height={20} rx={6} fill="#0D1E36" stroke={nextZone.color} strokeWidth={1.5} opacity={0.9} />
-                  <g transform={`translate(${lx - 28},${ly - 4})`} style={{ color: nextZone.color }}><Icon name={nextZone.icon} size={8} /></g>
-                  <text x={lx + 7} y={ly + 1} textAnchor="middle" dominantBaseline="middle" fontSize={7.5} fontWeight="bold" fill={nextZone.color}>{nextZone.short}</text>
+                  <rect x={lx - 54} y={ly - 13} width={108} height={26} rx={8} fill="#0D1E36" stroke={nextZone.color} strokeWidth={1.5} opacity={0.9} />
+                  <g transform={`translate(${lx - 48},${ly - 7})`} style={{ color: nextZone.color }}><Icon name={nextZone.icon} size={14} /></g>
+                  <text x={lx + 9} y={ly + 1} textAnchor="middle" dominantBaseline="middle" fontSize={13} fontWeight="bold" fill={nextZone.color}>{nextZone.short}</text>
                 </g>
               );
             })}
             {TPOS.map((pos, i) => {
               const sp = track[i];
               const isSE = i === 0 || i === TOTAL;
-              const r = isSE ? 13 : 9;
+              const r = isSE ? 15 : 11.5;
               const col = sp.banana ? "#FFE066" : sp.color;
               const dotIcon: IconName | null = sp.banana ? "banana" : (sp.icon ?? null);
               return (
                 <g key={i}>
                   <circle cx={pos.x} cy={pos.y} r={r} fill={col} stroke="#fff" strokeWidth={isSE ? 2 : 1.2} opacity={0.92} />
-                  {dotIcon && !isSE && <g transform={`translate(${pos.x - 5},${pos.y - 5})`} style={{ color: "#150F00" }}><Icon name={dotIcon} size={10} /></g>}
+                  {dotIcon && !isSE && <g transform={`translate(${pos.x - 7},${pos.y - 7})`} style={{ color: "#150F00" }}><Icon name={dotIcon} size={14} /></g>}
                   {i === 0 && (
                     <>
-                      <g transform={`translate(${pos.x - 22},${pos.y - 23})`} style={{ color: "#4ADE80" }}><Icon name="play" size={9} /></g>
-                      <text x={pos.x + 4} y={pos.y - 18} textAnchor="middle" fill="#4ADE80" fontSize={8} fontWeight="bold">START</text>
+                      <text x={pos.x + 34} y={pos.y - 37} fill="#4ADE80" fontSize={14} fontWeight="bold">START</text>
                     </>
                   )}
                   {i === TOTAL && (
                     <>
-                      <g transform={`translate(${pos.x - 26},${pos.y - 23})`} style={{ color: "#F7C948" }}><Icon name="checkeredFlag" size={9} /></g>
-                      <text x={pos.x + 6} y={pos.y - 18} textAnchor="middle" fill="#F7C948" fontSize={8} fontWeight="bold">FINISH</text>
+                      <g transform={`translate(${pos.x - 9},${pos.y - 9})`} style={{ color: "#150F00" }}><Icon name="checkeredFlag" size={18} /></g>
+                      <text transform={`translate(${pos.x - 27},${pos.y + 14}) rotate(-90)`} textAnchor="middle" fill="#F7C948" fontSize={14} fontWeight="bold">FINISH</text>
                     </>
                   )}
                 </g>
@@ -1050,13 +1076,13 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
               const rt = raceTeams[t.id];
               const pos = TPOS[rt.pos];
               const same = teams.filter((_, j) => j < ti && raceTeams[teams[j].id].pos === rt.pos).length;
-              const ox = (same % 2) * 16 - 8;
-              const oy = Math.floor(same / 2) * -14;
+              const ox = teams.length > 1 ? (same % 3) * 22 - 18 : 0;
+              const oy = Math.floor(same / 3) * -14;
               return (
-                <g key={t.id} style={{ transition: "transform 0.65s cubic-bezier(0.34,1.2,0.4,1)" }} transform={`translate(${pos.x + ox},${pos.y + oy - 16})`}>
-                  <circle r={12} fill={t.color.bg} opacity={0.25} />
-                  <circle r={10} fill={t.color.bg} stroke="#fff" strokeWidth={1.5} />
-                  <text y={3.5} textAnchor="middle" fontSize={10} dominantBaseline="middle">{rt.car}</text>
+                <g key={t.id} style={{ transition: "transform 0.65s cubic-bezier(0.34,1.2,0.4,1)" }} transform={`translate(${pos.x + ox},${pos.y + oy - 12})`}>
+                  <circle r={19} fill={t.color.bg} opacity={0.3} />
+                  <circle r={16} fill={t.color.bg} stroke="#fff" strokeWidth={2} />
+                  <text y={1.5} textAnchor="middle" fontSize={18} dominantBaseline="middle">{rt.car}</text>
                 </g>
               );
             })}
@@ -1072,8 +1098,77 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             )}
           </svg>
 
+          <div style={questionInside
+            ? { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }
+            : { padding: "4px 12px 14px" }}>
+            <div ref={centerRef} style={{ width: questionInside ? "79%" : "100%" }}>
+              {phase === "task" && (
+                <>
+                  {isSolo && (
+                    <div style={{ display: "flex", justifyContent: "center", marginBottom: "10px" }}>
+                      <TurnTimerBar timeLeft={soloTimeLeft} totalSeconds={SOLO_TASK_SECONDS_BY_DIFFICULTY[difficulty]} />
+                    </div>
+                  )}
+                  <QuestionCard question={currentQ} showAnswer={showAns} onReveal={() => setShowAns(true)} gameId="racetrack" />
+                  {buzzedTeamId !== null && (() => {
+                    const buzzedTeam = teams.find(t => t.id === buzzedTeamId);
+                    return (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "12px", flexWrap: "wrap", background: "#172438", border: `1.5px solid ${buzzedTeam?.color.bg ?? "#F7C948"}`, borderRadius: "12px", padding: "10px 16px", marginTop: "12px" }}>
+                        <span style={{ fontWeight: "800", fontSize: "14px", color: "#F7C948", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="bolt" size={13} /> <TeamIcon team={buzzedTeam} /> {buzzedTeam?.name} buzzed in first!</span>
+                        {!showAns && (
+                          <button onClick={markBuzzWrong} className="rt-btn" style={{ background: "#374151", color: "#FCA5A5", border: "1px solid #7F1D1D", borderRadius: "8px", padding: "5px 12px", fontWeight: "700", fontSize: "12px", cursor: "pointer" }}><Icon name="close" size={11} /> Wrong — reopen buzzer</button>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  {(showAns || currentQ?.type === "speaking task") && (
+                    <div style={{ marginTop: "14px" }}>
+                      <p style={{ textAlign: "center", fontWeight: "700", color: "#DDE8FF", marginBottom: "8px", fontSize: "17px" }}>Which team got it right?</p>
+                      <div style={{ display: "grid", gridTemplateColumns: stageWidth < 640 ? "repeat(2,minmax(0,1fr))" : teamsGridCols(teams.length), gap: "8px", marginBottom: "10px" }}>
+                        {teams.map(t => (
+                          <button key={t.id} onClick={() => chooseWinner(t.id)} className="rt-btn" style={{
+                            background: t.color.bg, color: "white", border: t.id === buzzedTeamId ? "3px solid #F7C948" : "none",
+                            borderRadius: "10px", padding: "12px 8px", fontWeight: "800", fontSize: "17px", cursor: "pointer", transition: "transform 0.15s ease",
+                            opacity: rejectedTeamIds.has(t.id) ? 0.6 : 1,
+                          }}><Icon name={rejectedTeamIds.has(t.id) ? "close" : "check"} size={13} /> {t.name}</button>
+                        ))}
+                      </div>
+                      <div style={{ textAlign: "center" }}>
+                        <button onClick={skipTask} className="rt-btn" style={{ background: "#374151", color: "#DDE8FF", border: "none", borderRadius: "10px", padding: "8px 20px", fontWeight: "700", fontSize: "13px", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="next" size={12} /> No one got it</button>
+                      </div>
+                    </div>
+                  )}
+                  {!showAns && currentQ?.type !== "speaking task" && (
+                    <div style={{ textAlign: "center", marginTop: "10px" }}>
+                      <button onClick={newTask} className="rt-btn" style={{ background: "#172438", color: "#DDE8FF", border: "1px solid #1E3352", borderRadius: "10px", padding: "8px 18px", fontWeight: "700", fontSize: "13px", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="shuffle" size={12} /> New Task</button>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {phase === "rolling" && winnerTeam && (
+                <div style={{ textAlign: "center", padding: "20px 0" }}>
+                  <div style={{ fontFamily: "inherit", fontWeight: "900", fontSize: "28px", color: "white", marginBottom: "8px" }}>Rolling for {winnerTeam.name}…</div>
+                  <div style={{ width: "70px", height: "70px", background: "white", color: winnerTeam.color.bg, borderRadius: "16px", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto", boxShadow: "0 4px 18px rgba(0,0,0,0.5)" }}>
+                    <DiceFace value={diceFace} size={44} spinning={rolling} />
+                  </div>
+                </div>
+              )}
+
+              {phase === "effect" && lastEffect && (
+                <div style={{ textAlign: "center" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "14px", background: "#172438", border: `1.5px solid ${lastEffect.color}`, borderRadius: "14px", padding: "16px", marginBottom: "14px" }}>
+                    <div style={{ color: lastEffect.color, flexShrink: 0 }}><Icon name={lastEffect.icon} size={40} /></div>
+                    <div style={{ fontSize: "22px", fontWeight: "800", color: "#DDE8FF", textAlign: "left" }}>{lastEffect.msg}</div>
+                  </div>
+                  <button onClick={() => setPhase("task")} className="rt-btn" style={{ background: "#F7C948", color: "#150F00", border: "none", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", transition: "transform 0.15s ease" }}>Next Task →</button>
+                </div>
+              )}
+            </div>
+          </div>
+
           {shopOpen && (
-            <div style={{ position: "absolute", top: 0, right: 0, bottom: 0, width: "260px", maxWidth: "88%", background: "rgba(8,16,30,0.97)", borderLeft: "1px solid #1E3352", display: "flex", flexDirection: "column" }}>
+            <div style={{ position: "absolute", zIndex: 3, top: 0, right: 0, bottom: 0, width: "260px", maxWidth: "88%", background: "rgba(8,16,30,0.97)", borderLeft: "1px solid #1E3352", display: "flex", flexDirection: "column" }}>
               <div style={{ padding: "12px 14px", borderBottom: "1px solid #1E3352" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <div style={{ fontWeight: "900", color: "#F7C948", fontSize: "15px", display: "flex", alignItems: "center", gap: "6px" }}><Icon name="cart" size={14} /> Powerup Shop</div>
@@ -1110,68 +1205,6 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           </div>
         )}
 
-        {phase === "task" && (
-          <>
-            {isSolo && (
-              <div style={{ display: "flex", justifyContent: "center", marginBottom: "10px" }}>
-                <TurnTimerBar timeLeft={soloTimeLeft} totalSeconds={SOLO_TASK_SECONDS_BY_DIFFICULTY[difficulty]} />
-              </div>
-            )}
-            <QuestionCard question={currentQ} showAnswer={showAns} onReveal={() => setShowAns(true)} gameId="racetrack" />
-            {buzzedTeamId !== null && (() => {
-              const buzzedTeam = teams.find(t => t.id === buzzedTeamId);
-              return (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "12px", flexWrap: "wrap", background: "#172438", border: `1.5px solid ${buzzedTeam?.color.bg ?? "#F7C948"}`, borderRadius: "12px", padding: "10px 16px", marginTop: "12px" }}>
-                  <span style={{ fontWeight: "800", fontSize: "14px", color: "#F7C948", display: "inline-flex", alignItems: "center", gap: "5px" }}><Icon name="bolt" size={13} /> <TeamIcon team={buzzedTeam} /> {buzzedTeam?.name} buzzed in first!</span>
-                  {!showAns && (
-                    <button onClick={markBuzzWrong} className="rt-btn" style={{ background: "#374151", color: "#FCA5A5", border: "1px solid #7F1D1D", borderRadius: "8px", padding: "5px 12px", fontWeight: "700", fontSize: "12px", cursor: "pointer" }}><Icon name="close" size={11} /> Wrong — reopen buzzer</button>
-                  )}
-                </div>
-              );
-            })()}
-            {(showAns || currentQ?.type === "speaking task") && (
-              <div style={{ marginTop: "14px" }}>
-                <p style={{ textAlign: "center", fontWeight: "700", color: "#DDE8FF", marginBottom: "10px", fontSize: "14px" }}>Which team got it right?</p>
-                <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "8px", marginBottom: "10px" }}>
-                  {teams.map(t => (
-                    <button key={t.id} onClick={() => chooseWinner(t.id)} className="rt-btn" style={{
-                      background: t.color.bg, color: "white", border: t.id === buzzedTeamId ? "3px solid #F7C948" : "none",
-                      borderRadius: "10px", padding: "10px 8px", fontWeight: "800", fontSize: "14px", cursor: "pointer", transition: "transform 0.15s ease",
-                      opacity: rejectedTeamIds.has(t.id) ? 0.6 : 1,
-                    }}><Icon name={rejectedTeamIds.has(t.id) ? "close" : "check"} size={13} /> {t.name}</button>
-                  ))}
-                </div>
-                <div style={{ textAlign: "center" }}>
-                  <button onClick={skipTask} className="rt-btn" style={{ background: "#374151", color: "#DDE8FF", border: "none", borderRadius: "10px", padding: "8px 20px", fontWeight: "700", fontSize: "13px", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="next" size={12} /> No one got it</button>
-                </div>
-              </div>
-            )}
-            {!showAns && currentQ?.type !== "speaking task" && (
-              <div style={{ textAlign: "center", marginTop: "10px" }}>
-                <button onClick={newTask} className="rt-btn" style={{ background: "#172438", color: "#DDE8FF", border: "1px solid #1E3352", borderRadius: "10px", padding: "8px 18px", fontWeight: "700", fontSize: "13px", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="shuffle" size={12} /> New Task</button>
-              </div>
-            )}
-          </>
-        )}
-
-        {phase === "rolling" && winnerTeam && (
-          <div style={{ textAlign: "center", padding: "20px 0" }}>
-            <div style={{ fontFamily: "inherit", fontWeight: "900", fontSize: "18px", color: winnerTeam.color.bg, marginBottom: "8px" }}>Rolling for {winnerTeam.name}…</div>
-            <div style={{ width: "70px", height: "70px", background: "white", color: winnerTeam.color.bg, borderRadius: "16px", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto", boxShadow: "0 4px 18px rgba(0,0,0,0.5)" }}>
-              <DiceFace value={diceFace} size={44} spinning={rolling} />
-            </div>
-          </div>
-        )}
-
-        {phase === "effect" && lastEffect && (
-          <div style={{ textAlign: "center" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "14px", background: "#172438", border: `1.5px solid ${lastEffect.color}`, borderRadius: "14px", padding: "16px", marginBottom: "14px" }}>
-              <div style={{ color: lastEffect.color, flexShrink: 0 }}><Icon name={lastEffect.icon} size={40} /></div>
-              <div style={{ fontSize: "16px", fontWeight: "700", color: "#DDE8FF", textAlign: "left" }}>{lastEffect.msg}</div>
-            </div>
-            <button onClick={() => setPhase("task")} className="rt-btn" style={{ background: "#F7C948", color: "#150F00", border: "none", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", transition: "transform 0.15s ease" }}>Next Task →</button>
-          </div>
-        )}
       </div>
     </div>
   );

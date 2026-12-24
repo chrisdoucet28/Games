@@ -172,9 +172,9 @@ const ZOMBIE_KIND_ICON: Record<ZombieKind, IconName> = { normal: "zombie", runne
 // Size/glow treatment so a variant reads as different at a glance mid-game, not just on close
 // inspection of the icon — cyan glow + smaller reads "fast", red glow + bigger reads "dangerous".
 const ZOMBIE_KIND_STYLE: Record<ZombieKind, { fontSize: string; filter: string }> = {
-  normal: { fontSize: "17px", filter: "none" },
-  runner: { fontSize: "16px", filter: "drop-shadow(0 0 4px #22D3EE) hue-rotate(-15deg)" },
-  brute: { fontSize: "22px", filter: "drop-shadow(0 0 5px #DC2626) saturate(1.6)" },
+  normal: { fontSize: "28px", filter: "none" },
+  runner: { fontSize: "26px", filter: "drop-shadow(0 0 4px #22D3EE) hue-rotate(-15deg)" },
+  brute: { fontSize: "36px", filter: "drop-shadow(0 0 5px #DC2626) saturate(1.6)" },
 };
 
 // First-pass split, meant to be tuned live rather than calculated to a "correct" answer — matches
@@ -433,6 +433,9 @@ const STYLE_TAG = (
     .zs-btn:hover:not(:disabled){filter:brightness(1.08)}
     .zs-btn:active:not(:disabled){transform:translate(3px,3px) !important;box-shadow:0 0 0 #1A1A2E !important}
     .zs-btn:disabled{opacity:0.4;cursor:not-allowed}
+    /* Map on the left, prompt and team buttons on the right, so it all fits a laptop without scrolling. */
+    .zs-play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+    @media (max-width: 760px){.zs-play{grid-template-columns:minmax(0,1fr)}}
   `}</style>
 );
 
@@ -482,7 +485,7 @@ const FOREST: { x: number; y: number; size: number }[] = Array.from({ length: 22
 function HouseScene({ siege, teams }: { siege: SiegeState; teams: Team[] }) {
   return (
     <div style={{
-      position: "relative", width: "100%", maxWidth: "340px", aspectRatio: "4 / 3", margin: "0 auto 5px",
+      position: "relative", width: "100%", maxWidth: "430px", aspectRatio: "3 / 2", margin: "0 auto",
       borderRadius: "14px", overflow: "hidden", border: "2px solid #365314",
       background: "radial-gradient(circle at 50% 50%, #16240F 0%, #0A1408 70%, #050A05 100%)",
     }}>
@@ -498,13 +501,13 @@ function HouseScene({ siege, teams }: { siege: SiegeState; teams: Team[] }) {
         const stack = siege.barricades[ep.id];
         return (
           <div key={ep.id}>
-            <div title={ep.label} style={{ position: "absolute", left: `${g.doorX}%`, top: `${g.doorY}%`, transform: "translate(-50%,-50%)", color: "#D2B48C", zIndex: 2 }}><Icon name={ep.icon} size={15} /></div>
+            <div title={ep.label} style={{ position: "absolute", left: `${g.doorX}%`, top: `${g.doorY}%`, transform: "translate(-50%,-50%)", color: "#D2B48C", zIndex: 2 }}><Icon name={ep.icon} size={20} /></div>
             <div style={{ position: "absolute", left: `${g.barricadeX}%`, top: `${g.barricadeY}%`, transform: "translate(-50%,-50%)", display: "flex", gap: "1px", zIndex: 2 }}>
               {stack.slice(0, 4).map((b, i) => (
                 <span key={b.id} title={`${b.hp}/${BARRICADE_ITEM_HP} hp`} style={{
                   opacity: 0.4 + 0.6 * (b.hp / BARRICADE_ITEM_HP), color: "#A16207",
                   filter: i === 0 ? "drop-shadow(0 0 3px #BEF26499)" : "none",
-                }}><Icon name="chair" size={13} /></span>
+                }}><Icon name="chair" size={18} /></span>
               ))}
             </div>
           </div>
@@ -517,7 +520,7 @@ function HouseScene({ siege, teams }: { siege: SiegeState; teams: Team[] }) {
           <div key={t.id} title={t.name} style={{
             position: "absolute", left: `${pos.x}%`, top: `${pos.y}%`, transform: "translate(-50%,-50%)",
             fontSize: "15px", zIndex: 3, opacity: person.alive ? 1 : 0.45, filter: person.alive ? "none" : "grayscale(1)",
-          }}>{person.alive ? <MascotSprite mascot={t.mascot} fallback="🧑" size={17} /> : <Icon name="skull" size={16} />}</div>
+          }}>{person.alive ? <MascotSprite mascot={t.mascot} fallback="🧑" size={26} /> : <Icon name="skull" size={22} color="#E5E7EB" />}</div>
         );
       })}
       {siege.zombies.map(z => {
@@ -543,9 +546,9 @@ function PersonChip({ team, person }: { team: Team; person: PersonState }) {
     <div style={{
       background: person.alive ? `linear-gradient(160deg,${team.color.dark}55,#050805)` : "#1A1A1A88",
       border: `2px solid ${person.alive ? team.color.bg : "#4B5563"}`,
-      borderRadius: "12px", padding: "5px 9px", textAlign: "center", opacity: person.alive ? 1 : 0.55, minWidth: "78px",
+      borderRadius: "12px", padding: "5px 4px", textAlign: "center", opacity: person.alive ? 1 : 0.55, flex: "1 1 74px", maxWidth: "110px", boxSizing: "border-box",
     }}>
-      <div style={{ fontSize: "16px", lineHeight: 1.1 }}>{person.alive ? <MascotSprite mascot={team.mascot} fallback="🧑" size={18} /> : <Icon name="skull" size={17} />}</div>
+      <div style={{ fontSize: "16px", lineHeight: 1.1 }}>{person.alive ? <MascotSprite mascot={team.mascot} fallback="🧑" size={18} /> : <Icon name="skull" size={17} color="#9CA3AF" />}</div>
       <div style={{ fontWeight: "800", fontSize: "11px", color: person.alive ? "white" : "#9CA3AF" }}>{team.name}</div>
       {person.alive ? (
         <div style={{ fontSize: "11px", lineHeight: 1.3, display: "flex", gap: "1px", justifyContent: "center", alignItems: "center", flexWrap: "wrap", color: "#E5E7EB" }}>
@@ -613,12 +616,12 @@ function SiegeQuestionCard({ question }: { question: QuestionData | null }) {
         </div>
       )}
       <p style={{
-        fontSize: "17px", fontWeight: "600", color: "#374151", margin: 0, lineHeight: 1.4,
+        fontSize: "22px", fontWeight: "700", color: "#1E1B4B", margin: 0, lineHeight: 1.35,
       }}>
         {question.crewmatePrompt}
       </p>
       {isHalfSentence && question.hint && (
-        <p style={{ fontSize: "12px", color: "#9CA3AF", fontStyle: "italic", margin: "8px 0 0" }}>
+        <p style={{ fontSize: "14px", color: "#6B7280", fontStyle: "italic", margin: "8px 0 0" }}>
           {question.hint}
         </p>
       )}
@@ -834,6 +837,8 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   // as stuck even though the siege kept progressing underneath it). Reset happens in startRound
   // itself, so every fresh prompt — a new round OR a mid-round swap — starts the count back at zero.
   const answeredTeamIdsRef = useRef<Set<string | number>>(new Set());
+  // The same list as state, only so each team's button can show a tick once it has spoken.
+  const [spokenIds, setSpokenIds] = useState<(string | number)[]>([]);
   const pickNextQuestion = useCallback((roundNumber: number): QuestionData | null => {
     if (!pool.length) return null;
     const halfSentenceItems = pool.filter(q => q.type === "finish the sentence");
@@ -867,6 +872,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   // (the two other call sites, neither of which passes this) still gets the real countdown.
   const startRound = useCallback((question: QuestionData | null, roundNumber: number, opts?: { skipPrep?: boolean }) => {
     answeredTeamIdsRef.current = new Set();
+    setSpokenIds([]);
     setCurrentQuestion(question);
     if (breakTimeoutRef.current) clearTimeout(breakTimeoutRef.current);
     if (opts?.skipPrep) {
@@ -1026,7 +1032,9 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
     // timing, and wave quota completely untouched — only the on-screen prompt changes.
     if (teams.some(t => t.id === teamId)) {
       answeredTeamIdsRef.current.add(teamId);
-      if (answeredTeamIdsRef.current.size >= teams.length) {
+      setSpokenIds([...answeredTeamIdsRef.current]);
+      // Teams that are out can't answer any more, so only wait for the ones still in the game.
+      if (teams.every(t => answeredTeamIdsRef.current.has(t.id) || !siege.persons[t.id]?.alive)) {
         startRound(pickNextQuestion(siege.round), siege.round, { skipPrep: true });
       }
     }
@@ -1090,7 +1098,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
         {fogLayer}
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ marginBottom: "6px" }}><Icon name="skull" size={48} /></div>
+          <div style={{ marginBottom: "6px" }}><Icon name="skull" size={48} color="#BEF264" /></div>
           <div style={{ fontWeight: "900", fontSize: "24px", color: "#BEF264", marginBottom: "4px" }}>The house has fallen</div>
           <div style={{ color: "#A3B899", fontSize: "14px", marginBottom: "20px" }}>You held out for {formatClock(siege.elapsedSeconds)}. Final scores:</div>
           <div style={{ marginBottom: "20px" }}>
@@ -1122,6 +1130,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   const round = siege.round;
   const roundQuota = roundZombieQuota(round, teams.length);
   const roundDefeated = siege.zombiesSpawnedThisRound - siege.zombies.length;
+  const zombiesLeft = Math.max(0, roundQuota - roundDefeated);
   // How long students still have to read/prepare before the round opens up — reuses the same
   // tick-driven roundElapsedSeconds clock advanceTick already gates zombie spawning against
   // (see spawningAllowed), so this bar and the actual "round truly starts" moment can't drift
@@ -1169,54 +1178,24 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
           </div>
         </div>
       )}
-      <div style={{ position: "absolute", top: "8px", right: "8px", zIndex: 15, display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-end", pointerEvents: "none" }}>
-        {fx.map(f => {
-          const shooter = f.teamId !== undefined ? activeRoster.find(t => t.id === f.teamId) : undefined;
-          return (
-            <div key={f.id} style={{
-              background: "#0A140AE0", border: "1px solid #65A30D", borderRadius: "8px", padding: "4px 10px",
-              fontSize: "12px", color: "#BEF264", fontWeight: 700, animation: `zsFxIn ${fxDurationMs(f.kind)}ms ease-out`,
-              display: "inline-flex", alignItems: "center", gap: "5px",
-            }}>
-              {f.kind === "barricadePlaced" && <><Icon name="chair" size={12} /> barricade placed</>}
-              {f.kind === "barricadeDestroyed" && <><Icon name="explosion" size={12} /> barricade destroyed</>}
-              {f.kind === "chairExploded" && <><Icon name="explosion" size={12} /><Icon name="zombie" size={12} /> chair exploded — zombie destroyed!</>}
-              {f.kind === "zombieShot" && <><Icon name="gun" size={12} /> {shooter ? <><TeamIcon team={shooter} /> {shooter.name} sniped</> : "sniped"} a zombie!</>}
-              {f.kind === "axeUsed" && <><Icon name="axe" size={12} /> axe used!</>}
-            </div>
-          );
-        })}
-      </div>
-      {elimBanner && (
-        <div key={elimBanner.key} style={{
-          position: "absolute", top: "14px", left: "50%", zIndex: 20, whiteSpace: "nowrap",
-          background: elimBanner.color, border: "3px solid #1A1A2E",
-          borderRadius: "14px", padding: "12px 24px", boxShadow: "5px 5px 0 #1A1A2E",
-          animation: "zsBannerIn 3.2s ease-in-out forwards",
-        }}>
-          <span style={{ color: "white", fontWeight: "900", fontSize: "16px", textShadow: "0 1px 3px rgba(0,0,0,0.5)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Icon name="skull" size={16} /> {elimBanner.teamName} has been overrun!
-          </span>
-        </div>
-      )}
-      {powerUpBanner && (
-        <div key={powerUpBanner.key} style={{
-          position: "absolute", top: "106px", left: "50%", zIndex: 18, whiteSpace: "nowrap",
-          background: "#F59E0B", border: "3px solid #1A1A2E",
-          borderRadius: "14px", padding: "10px 22px", boxShadow: "4px 4px 0 #1A1A2E",
-          animation: "zsBannerIn 2.6s ease-in-out forwards",
-        }}>
-          <span style={{ color: "white", fontWeight: "900", fontSize: "15px", textShadow: "0 1px 3px rgba(0,0,0,0.5)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Icon name="gift" size={15} /> {powerUpBanner.text}
-          </span>
-        </div>
-      )}
       <div style={{ position: "relative", zIndex: 1 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px", marginBottom: "4px" }}>
-          <div style={{ fontWeight: "800", fontSize: "12px", color: "#BEF264", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="clock" size={12} /> {formatClock(siege.elapsedSeconds)}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <div style={{ fontWeight: "900", fontSize: "13px", color: "#F87171", animation: round >= 6 ? "zsPulse 1s ease-in-out infinite" : "none", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="wave" size={13} /> Round {round} · {roundDefeated}/{roundQuota}</div>
-            {/* Right next to the round indicator — the thing a teacher's eyes are already on mid-siege —
+        {/* The big zombie counter: the number still to beat, and one zombie per picture that goes
+            grey when it is beaten. It used to be a tiny "2/9" in the corner that nobody noticed. */}
+        <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 14px", marginBottom: "10px", background: "#050805B3", border: "2px solid #4D7C0F", borderRadius: "14px", padding: "6px 12px" }}>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", color: "#4ADE80", animation: round >= 6 ? "zsPulse 1s ease-in-out infinite" : "none" }}>
+            <span style={{ fontWeight: "900", fontSize: "34px", lineHeight: 1 }}>{zombiesLeft}</span>
+            <span style={{ fontWeight: "900", fontSize: "16px", color: "white", lineHeight: 1.1 }}>{zombiesLeft === 1 ? "zombie" : "zombies"} left</span>
+          </div>
+          <div aria-hidden="true" style={{ flex: "1 1 200px", display: "flex", flexWrap: "wrap", gap: "3px" }}>
+            {Array.from({ length: roundQuota }, (_, i) => {
+              const beaten = i < roundDefeated;
+              return <span key={i} style={{ display: "inline-flex", color: beaten ? "#6B7280" : "#4ADE80", opacity: beaten ? 0.45 : 1 }}><Icon name="zombie" size={roundQuota > 14 ? 17 : 22} /></span>;
+            })}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ fontWeight: "900", fontSize: "16px", color: "#FCA5A5" }}>Wave {round}</div>
+            <div style={{ fontWeight: "800", fontSize: "13px", color: "#BEF264", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="clock" size={13} /> {formatClock(siege.elapsedSeconds)}</div>
+            {/* Right next to the wave number — the thing a teacher's eyes are already on mid-siege —
                 not just up in the generic top bar, so it's actually noticed and used, not just present. */}
             {onTogglePause && (
               <button onClick={onTogglePause} className="zs-btn" title="Freeze the clock so you can explain something to the class" style={{
@@ -1232,13 +1211,58 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
           </div>
         </div>
 
-        <HouseScene siege={siege} teams={activeRoster} />
+        <div className="zs-play">
+          <div style={{ position: "relative" }}>
+            {/* Pop-up messages sit over the map, so they never cover the prompt or the zombie counter. */}
+            {elimBanner && (
+              <div key={elimBanner.key} style={{
+                position: "absolute", top: "14px", left: "50%", zIndex: 20, whiteSpace: "nowrap",
+                background: elimBanner.color, border: "3px solid #1A1A2E",
+                borderRadius: "14px", padding: "12px 24px", boxShadow: "5px 5px 0 #1A1A2E",
+                animation: "zsBannerIn 3.2s ease-in-out forwards",
+              }}>
+                <span style={{ color: "white", fontWeight: "900", fontSize: "16px", textShadow: "0 1px 3px rgba(0,0,0,0.5)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <Icon name="skull" size={16} /> {elimBanner.teamName} has been overrun!
+                </span>
+              </div>
+            )}
+            {powerUpBanner && (
+              <div key={powerUpBanner.key} style={{
+                position: "absolute", top: "74px", left: "50%", zIndex: 18, whiteSpace: "nowrap",
+                background: "#F59E0B", border: "3px solid #1A1A2E",
+                borderRadius: "14px", padding: "10px 22px", boxShadow: "4px 4px 0 #1A1A2E",
+                animation: "zsBannerIn 2.6s ease-in-out forwards",
+              }}>
+                <span style={{ color: "white", fontWeight: "900", fontSize: "15px", textShadow: "0 1px 3px rgba(0,0,0,0.5)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <Icon name="gift" size={15} /> {powerUpBanner.text}
+                </span>
+              </div>
+            )}
+            <div style={{ position: "absolute", top: "8px", right: "8px", zIndex: 15, display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-end", pointerEvents: "none" }}>
+              {fx.map(f => {
+                const shooter = f.teamId !== undefined ? activeRoster.find(t => t.id === f.teamId) : undefined;
+                return (
+                  <div key={f.id} style={{
+                    background: "#0A140AE0", border: "1px solid #65A30D", borderRadius: "8px", padding: "4px 10px",
+                    fontSize: "13px", color: "#BEF264", fontWeight: 700, animation: `zsFxIn ${fxDurationMs(f.kind)}ms ease-out`,
+                    display: "inline-flex", alignItems: "center", gap: "5px",
+                  }}>
+                    {f.kind === "barricadePlaced" && <><Icon name="chair" size={12} /> barricade placed</>}
+                    {f.kind === "barricadeDestroyed" && <><Icon name="explosion" size={12} /> barricade destroyed</>}
+                    {f.kind === "chairExploded" && <><Icon name="explosion" size={12} /><Icon name="zombie" size={12} /> chair exploded — zombie destroyed!</>}
+                    {f.kind === "zombieShot" && <><Icon name="gun" size={12} /> {shooter ? <><TeamIcon team={shooter} /> {shooter.name} sniped</> : "sniped"} a zombie!</>}
+                    {f.kind === "axeUsed" && <><Icon name="axe" size={12} /> axe used!</>}
+                  </div>
+                );
+              })}
+            </div>
+            <HouseScene siege={siege} teams={activeRoster} />
+            <div style={{ display: "flex", gap: "5px", justifyContent: "center", flexWrap: "wrap", marginTop: "8px" }}>
+              {activeRoster.map(t => <PersonChip key={t.id} team={t} person={siege.persons[t.id]} />)}
+            </div>
+          </div>
 
-        <div style={{ display: "flex", gap: "5px", justifyContent: "center", flexWrap: "wrap", marginBottom: "4px" }}>
-          {activeRoster.map(t => <PersonChip key={t.id} team={t} person={siege.persons[t.id]} />)}
-        </div>
-
-        <div style={{ maxWidth: "480px", width: "100%", margin: "0 auto" }}>
+        <div style={{ width: "100%" }}>
           <SiegeQuestionCard question={currentQuestion} />
 
           {roundPhase === "reveal" ? (
@@ -1255,16 +1279,18 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
               }}><Icon name="check" size={11} /> Ready — skip countdown</button>
             </div>
           ) : (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "5px", marginTop: "6px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px", marginTop: "12px" }}>
+              <div style={{ flex: "0 0 100%", textAlign: "center", color: "#D9F99D", fontSize: "14px", fontWeight: "700" }}>Press the team for every good sentence!</div>
               {aliveTeams.map(t => (
                 <button key={t.id} onClick={() => handleCorrectAnswer(t.id)} className="zs-btn" style={{
                   background: t.color.bg, color: "white", border: "2px solid #1A1A2E", boxShadow: "2px 2px 0 #1A1A2E", borderRadius: "10px",
-                  padding: "6px 8px", fontSize: "11px", fontWeight: "800", cursor: "pointer",
-                  display: "flex", alignItems: "center", justifyContent: "center", gap: "4px",
-                }}><Icon name="plus" size={11} /> <TeamIcon team={t} color="white" /> {t.name} added to it!</button>
+                  flex: "0 0 calc(50% - 4px)", boxSizing: "border-box", padding: "11px 8px", fontSize: "15px", fontWeight: "800", cursor: "pointer",
+                  display: "flex", alignItems: "center", justifyContent: "center", gap: "6px",
+                }}><Icon name={spokenIds.includes(t.id) ? "check" : "plus"} size={14} /> <TeamIcon team={t} color="white" /> {t.name}</button>
               ))}
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

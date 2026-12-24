@@ -25,6 +25,14 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
   // section for why. Undefined until this device is first dealt a prompt.
   const myTimeLeft = state.timeLeftByDevice[deviceId];
 
+  // Thinking time on the current word. "I'm ready" opens the writing box at once instead of waiting
+  // for the screen to confirm it.
+  const readingLeft = state.readingLeftByDevice?.[deviceId] ?? 0;
+  const [readyTapped, setReadyTapped] = useState(false);
+  const hasPrompt = !!myPrompt;
+  useEffect(() => { if (!hasPrompt) setReadyTapped(false); }, [hasPrompt]);
+  const thinking = readingLeft > 0 && !readyTapped;
+
   const [draft, setDraft] = useState("");
   // Owns the "Sent!" screen's whole lifetime, independent of whether the new prompt has arrived
   // yet — bonus starts null (not known yet) and fills in once the screen's broadcast carries it,
@@ -98,7 +106,11 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
       <div style={wrapStyle}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
           <span style={{ fontWeight: "900", fontSize: "18px" }}><TeamIcon team={team} size={20} /> {team?.name}</span>
-          {myTimeLeft !== undefined && (
+          {thinking ? (
+            <span style={{ background: "#FCD34D", color: "#1E1B4B", borderRadius: "10px", padding: "5px 11px", fontSize: "14px", fontWeight: "900" }}>
+              📖 Think: {readingLeft}s
+            </span>
+          ) : myTimeLeft !== undefined && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(0,0,0,0.3)", border: "1.5px solid #A5B4FC66", borderRadius: "10px", padding: "5px 11px", fontSize: "14px", fontWeight: "900", color: myTimeLeft > 20 ? "#A5B4FC" : "#FCA5A5" }}>
               ⏱️ {myTimeLeft}s
             </span>
@@ -110,6 +122,18 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
             {myPrompt.question}
           </div>
         </div>
+        {thinking ? (
+          <div style={{ textAlign: "center" }}>
+            <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "6px" }}>Think of your sentence 💭</div>
+            <div style={{ color: "#C7D2FE", fontSize: "15px", fontWeight: "600", marginBottom: "18px" }}>You can write in {readingLeft} seconds.</div>
+            <button
+              onClick={() => { setReadyTapped(true); onAction({ teamId, deviceId, action: "ready" }); }}
+              style={{ width: "100%", background: "linear-gradient(135deg,#4338CA,#6366F1)", color: "white", border: "none", borderRadius: "16px", padding: "20px", fontSize: "19px", fontWeight: "900", cursor: "pointer" }}
+            >
+              I'm ready ✏️
+            </button>
+          </div>
+        ) : (<>
         <textarea
           value={draft}
           onChange={e => setDraft(e.target.value)}
@@ -124,6 +148,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
             bonusKeyAtSubmitRef.current = state.lastBonusByDevice[deviceId]?.key ?? 0;
             onAction({ teamId, deviceId, action: "submit", text });
             setSubmitted({ bonus: null });
+            setReadyTapped(false);
           }}
           disabled={!text}
           style={{
@@ -136,6 +161,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
         <div style={{ textAlign: "center", color: "#C7D2FE99", fontSize: "13px", fontWeight: "600", marginTop: "12px" }}>
           Your teacher checks these after the turn — no rush, just do your best.
         </div>
+        </>)}
       </div>
     );
   }

@@ -34,17 +34,20 @@ type ColDef = { letter: string; label: string };
 // fill in the blank). Column letters just name board coordinates, they're not categories.
 // Every column shares the same "pencil" icon at render time (see below) since the task is
 // always the same, so ColDef doesn't carry its own icon field.
-const BATTLESHIP_COLS_5: ColDef[] = ["A", "B", "C", "D", "E"].map(letter => (
+const BATTLESHIP_COLS: ColDef[] = ["A", "B", "C", "D", "E"].map(letter => (
   { letter, label: "Fix the mistake" }
 ));
-const BATTLESHIP_COLS_4: ColDef[] = ["A", "B", "C", "D"].map(letter => (
-  { letter, label: "Fix the mistake" }
-));
+// Boards get smaller as teams are added, because every extra team adds a whole board to clear.
+// With 5 teams on 4x4 boards a game could take about an hour in class, so big games play on 3x3.
+type BoardSize = 3 | 4 | 5;
+const SHIPS_BY_SIZE: Record<BoardSize, number> = { 5: 7, 4: 5, 3: 4 };
+const SMALL_BOARD_FROM_TEAMS = 5;
+const boardSizeFor = (teamCount: number): BoardSize => (teamCount === 2 ? 5 : teamCount >= SMALL_BOARD_FROM_TEAMS ? 3 : 4);
 
 function generateShipsNxN(cols: ColDef[]) {
   const all: string[] = [];
   [1, 2, 3, 4, 5].slice(0, cols.length).forEach(r => cols.forEach(c => all.push(c.letter + r)));
-  const count = cols.length === 5 ? 7 : 5;
+  const count = SHIPS_BY_SIZE[cols.length as BoardSize];
   return new Set(all.sort(() => Math.random() - 0.5).slice(0, count));
 }
 
@@ -159,6 +162,8 @@ type BattleshipSnapshot = {
   fleets: Record<string | number, string[]>;
   // Solo-only; defaults for saves made before this field existed.
   opponentType: "cpu" | "teacher";
+  // Saves made before 3x3 boards existed have no size; they were always 5 (two teams) or 4.
+  boardSize: BoardSize;
 };
 
 // `teamIds` is checked for fleet completeness (the full solo id set — student + BOTH synthetic
@@ -178,6 +183,7 @@ function validateBattleshipSnapshot(raw: unknown, teamIds: (string | number)[], 
     activeTeamIdx: s.activeTeamIdx,
     eliminationOrder: s.eliminationOrder ?? [],
     opponentType: s.opponentType === "teacher" ? "teacher" : "cpu",
+    boardSize: s.boardSize === 3 || s.boardSize === 4 || s.boardSize === 5 ? s.boardSize : activeTeamCount === 2 ? 5 : 4,
   };
 }
 
@@ -223,7 +229,8 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
     else { onUpdateScore(id, delta, opts); }
   };
 
-  const COLS = teamCount === 2 ? BATTLESHIP_COLS_5 : BATTLESHIP_COLS_4;
+  const boardSize = resumed?.boardSize ?? boardSizeFor(teamCount);
+  const COLS = useMemo(() => BATTLESHIP_COLS.slice(0, boardSize), [boardSize]);
   const ROWS = COLS.map((_, i) => i + 1);
 
   const coordMap = useRef(buildCoordMap(questions, COLS, allPossibleTeamIds)).current;
@@ -313,10 +320,10 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
   useEffect(() => {
     if (!serializeStateRef) return;
     serializeStateRef.current = (): BattleshipSnapshot => ({
-      hits, misses, activeTeamIdx, eliminationOrder: eliminationOrderRef.current, fleets, opponentType,
+      hits, misses, activeTeamIdx, eliminationOrder: eliminationOrderRef.current, fleets, opponentType, boardSize,
     });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, hits, misses, activeTeamIdx, fleets, opponentType]);
+  }, [serializeStateRef, hits, misses, activeTeamIdx, fleets, opponentType, boardSize]);
 
   const advanceTurn = useCallback((hitsOverride?: Record<string | number, string[]>) => {
     setShowAns(false);
@@ -552,7 +559,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
           <AmbientBackdrop />
           {STYLE_TAG}
           <div style={{ position: "relative", zIndex: 1 }}>
-            <div style={{ marginBottom: "6px" }}><Icon name="anchor" size={48} /></div>
+            <div style={{ marginBottom: "6px" }}><Icon name="anchor" size={48} color="#93C5FD" /></div>
             <div style={{ fontWeight: "900", fontSize: "24px", color: "#93C5FD", marginBottom: "4px", textShadow: "0 0 24px rgba(96,165,250,0.6)" }}>
               Battle cut short — final standings
             </div>
@@ -702,10 +709,11 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
         <style>{`
           @media (max-width: 480px) {
             .cc-bship-boards { grid-template-columns: 1fr !important; }
+            .cc-bship-boards > * { grid-column: auto !important; }
           }
         `}</style>
-        <div className="cc-bship-boards" style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "12px", marginBottom: "14px" }}>
-          {teams.map(team => {
+        <div className="cc-bship-boards" style={{ display: "grid", gridTemplateColumns: teams.length === 5 ? "repeat(6, 1fr)" : teamsGridCols(teams.length), gap: "12px", marginBottom: "14px" }}>
+          {teams.map((team, boardIdx) => {
             const teamHits = hits[team.id] || [];
             const teamMisses = misses[team.id] || [];
             const eliminated = isEliminated(team.id);
@@ -716,7 +724,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
 
             return (
               <div key={team.id} style={{
-                position: "relative", overflow: "hidden",
+                gridColumn: teams.length !== 5 ? undefined : boardIdx === 3 ? "2 / span 2" : "span 2", position: "relative", overflow: "hidden",
                 background: eliminated ? "linear-gradient(160deg,#1F2937,#0B0F17)" : `linear-gradient(160deg,${team.color.dark}44,#050B1A)`,
                 border: `2px solid ${isTarget ? "#60A5FA" : eliminated ? "#4B5563" : team.color.bg}`,
                 borderRadius: "18px", padding: "14px", opacity: eliminated ? 0.65 : 1,
@@ -766,7 +774,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
                               animation: fx?.kind === "hit" ? "explodeShake 0.45s ease-in-out" : "none",
                               overflow: "visible",
                             }}>
-                              {isHit ? <Icon name="explosion" size={16} /> : isMiss ? "·" : (isPending && !isMissileHere) ? <Icon name="target" size={16} /> : <Icon name="wave" size={16} />}
+                              {isHit ? <Icon name="explosion" size={20} color="#FDE68A" /> : isMiss ? "·" : (isPending && !isMissileHere) ? <Icon name="target" size={16} /> : <Icon name="wave" size={16} color="#93C5FD" />}
                               {isMissileHere && (
                                 <span style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
                                   <span style={{ position: "absolute", top: "-6px", animation: "missileTrail 0.4s ease-out infinite" }}><Icon name="sparkle" size={9} /></span>
@@ -834,7 +842,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
                 {showAns && (
                   <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
                     <button onClick={() => launchMissile(true)} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#22C55E", color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="check" size={15} /> Correct! FIRE!</button>
-                    <button onClick={() => launchMissile(false)} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#EF4444", color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="close" size={14} /> Wrong — Miss</button>
+                    <button onClick={() => launchMissile(false)} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#EF4444", color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="close" size={14} /> Wrong</button>
                   </div>
                 )}
               </>

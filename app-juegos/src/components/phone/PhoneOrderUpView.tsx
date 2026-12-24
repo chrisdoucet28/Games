@@ -1,26 +1,13 @@
 import { useState } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
-import type { OrderUpStatePayload, OrderUpActionPayload, OrderUpTicketItem } from "../../lib/liveSession";
+import { OrderUpItem } from "../shared/OrderUpItem";
+import type { OrderUpStatePayload, OrderUpActionPayload } from "../../lib/liveSession";
 
 type Props = {
   state: OrderUpStatePayload;
   teamId: string | number;
   onAction: (payload: OrderUpActionPayload) => void;
 };
-
-// Small local re-implementation of OrderUpGame.tsx's ItemBadge — can't import a game file's
-// internal component from here, and it's a two-line badge, not worth threading through a shared
-// file for one reuse.
-function ItemBadge({ item }: { item: OrderUpTicketItem }) {
-  const label = item.kind === "grammar" ? item.label : `"${item.word}"`;
-  const bg = item.kind === "grammar" ? "#FCE7F3" : "#FEF9C3";
-  const color = item.kind === "grammar" ? "#9D174D" : "#854D0E";
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", background: bg, color, borderRadius: "10px", padding: "3px 9px", fontSize: "11px", fontWeight: "800", margin: "2px" }}>
-      <span style={{ fontSize: "14px" }}>{item.foodEmoji}</span>{label}
-    </span>
-  );
-}
 
 // Screen-authoritative, like PhoneHotSeatView — this view never generates its own tickets or runs
 // its own timers, it just renders whatever the screen's latest broadcast says and forwards a claim
@@ -65,13 +52,13 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
   return (
     <div style={wrapStyle}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "14px" }}>
-        <span style={{ fontWeight: "900", fontSize: "15px" }}><TeamIcon team={team} /> {team?.name}</span>
-        <span style={{ fontSize: "13px", fontWeight: "800", color: "#BE185D" }}>{state.scores[String(teamId)] ?? 0} pts</span>
+        <span style={{ fontWeight: "900", fontSize: "18px" }}><TeamIcon team={team} /> {team?.name}</span>
+        <span style={{ fontSize: "16px", fontWeight: "800", color: "#BE185D" }}>{state.scores[String(teamId)] ?? 0} pts</span>
       </div>
 
       {myTickets.length > 0 && (
         <div style={{ marginBottom: "18px" }}>
-          <div style={{ fontSize: "12px", fontWeight: "800", color: "#BE185D", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>Your claimed orders</div>
+          <div style={{ fontSize: "16px", fontWeight: "800", color: "#BE185D", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>Your claimed orders</div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {myTickets.map(t => {
               const value = drafts[t.id] ?? t.submittedSentence ?? "";
@@ -80,20 +67,20 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
               return (
                 <div key={t.id} style={{ background: "white", border: "2px solid #BE185D", borderRadius: "14px", padding: "10px 12px" }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
-                    <span style={{ fontSize: "22px" }}>{t.customerEmoji}</span>
-                    <span style={{ fontSize: "12px", fontWeight: "800", color: t.secondsLeft <= t.totalSeconds * 0.25 ? "#EF4444" : "#9D174D" }}>⏱️ {t.secondsLeft}s</span>
+                    <span style={{ fontSize: "32px" }}>{t.customerEmoji}</span>
+                    <span style={{ fontSize: "16px", fontWeight: "800", color: t.secondsLeft <= t.totalSeconds * 0.25 ? "#EF4444" : "#9D174D" }}>⏱️ {t.secondsLeft}s</span>
                   </div>
-                  <div style={{ marginBottom: "8px" }}>{t.items.map((item, i) => <ItemBadge key={i} item={item} />)}</div>
+                  <div style={{ marginBottom: "8px" }}>{t.items.map((item, i) => <OrderUpItem key={i} item={item} />)}</div>
                   {isBeingJudged ? (
                     <>
                       {/* The actual submitted text, not `value` — once judging has opened, any
                           further local edit is just a draft for the *next* attempt (if this one's
                           marked Wrong) and must never be shown as "what your teacher is reading,"
                           which is specifically the text that was submitted before they opened it. */}
-                      <div style={{ background: "#FEF9C3", border: "1px solid #FDE68A", borderRadius: "8px", padding: "8px 10px", fontSize: "13px", fontWeight: "700", color: "#854D0E" }}>
+                      <div style={{ background: "#FEF9C3", border: "1px solid #FDE68A", borderRadius: "8px", padding: "8px 10px", fontSize: "16px", fontWeight: "700", color: "#854D0E" }}>
                         {t.submittedSentence || "(nothing submitted)"}
                       </div>
-                      <div style={{ fontSize: "11px", color: "#9D174D", marginTop: "6px" }}>👀 Your teacher is reading this now.</div>
+                      <div style={{ fontSize: "16px", color: "#9D174D", marginTop: "6px" }}>👀 Your teacher is reading this now.</div>
                     </>
                   ) : (
                     <>
@@ -103,16 +90,16 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
                         maxLength={300}
                         rows={2}
                         placeholder="Type your sentence…"
-                        style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontFamily: "inherit", resize: "vertical" }}
+                        style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 8px", fontSize: "16px", fontFamily: "inherit", resize: "vertical" }}
                       />
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
-                        {submitted && <span style={{ fontSize: "11px", fontWeight: "800", color: "#22C55E" }}>✅ Submitted</span>}
+                        {submitted && <span style={{ fontSize: "16px", fontWeight: "800", color: "#22C55E" }}>✅ Submitted</span>}
                         <button
                           onClick={() => onAction({ teamId, action: "submitSentence", ticketId: t.id, sentence: value.trim() })}
                           disabled={value.trim() === ""}
                           style={{
                             background: value.trim() === "" ? "#D1D5DB" : "linear-gradient(135deg,#BE185D,#F43F5E)", color: "white", border: "none",
-                            borderRadius: "8px", padding: "6px 14px", fontSize: "12px", fontWeight: "800",
+                            borderRadius: "8px", padding: "10px 20px", fontSize: "16px", fontWeight: "800",
                             cursor: value.trim() === "" ? "not-allowed" : "pointer",
                           }}
                         >Submit</button>
@@ -126,9 +113,9 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
         </div>
       )}
 
-      <div style={{ fontSize: "12px", fontWeight: "800", color: "#9D174D", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>Open orders — tap to claim</div>
+      <div style={{ fontSize: "16px", fontWeight: "800", color: "#9D174D", textTransform: "uppercase", letterSpacing: "0.02em", marginBottom: "8px" }}>Tap a customer to claim it</div>
       {openTickets.length === 0 ? (
-        <div style={{ fontSize: "13px", color: "#9D174D", opacity: 0.7, padding: "8px 0" }}>No open orders right now.</div>
+        <div style={{ fontSize: "16px", color: "#9D174D", opacity: 0.7, padding: "8px 0" }}>No open orders right now.</div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {openTickets.map(t => (
@@ -138,10 +125,10 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
               style={{ background: "white", border: "1.5px dashed #FBCFE8", borderRadius: "14px", padding: "10px 12px", textAlign: "left", cursor: "pointer" }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
-                <span style={{ fontSize: "22px" }}>{t.customerEmoji}</span>
-                <span style={{ fontSize: "11px", fontWeight: "800", color: "#F43F5E" }}>Claim!</span>
+                <span style={{ fontSize: "32px" }}>{t.customerEmoji}</span>
+                <span style={{ fontSize: "16px", fontWeight: "800", color: "#F43F5E" }}>Claim!</span>
               </div>
-              <div>{t.items.map((item, i) => <ItemBadge key={i} item={item} />)}</div>
+              <div>{t.items.map((item, i) => <OrderUpItem key={i} item={item} />)}</div>
             </button>
           ))}
         </div>

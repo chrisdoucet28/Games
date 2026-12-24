@@ -7,6 +7,7 @@ import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
+import { OrderUpItem } from "../shared/OrderUpItem";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
@@ -332,17 +333,6 @@ const floorStrip = (
   }} />
 );
 
-function ItemBadge({ item }: { item: TicketItem }) {
-  const label = item.kind === "grammar" ? item.label : `"${item.word}"`;
-  const bg = item.kind === "grammar" ? "#FCE7F3" : "#FEF9C3";
-  const color = item.kind === "grammar" ? "#9D174D" : "#854D0E";
-  return (
-    <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", background: bg, color, borderRadius: "10px", padding: "3px 9px", fontSize: "11px", fontWeight: "800", margin: "2px" }}>
-      <span style={{ fontSize: "14px" }}>{item.foodEmoji}</span>{label}
-    </span>
-  );
-}
-
 // Phone mode is always typing — there used to be a "spoken" alternative (a phone claimed a ticket
 // but the team showed/told the teacher in person, same as screen mode), removed as a pointless
 // extra choice: screen mode already covers in-person answers, so picking phones over the shared
@@ -377,7 +367,7 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady,
 
   return (
     <div style={{
-      position: "relative", width: "230px", background: "linear-gradient(160deg,#FFFFFF,#FFF1F2)", border: `2px solid ${urgent ? "#EF4444" : "#FBCFE8"}`,
+      position: "relative", flex: "1 1 240px", maxWidth: "300px", boxSizing: "border-box", background: "linear-gradient(160deg,#FFFFFF,#FFF1F2)", border: `2px solid ${urgent ? "#EF4444" : "#FBCFE8"}`,
       borderRadius: "16px", padding: "12px", textAlign: "center", animation: "ouCustomerIn 0.4s ease-out",
       boxShadow: urgent ? "0 0 16px rgba(239,68,68,0.4)" : "0 4px 14px rgba(190,24,93,0.12)",
     }}>
@@ -386,44 +376,44 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady,
       </div>
       {/* Timer sits right above the customer's head, not buried under the order — a small clock,
           not a generic progress bar, so it visually reads as "their patience," not "loading." */}
-      <div style={{ height: "6px", background: "#FBCFE8", borderRadius: "4px", overflow: "hidden", marginBottom: "6px" }}>
+      <div style={{ height: "10px", background: "#FBCFE8", borderRadius: "5px", overflow: "hidden", margin: "3px 34px 10px 0" }}>
         <div style={{ height: "100%", width: `${pct}%`, background: urgent ? "#EF4444" : "#F43F5E", transition: "width 1s linear" }} />
       </div>
-      <div style={{ fontSize: "34px", lineHeight: 1, animation: urgent ? "ouUrgentPulse 0.8s ease-in-out infinite" : "none" }}>{ticket.customerEmoji}</div>
+      <div style={{ fontSize: "44px", lineHeight: 1, animation: urgent ? "ouUrgentPulse 0.8s ease-in-out infinite" : "none" }}>{ticket.customerEmoji}</div>
 
       <div style={{ background: "white", border: "1px dashed #FBCFE8", borderRadius: "10px", padding: "6px", margin: "8px 0", minHeight: "40px" }}>
-        {ticket.items.map((item, i) => <ItemBadge key={i} item={item} />)}
+        {ticket.items.map((item, i) => <OrderUpItem key={i} item={item} />)}
       </div>
 
       {isJudging ? (
         <div>
           {isPhoneMode && ticket.submittedSentence ? (
-            <div style={{ background: "white", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 10px", margin: "0 0 8px", fontSize: "13px", fontWeight: "700", color: "#831843" }}>
+            <div style={{ background: "white", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 10px", margin: "0 0 8px", fontSize: "16px", fontWeight: "700", color: "#831843" }}>
               “{ticket.submittedSentence}”
             </div>
           ) : (
-            <div style={{ fontSize: "12px", fontWeight: "800", color: "#9D174D", marginBottom: "6px" }}>
-              <TeamIcon team={judgingTeam} /> {judgingTeam?.name} — one sentence, every dish above.
+            <div style={{ fontSize: "15px", fontWeight: "800", color: "#9D174D", marginBottom: "6px" }}>
+              <TeamIcon team={judgingTeam} /> {judgingTeam?.name}: does the sentence have everything?
             </div>
           )}
           <div style={{ display: "flex", gap: "6px", justifyContent: "center" }}>
-            <button onClick={onCorrect} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "#22C55E", color: "white", border: "2px solid #1A1A2E", borderRadius: "10px", padding: "8px 12px", fontSize: "13px", fontWeight: "700", cursor: "pointer", boxShadow: "3px 3px 0 #1A1A2E" }}><Icon name="check" size={13} /> Serve it!</button>
-            <button onClick={onWrong} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "#EF4444", color: "white", border: "2px solid #1A1A2E", borderRadius: "10px", padding: "8px 12px", fontSize: "13px", fontWeight: "700", cursor: "pointer", boxShadow: "3px 3px 0 #1A1A2E" }}><Icon name="close" size={12} /> Wrong</button>
+            <button onClick={onCorrect} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "#22C55E", color: "white", border: "2px solid #1A1A2E", borderRadius: "10px", padding: "8px 12px", fontSize: "16px", fontWeight: "700", cursor: "pointer", boxShadow: "3px 3px 0 #1A1A2E" }}><Icon name="check" size={13} /> Serve it!</button>
+            <button onClick={onWrong} className="ou-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "#EF4444", color: "white", border: "2px solid #1A1A2E", borderRadius: "10px", padding: "8px 12px", fontSize: "16px", fontWeight: "700", cursor: "pointer", boxShadow: "3px 3px 0 #1A1A2E" }}><Icon name="close" size={12} /> Wrong</button>
           </div>
         </div>
       ) : claimedTeam ? (
         <div>
-          <div style={{ fontSize: "12px", fontWeight: "800", color: claimedTeam.color.dark, marginBottom: "8px" }}>
+          <div style={{ fontSize: "15px", fontWeight: "800", color: claimedTeam.color.dark, marginBottom: "8px" }}>
             <TeamIcon team={claimedTeam} /> Claimed by {claimedTeam.name}
           </div>
           {isPhoneMode && ticket.submittedSentence && (
-            <div style={{ background: "white", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 10px", margin: "0 0 8px", fontSize: "13px", fontWeight: "700", color: "#831843" }}>
+            <div style={{ background: "white", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 10px", margin: "0 0 8px", fontSize: "16px", fontWeight: "700", color: "#831843" }}>
               “{ticket.submittedSentence}”
             </div>
           )}
           <div style={{ display: "flex", gap: "6px", justifyContent: "center", flexWrap: "wrap" }}>
             {isPhoneMode && !ticket.submittedSentence ? (
-              <div style={{ fontSize: "11px", fontWeight: "700", color: "#9D174D", padding: "8px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="pencil" size={11} /> {claimedTeam.name} is typing…</div>
+              <div style={{ fontSize: "15px", fontWeight: "700", color: "#9D174D", padding: "8px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="pencil" size={11} /> {claimedTeam.name} is typing…</div>
             ) : !showJudgeButton ? (
               // Screen mode, not yet marked ready — tapping this freezes the ticket's own clock
               // right away (see Ticket.readyForJudging) without touching the single judging slot,
@@ -433,7 +423,7 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady,
                 className="ou-btn"
                 style={{
                   background: "#F43F5E", color: "white", border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E",
-                  borderRadius: "10px", padding: "8px 12px", fontSize: "13px", fontWeight: "700",
+                  borderRadius: "10px", padding: "8px 12px", fontSize: "16px", fontWeight: "700",
                   display: "inline-flex", alignItems: "center", gap: "5px", cursor: "pointer", transition: "transform 0.15s ease",
                 }}
               ><Icon name="hand" size={13} /> Ready to judge</button>
@@ -446,7 +436,7 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady,
                 style={{
                   background: judgingBlocked ? "#D1D5DB" : "#F43F5E", color: "white", border: "2px solid #1A1A2E",
                   boxShadow: judgingBlocked ? "none" : "3px 3px 0 #1A1A2E",
-                  borderRadius: "10px", padding: "8px 12px", fontSize: "13px", fontWeight: "700",
+                  borderRadius: "10px", padding: "8px 12px", fontSize: "16px", fontWeight: "700",
                   display: "inline-flex", alignItems: "center", gap: "5px",
                   cursor: judgingBlocked ? "not-allowed" : "pointer", transition: "transform 0.15s ease",
                 }}
@@ -462,21 +452,21 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady,
               <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#9D174D99", width: "100%" }}>Finish judging the current order first</div>
             )}
             <button onClick={() => onRelease(ticket.id)} className="ou-btn" style={{
-              background: "none", color: "#9CA3AF", border: "1px solid #E5E7EB", borderRadius: "10px",
-              padding: "8px 10px", fontSize: "12px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease",
+              background: "none", color: "#4B5563", border: "1px solid #E5E7EB", borderRadius: "10px",
+              padding: "8px 10px", fontSize: "15px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease",
             }}>Release claim</button>
           </div>
         </div>
       ) : (
         <div>
           {isPhoneMode ? (
-            <div style={{ fontSize: "11px", fontWeight: "700", color: "#9D174D", padding: "6px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="phone" size={11} /> Waiting for a team to claim on their phone…</div>
+            <div style={{ fontSize: "15px", fontWeight: "700", color: "#9D174D", padding: "6px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="phone" size={11} /> Waiting for a team to claim on their phone…</div>
           ) : (
             <div style={{ display: "flex", gap: "4px", justifyContent: "center", flexWrap: "wrap" }}>
               {teams.map(t => (
                 <button key={t.id} onClick={() => onClaim(ticket.id, t.id)} className="ou-btn" style={{
                   background: t.color.bg, color: "white", border: "none", borderRadius: "8px",
-                  padding: "5px 9px", fontSize: "11px", fontWeight: "800", cursor: "pointer", transition: "transform 0.15s ease",
+                  padding: "7px 12px", fontSize: "15px", fontWeight: "800", cursor: "pointer", transition: "transform 0.15s ease",
                 }}><TeamIcon team={t} color="white" /> {t.name}</button>
               ))}
             </div>
@@ -485,8 +475,8 @@ function TicketCard({ ticket, teams, judging, isPhoneMode, onClaim, onMarkReady,
               wants this one" call, not a failure, so it shouldn't cost the class anything. Stays a
               teacher/class call regardless of input mode, so it never moves to phones. */}
           <button onClick={() => onSkip(ticket.id)} className="ou-btn" style={{
-            marginTop: "6px", background: "none", color: "#9CA3AF", border: "1px solid #E5E7EB",
-            borderRadius: "8px", padding: "3px 10px", fontSize: "10px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease",
+            marginTop: "6px", background: "none", color: "#4B5563", border: "1px solid #E5E7EB",
+            borderRadius: "8px", padding: "3px 10px", fontSize: "13px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease",
             display: "inline-flex", alignItems: "center", gap: "4px",
           }}><Icon name="next" size={10} /> Skip — no one got it</button>
         </div>
@@ -1213,8 +1203,8 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             </button>
           )}
         </div>
-        <div style={{ textAlign: "center", color: "#BE185D", fontWeight: "800", fontSize: "13px", marginBottom: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-          <Icon name="plate" size={14} /> Write one sentence that satisfies every dish to serve a customer!
+        <div style={{ textAlign: "center", color: "#BE185D", fontWeight: "900", fontSize: "19px", marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+          <Icon name="plate" size={19} /> {inputMode === "phone" ? "Type" : "Write"} one sentence with everything the customer wants
         </div>
         {Object.keys(dishCounts).length > 0 && (
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap", marginBottom: "14px" }}>

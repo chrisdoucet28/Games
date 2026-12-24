@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { TeamIcon, MascotSprite } from "../shared/TeamIcon";
+import { TeamIcon } from "../shared/TeamIcon";
 import type { WhackStatePayload, WhackTurnReportPayload, WhackTurnClockPayload } from "../../lib/liveSession";
+import { WhackMole } from "../shared/WhackMole";
 import { useMoleGame, TOTAL_HOLES } from "../../hooks/useMoleGame";
 import { useTurnClock } from "../../hooks/useTurnClock";
 
@@ -147,7 +148,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
   });
 
   const wrapStyle: React.CSSProperties = {
-    minHeight: "100vh", padding: "20px 18px", fontFamily: "'Segoe UI',system-ui,sans-serif", color: "white",
+    minHeight: "100vh", boxSizing: "border-box", padding: "20px 18px", fontFamily: "'Segoe UI',system-ui,sans-serif", color: "white",
     background: "radial-gradient(ellipse at 50% -10%,#65A30D 0%,#365314 45%,#0F1A05 100%)",
   };
 
@@ -241,45 +242,30 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
     <div style={wrapStyle}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" }}>
         <span style={{ fontWeight: "900", fontSize: "15px" }}><TeamIcon team={team} /> {team?.name}</span>
-        <span style={{ fontSize: "13px", fontWeight: "800", color: "#BEF264" }}>⏱️ {timeLeft}s</span>
+        <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
+          <div style={{ background: "rgba(255,255,255,0.1)", border: "1.5px solid #BEF26466", borderRadius: "10px", padding: "5px 12px", fontSize: "12px", fontWeight: "800", color: "#BEF264" }}>🪙 {game.turnScore} pts</div>
+          <div style={{ background: game.combo > 0 ? "linear-gradient(135deg,#CA8A04,#F59E0B)" : "rgba(255,255,255,0.1)", border: "1.5px solid #FCD34D66", borderRadius: "10px", padding: "5px 12px", fontSize: "12px", fontWeight: "800", color: game.combo > 0 ? "#1F1300" : "#FCD34D88" }}>🔥 x{game.combo}</div>
+        </div>
+        <span style={{ fontSize: "16px", fontWeight: "800", color: "#BEF264" }}>⏱️ {timeLeft}s</span>
       </div>
 
-      <div style={{ display: "flex", gap: "8px", justifyContent: "center", marginBottom: "10px" }}>
-        <div style={{ background: "rgba(255,255,255,0.1)", border: "1.5px solid #BEF26466", borderRadius: "10px", padding: "5px 12px", fontSize: "12px", fontWeight: "800", color: "#BEF264" }}>🪙 {game.turnScore} pts</div>
-        <div style={{ background: game.combo > 0 ? "linear-gradient(135deg,#CA8A04,#F59E0B)" : "rgba(255,255,255,0.1)", border: "1.5px solid #FCD34D66", borderRadius: "10px", padding: "5px 12px", fontSize: "12px", fontWeight: "800", color: game.combo > 0 ? "#1F1300" : "#FCD34D88" }}>🔥 x{game.combo}</div>
-      </div>
-
-      <div style={{ background: "rgba(255,255,255,0.08)", border: "2px solid #BEF26455", borderRadius: "12px", padding: "10px 14px", marginBottom: "12px", textAlign: "center" }}>
+      <div style={{ background: "rgba(255,255,255,0.08)", border: "2px solid #BEF26455", borderRadius: "12px", padding: "8px 14px", marginBottom: "8px", textAlign: "center" }}>
         <div style={{ fontSize: "10px", fontWeight: "800", color: "#BEF264", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "3px" }}>Whack the correct answer</div>
-        <div style={{ fontWeight: "800", fontSize: "14px" }}>{game.prompt || "…"}</div>
+        <div style={{ fontWeight: "800", fontSize: "18px", lineHeight: 1.25 }}>{game.prompt || "…"}</div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", maxWidth: "340px", margin: "0 auto" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", maxWidth: "480px", margin: "0 auto" }}>
         {Array.from({ length: TOTAL_HOLES }).map((_, holeIdx) => {
           const mole = game.moles.find(m => m.holeIdx === holeIdx);
           const holeFx = game.fx && game.fx.holeIdx === holeIdx ? game.fx : null;
           return (
-            <div key={holeIdx} style={{ position: "relative", height: "68px" }}>
-              <div style={{ position: "absolute", left: "50%", bottom: "4px", transform: "translateX(-50%)", width: "54px", height: "20px", borderRadius: "50%", background: "radial-gradient(ellipse,#1A2E05,#0F1A05)", boxShadow: "inset 0 3px 6px rgba(0,0,0,0.6)" }} />
+            <div key={holeIdx} style={{ position: "relative", height: "88px" }}>
+              <div style={{ position: "absolute", left: "50%", bottom: "4px", transform: "translateX(-50%)", width: "84%", maxWidth: "124px", height: "26px", borderRadius: "50%", background: "radial-gradient(ellipse,#1A2E05,#0F1A05)", boxShadow: "inset 0 3px 6px rgba(0,0,0,0.6)" }} />
               {mole && (
-                <button
-                  key={mole.key}
-                  onClick={() => game.hitMole(mole)}
-                  style={{
-                    position: "absolute", left: 0, right: 0, margin: "0 auto", bottom: "8px",
-                    width: "76px", minHeight: "46px", border: "none", borderRadius: "12px", cursor: "pointer",
-                    background: "linear-gradient(160deg,#A16207,#78350F)", color: "#FEF3C7",
-                    fontWeight: "800", fontSize: mole.text.length > 14 ? "8.5px" : mole.text.length > 9 ? "9.5px" : "11px",
-                    lineHeight: 1.1, padding: "6px 4px", boxShadow: "0 3px 8px rgba(0,0,0,0.5)",
-                    overflowWrap: "break-word", wordBreak: "break-word", hyphens: "auto",
-                    display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center",
-                  }}
-                >
-                  <MascotSprite mascot={team?.mascot} fallback="🦫" size={13} /> {mole.text}
-                </button>
+                <WhackMole key={mole.key} text={mole.text} mascot={team?.mascot} scale={0.72} onHit={() => game.hitMole(mole)} />
               )}
               {holeFx?.kind === "hit" && (
-                <div style={{ position: "absolute", left: "50%", bottom: "22px", transform: "translateX(-50%)", pointerEvents: "none", fontWeight: "900", fontSize: "13px", color: "#BEF264", textShadow: "0 2px 4px rgba(0,0,0,0.6)" }}>
+                <div style={{ position: "absolute", left: "50%", bottom: "22px", transform: "translateX(-50%)", pointerEvents: "none", fontWeight: "900", fontSize: "18px", color: "#BEF264", textShadow: "0 2px 4px rgba(0,0,0,0.6)" }}>
                   +hit!
                 </div>
               )}

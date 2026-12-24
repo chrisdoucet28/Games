@@ -15,6 +15,8 @@ import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
+import { GameAwards } from "../shared/GameAwards";
+import { pickAwardWinners, readSavedStats, secondsLabel, type GameAward } from "../../lib/gameAwards";
 
 const GM = GAME_MODES.find(g => g.id === "vault")!;
 
@@ -40,7 +42,12 @@ const LOCK_COUNT = 5;
 // with easy/medium giving slower-writing teams more room. Chosen on the intro screen before rolling.
 const TURN_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 40, medium: 30, hard: 25 };
 const REVEAL_MS = 3000;
-const CRACK_SCORE = 10;
+// Each lock is worth more than the one before. A lock pays only the FIRST time a team opens it, so
+// losing a lock and opening it again can't earn the same points twice.
+const LOCK_POINTS = [10, 20, 30, 40, 50];
+// Counted quietly for the secret awards at the end. Never show these during the game.
+type VaultStats = { tries: number; misses: number; streak: number; bestStreak: number; fastestMs: number | null; paidLocks: number; earned: number };
+const blankStats = (): VaultStats => ({ tries: 0, misses: 0, streak: 0, bestStreak: 0, fastestMs: null, paidLocks: 0, earned: 0 });
 // The vault no longer ends the moment one team finishes — every team keeps playing (and
 // practicing) until the last team cracks their 5th lock. Finish order still matters: 1st place
 // gets the full bonus, 2nd gets half, 3rd a third, etc., so racing to finish first is still
@@ -95,8 +102,8 @@ function DiceFace({ value, size = 44, spinning = false }: { value: number | null
   );
 }
 
-type Phase = "intro" | "rolling" | "reveal" | "answer" | "result" | "gameover";
-type Outcome = { correct: boolean; category: string; locksNow: number; timedOut?: boolean };
+type Phase = "intro" | "rolling" | "reveal" | "answer" | "result" | "awards" | "gameover";
+type Outcome = { correct: boolean; category: string; locksNow: number; timedOut?: boolean; points?: number };
 type Difficulty = "easy" | "medium" | "hard";
 type WinBanner = { teamName: string; color: string; rank: number; bonus: number; key: number };
 type OrderEntry = { teamIdx: number; roll: number };
@@ -115,6 +122,10 @@ type VaultHeistSnapshot = {
   // made before this field existed.
   cpuDifficulty: Difficulty;
   finishOrder: (string | number)[];
+  // Everything below defaults for saves made before the secret awards existed.
+  stats?: Record<string | number, VaultStats>;
+  finished?: boolean;      // the heist is over, so resuming goes to the awards or the final screen
+  awardsGiven?: number;    // how many awards were already paid
 };
 
 function validateSnapshot(raw: unknown, teamCount: number): VaultHeistSnapshot | undefined {
@@ -128,6 +139,8 @@ function validateSnapshot(raw: unknown, teamCount: number): VaultHeistSnapshot |
     difficulty: s.difficulty ?? "medium",
     cpuDifficulty: s.cpuDifficulty ?? "medium",
     finishOrder: s.finishOrder ?? [],
+    stats: s.stats ?? Object.fromEntries(Object.entries(s.vaultLocks ?? {}).map(([id, n]) => [id, { ...blankStats(), paidLocks: n }])),
+    finished: s.finished === true, awardsGiven: typeof s.awardsGiven === "number" ? s.awardsGiven : 0,
   };
 }
 
@@ -215,6 +228,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     [isSolo, propTeams, cpuScore]
   );
   const updateScore = (id: string | number, delta: number, opts?: { silent?: boolean }) => {
+    if (statsRef.current[id]) statsRef.current[id].earned += delta;
     if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
     else { onUpdateScore(id, delta, opts); }
   };
@@ -223,6 +237,30 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   const categories = useRef([...new Set(rewriteQs.map(categoryKeyFor).filter((c): c is string => !!c))]).current;
   const pools = useRef(buildDrawPools(rewriteQs, categories)).current;
   const resumed = useRef(validateSnapshot(initialGameState, teams.length)).current;
+  const statsRef = useRef(readSavedStats(resumed?.stats, teams, blankStats));
+  const awardsGivenRef = useRef(resumed?.awardsGiven ?? 0);
+  // When the current sentence appeared, and how long the team took (set when the answer shows).
+  const answerStartRef = useRef(0);
+  const answerMsRef = useRef<number | null>(null);
+
+  // Smallest to biggest, so the best one comes last. Every team needs a turn first, or a team that
+  // never played would win "fewest wrong answers".
+  const getAwards = (): GameAward[] => {
+    const st = (t: { id: string | number }) => statsRef.current[t.id];
+    if (teams.some(t => st(t).tries === 0)) return [];
+    const all: GameAward[] = [
+      { id: "lightning", icon: "bolt", color: "#F59E0B", title: "Lightning", reason: "The fastest right answer", points: 100, winners: pickAwardWinners(teams, t => st(t).fastestMs, "low", secondsLabel) },
+      { id: "perfect", icon: "target", color: "#0EA5E9", title: "Perfect Thief", reason: "The fewest wrong or late answers", points: 100, winners: pickAwardWinners(teams, t => st(t).misses, "low", v => (v === 0 ? "No mistakes!" : `Only ${v}`)) },
+      { id: "streak", icon: "flame", color: "#EF4444", title: "Hot Streak", reason: "The most locks opened in a row", points: 150, winners: pickAwardWinners(teams, t => st(t).bestStreak || null, "high", v => `${v} in a row`) },
+    ];
+    return all.filter(a => a.winners.length > 0);
+  };
+  const giveAward = (index: number) => {
+    if (index < awardsGivenRef.current) return;
+    awardsGivenRef.current = index + 1;
+    const award = getAwards()[index];
+    award?.winners.forEach(w => updateScore(w.team.id, award.points, { silent: true }));
+  };
 
   const [vaultLocks, setVaultLocks] = useState<Record<string | number, number>>(
     () => resumed?.vaultLocks ?? Object.fromEntries(teams.map(t => [t.id, 0]))
@@ -240,7 +278,8 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
 
   // A resumed vault skips the intro/roll screens entirely and drops straight into "reveal" for
   // whichever team was up — bootstrapped once below, after finishOrderRef is seeded.
-  const [phase, setPhase] = useState<Phase>(() => resumed ? "reveal" : "intro");
+  const [phase, setPhase] = useState<Phase>(() => resumed ? (resumed.finished ? "awards" : "reveal") : "intro");
+  const goToEnd = () => setPhase(awardsGivenRef.current < getAwards().length ? "awards" : "gameover");
   const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? "medium");
   // Solo-only dial, independent of `difficulty` above: how accurate the CPU is, not how much time
   // anyone gets. Unused whenever a real second team is playing instead of a CPU.
@@ -272,6 +311,8 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   useEffect(() => {
     if (!forceFinalRef) return;
     forceFinalRef.current = phase === "gameover" ? null : () => {
+      // Pressed during the awards: pay the ones not opened yet, so no team loses them.
+      if (phase === "awards") { getAwards().forEach((_, i) => giveAward(i)); setPhase("gameover"); return true; }
       // The gameover screen assumes finishOrderRef covers every team — backfill anyone who
       // hasn't cracked all 5 locks yet, ranked below the teams who actually finished, ordered
       // by how many locks they'd cracked so far.
@@ -279,11 +320,17 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
       const unfinished = teams.filter(t => !finishedIds.has(t.id))
         .sort((a, b) => (vaultLocks[b.id] ?? 0) - (vaultLocks[a.id] ?? 0));
       finishOrderRef.current = [...finishOrderRef.current, ...unfinished.map(t => t.id)];
-      setPhase("gameover");
+      goToEnd();
       return true;
     };
     return () => { if (forceFinalRef) forceFinalRef.current = null; };
-  }, [forceFinalRef, phase, teams, vaultLocks]);
+  });
+
+  // A finished game resumed with every award already paid (or none to give) goes straight to the end.
+  useEffect(() => {
+    if (phase === "awards" && awardsGivenRef.current >= getAwards().length) setPhase("gameover");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const activeTeam = teams[turnOrder[orderPos]];
 
@@ -366,7 +413,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   // was active when it was saved, instead of trying to replay the exact card that was on screen.
   const bootstrapped = useRef(false);
   useEffect(() => {
-    if (!resumed || bootstrapped.current) return;
+    if (!resumed || resumed.finished || bootstrapped.current) return;
     bootstrapped.current = true;
     beginReveal(resumed.orderPos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -376,9 +423,11 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     if (!serializeStateRef) return;
     serializeStateRef.current = (): VaultHeistSnapshot => ({
       vaultLocks, turnOrder, orderPos, difficulty, cpuDifficulty, finishOrder: finishOrderRef.current,
+      stats: statsRef.current, awardsGiven: awardsGivenRef.current,
+      finished: phase === "awards" || phase === "gameover" || finishOrderRef.current.length >= teams.length,
     });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, vaultLocks, turnOrder, orderPos, difficulty, cpuDifficulty]);
+  }, [serializeStateRef, phase, teams, vaultLocks, turnOrder, orderPos, difficulty, cpuDifficulty]);
 
   // Hands the turn to the next team in the rolled order — on a wrong answer, or when the active
   // team just finished and has nothing left to crack. Skips any team that's already finished
@@ -468,8 +517,13 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   // supposed to write, the card just vanished into the next team's reveal. Now it resolves like a
   // (penalty-free) turn: locks stay exactly where they were, but the phase moves to "result" with
   // the answer shown, same as a normal reveal, so there's always a learning moment before moving on.
+  const countMiss = () => {
+    const mine = statsRef.current[activeTeam.id];
+    mine.tries += 1; mine.misses += 1; mine.streak = 0;
+  };
   const handleTimeout = () => {
     if (!currentCategory) { advanceTurn(); return; }
+    countMiss();
     setShowAns(true);
     setLastOutcome({ correct: false, timedOut: true, category: currentCategory, locksNow: vaultLocks[activeTeam.id] ?? 0 });
     setPhase("result");
@@ -482,28 +536,39 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     setWinBanner({ teamName, color, rank, bonus, key: id });
   };
 
-  const handleReveal = () => { stop(); setShowAns(true); };
+  useEffect(() => {
+    if (phase === "answer") { answerStartRef.current = Date.now(); answerMsRef.current = null; }
+  }, [phase]);
+  const handleReveal = () => { stop(); answerMsRef.current = Date.now() - answerStartRef.current; setShowAns(true); };
 
   const handleCorrect = () => {
     if (!currentCategory) return;
     const newCount = Math.min(LOCK_COUNT, (vaultLocks[activeTeam.id] ?? 0) + 1);
     setVaultLocks(prev => ({ ...prev, [activeTeam.id]: newCount }));
-    updateScore(activeTeam.id, CRACK_SCORE);
+    const mine = statsRef.current[activeTeam.id];
+    const ms = answerMsRef.current ?? Date.now() - answerStartRef.current;
+    mine.tries += 1; mine.streak += 1;
+    mine.bestStreak = Math.max(mine.bestStreak, mine.streak);
+    mine.fastestMs = mine.fastestMs === null ? ms : Math.min(mine.fastestMs, ms);
+    const points = newCount > mine.paidLocks ? LOCK_POINTS[newCount - 1] : 0;
+    mine.paidLocks = Math.max(mine.paidLocks, newCount);
+    if (points) updateScore(activeTeam.id, points); else playSound("correct");
     setShowAns(false);
-    setLastOutcome({ correct: true, category: currentCategory, locksNow: newCount });
+    setLastOutcome({ correct: true, category: currentCategory, locksNow: newCount, points });
     setPhase("result");
 
     if (newCount >= LOCK_COUNT && !finishOrderRef.current.includes(activeTeam.id)) {
       finishOrderRef.current.push(activeTeam.id);
       const rank = finishOrderRef.current.length;
       const bonus = finishBonusForRank(rank);
-      // Silent: a finish-rank bonus stacked right on top of this same crack's own CRACK_SCORE
+      // Silent: a finish-rank bonus stacked right on top of this same crack's own LOCK_POINTS
       // payout above — unsilenced, finishing the vault played "correct" twice back-to-back.
       updateScore(activeTeam.id, bonus, { silent: true });
       if (rank === 1) setConfettiActive(true);
       showWin(activeTeam.name, activeTeam.color.bg, rank, bonus);
       if (finishOrderRef.current.length >= teams.length) {
-        setTimeout(() => setPhase("gameover"), GAMEOVER_DELAY_MS);
+        // Only if nobody pressed End Game first, which already moved on from the result screen.
+        setTimeout(() => setPhase(p => (p !== "result" ? p : awardsGivenRef.current < getAwards().length ? "awards" : "gameover")), GAMEOVER_DELAY_MS);
       }
     }
   };
@@ -513,6 +578,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     const current = vaultLocks[activeTeam.id] ?? 0;
     const regressed = Math.max(0, current - 1);
     setVaultLocks(prev => ({ ...prev, [activeTeam.id]: regressed }));
+    countMiss();
     setShowAns(false);
     setLastOutcome({ correct: false, category: currentCategory, locksNow: regressed });
     setPhase("result");
@@ -603,7 +669,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
         <GameTitle icon="lock" name="Vault Heist" colors={START_COLORS} />
         <GameSteps
           colors={START_COLORS}
-          note={<>Open all {LOCK_COUNT} locks. The first team to finish gets the biggest bonus.</>}
+          note={<>Open all {LOCK_COUNT} locks. Each lock is worth more points. Secret awards at the end!</>}
           steps={[
             { title: "Look", body: "The lock card tells you how to change the sentence." },
             { title: "Rewrite", body: "Say or write the new sentence before time runs out." },
@@ -682,22 +748,38 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     </div>
   );
 
+  if (phase === "awards") {
+    const awards = getAwards();
+    return (
+      <div style={{ ...arenaStyle, padding: "20px 20px 34px" }}>
+        {ambientLayer}
+        {styleTag}
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <GameAwards awards={awards} startAt={Math.min(awardsGivenRef.current, awards.length - 1)} onReveal={giveAward} onDone={() => setPhase("gameover")} />
+        </div>
+      </div>
+    );
+  }
+
   if (phase === "gameover") {
-    // Everyone has finished by the time this phase fires, so standings come straight from actual
-    // finish order — no need to fall back to lock-count, that would just show LOCK_COUNT for all.
+    // Finish order, then (when the teacher ended the game early) the teams still working on it.
+    const opened = (t: { id: string | number }) => vaultLocks[t.id] ?? 0;
+    const everyoneDone = teams.every(t => opened(t) >= LOCK_COUNT);
     const ranked = finishOrderRef.current.map(id => teams.find(t => t.id === id)!);
     const winnerTeam = ranked[0];
+    // The list itself is by points, since the awards can lift a slower team above the first to finish.
+    ranked.sort((a, b) => statsRef.current[b.id].earned - statsRef.current[a.id].earned);
     return (
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         {ambientLayer}
         {styleTag}
         <Confetti active={confettiActive} />
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ marginBottom: "6px" }}><Icon name="trophy" size={48} /></div>
+          <div style={{ marginBottom: "6px" }}><Icon name="trophy" size={48} color="#FCD34D" /></div>
           <div style={{ fontWeight: "900", fontSize: "24px", color: "#FCD34D", marginBottom: "4px", textShadow: "0 0 24px rgba(212,175,55,0.6)", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
-            <Icon name="unlocked" size={22} /> {winnerTeam.name} cracked the vault first!
+            <Icon name="unlocked" size={22} /> {opened(winnerTeam) >= LOCK_COUNT ? <>{winnerTeam.name} cracked the vault first!</> : "Time's up!"}
           </div>
-          <div style={{ color: "#B8A98A", fontSize: "14px", marginBottom: "20px" }}>Every team cracked all {LOCK_COUNT} locks — heist complete. Final standings:</div>
+          <div style={{ color: "#B8A98A", fontSize: "14px", marginBottom: "20px" }}>{everyoneDone ? "Every team opened the vault!" : "The heist ended early."} Points from this game:</div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "420px", margin: "0 auto 24px" }}>
             {ranked.map((t, i) => {
               const rank = i + 1;
@@ -711,7 +793,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
                 }}>
                   <span><RankBadge rank={rank - 1} size={isFirst ? 24 : 20} /></span>
                   <span style={{ flex: 1, textAlign: "left", fontWeight: isFirst ? "900" : "800", color: isFirst ? "white" : "#D6C9AE", fontSize: isFirst ? "16px" : "15px" }}><TeamIcon team={t} /> {t.name}</span>
-                  <span style={{ fontWeight: "800", color: isFirst ? "#FCD34D" : "#9C8B6A", fontSize: "13px" }}>{ordinal(rank)} · +{finishBonusForRank(rank)} pts</span>
+                  <span style={{ fontWeight: "800", color: isFirst ? "#FCD34D" : "#9C8B6A", fontSize: "13px" }}>{opened(t)}/{LOCK_COUNT} locks · +{statsRef.current[t.id].earned} points</span>
                 </div>
               );
             })}
@@ -886,7 +968,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
                 <div style={{ background: "rgba(120,53,15,0.35)", border: "2px solid #D4AF37", borderRadius: "14px", padding: "14px", marginBottom: "10px", backdropFilter: "blur(4px)" }}>
                   <div style={{ fontWeight: "900", fontSize: "17px", color: "#FCD34D", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><Icon name="unlocked" size={16} /> {activeTeam.name} cracked lock {lastOutcome.locksNow}/{LOCK_COUNT}!</div>
                   <div style={{ color: "#E8D8AE", fontWeight: "700", fontSize: "13px", marginTop: "4px" }}>
-                    {justFinished ? "Vault fully cracked!" : `+${CRACK_SCORE} pts — same team, next lock!`}
+                    {lastOutcome.points ? `+${lastOutcome.points} points! ` : "Open again! "}{justFinished ? "The vault is open!" : "Same team, next lock."}
                   </div>
                 </div>
               ) : (

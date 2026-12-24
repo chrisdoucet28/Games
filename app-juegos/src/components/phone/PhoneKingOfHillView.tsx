@@ -117,7 +117,7 @@ function ZoneBoard({ state, teamId }: { state: HillStatePayload; teamId: string 
       }}>
         <span style={{ color: owner?.color.bg ?? "#F9A8D4" }}><Icon name={z.icon as IconName} size={16} /></span>
         <span style={{ fontSize: "10px", fontWeight: "800", color: "white" }}>{z.label}</span>
-        <span style={{ fontSize: "9px", color: "#F9A8D488" }}>+{z.pts}</span>
+        <span style={{ fontSize: "14px", fontWeight: "900", color: "#FDE047" }}>+{z.pts * 10}</span>
         {owner ? (
           <span style={{ fontSize: "9px", fontWeight: "800", color: owner.color.bg }}>{owner.name}</span>
         ) : (

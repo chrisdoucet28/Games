@@ -11,10 +11,10 @@ import { setMusicSuspended } from "../../lib/music";
 // overwrite the old file in place, or browsers keep showing the old one.
 export const VIDEO_BASE = "https://es8h1nft4dvfmlmp.public.blob.vercel-storage.com/video/how-to";
 export const HOW_TO_VIDEOS: Record<string, string> = {
-  whack: "whack-v2", auction: "auction-v2", battleship: "battleship-v2", vault: "vault-v1", hill: "hill-v1",
-  hotpotato: "hotpotato-v1", castle: "castle-v1", racetrack: "racetrack-v1", minefield: "minefield-v1",
-  rocket: "rocket-v1", orderup: "orderup-v1", bounty: "bounty-v1", hotseat: "hotseat-v2", relay: "relay-v2",
-  cards: "cards-v1", spy: "spy-v1", zombie: "zombie-v3",
+  whack: "whack-v3", auction: "auction-v3", battleship: "battleship-v3", vault: "vault-v2", hill: "hill-v2",
+  hotpotato: "hotpotato-v2", castle: "castle-v2", racetrack: "racetrack-v2", minefield: "minefield-v2",
+  rocket: "rocket-v2", orderup: "orderup-v2", bounty: "bounty-v2", hotseat: "hotseat-v3", relay: "relay-v3",
+  cards: "cards-v2", spy: "spy-v2", zombie: "zombie-v4",
 };
 
 interface HowToPlayModalProps {

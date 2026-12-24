@@ -4,7 +4,7 @@
 
 ClassCade (formerly "Lesson Games Generator") is an ESL classroom game website built by a
 language teacher for their own classroom and shared with colleagues. A teacher picks a level
-(A1-C1), a focus (grammar / vocabulary / themes), and one or more topics, then plays one of 15
+(A1-C1), a focus (grammar / vocabulary / themes), and one or more topics, then plays one of 17
 competitive team-based games built entirely around that content. A companion "🎓 Learn" section
 gives concise study lessons that mirror exactly what the games test.
 
@@ -32,11 +32,11 @@ app-juegos/               ← the real project root (npm install / npm run dev /
       constants.ts          ← TEAM_COLORS, MASCOT_OPTIONS, LEVELS_META, GAME_MODES, FREE_PLAN_LIMITS
       themes.ts             ← accent-color theme presets for shared (non-game) chrome
     components/
-      games/                ← one file per game (15 total): AuctionGame, BattleshipGame,
+      games/                ← one file per game (17 total): AuctionGame, BattleshipGame,
                                CardShuffleGame, CastleGame, HotPotatoGame, HotSeatGame,
                                KingOfHillGame, MinefieldGame, OrderUpGame, RaceTrackGame,
                                RocketFuelGame, SpyAmongUsGame, VaultHeistGame, WordWhackGame,
-                               ZombieSiegeGame
+                               ZombieSiegeGame, BountyBoardGame, RelayGame
       shared/               ← non-game screens: AuthScreen, ClassesScreen, ProfileScreen,
                                LearnScreen, BillingScreen, PlanIntroScreen, ScoreBoard,
                                QuestionCard, ThemeAmbience, Timer/TurnTimerBar, Confetti,
@@ -71,6 +71,14 @@ Each `LESSONS` entry must also be fully **self-contained** — never write "you 
 "see the Y lesson," even for a closely related topic. A teacher or student may open any single
 lesson (via the full Learn library, a game's scoped "Review these topics" view, or a printed
 handout) with no guarantee they've seen any other specific lesson first.
+
+## Game rules: read before touching or describing a game
+
+`GAME_RULES.md` (repo root) says what students really do in each of the 17 games: question type,
+points, how it ends, screen vs phones, and classroom habits the code does not show (e.g. in Race Track
+on screen, students raise a hand instead of shouting). Check the game's entry before writing help text,
+a video, a post or an email about it, and update it whenever the game's rules change. Never guess a
+classroom habit: ask the owner.
 
 ## Other standing conventions
 

@@ -542,7 +542,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         <GameTitle icon="hammer" name="Sentence Auction" colors={START_COLORS} />
         <GameSteps colors={START_COLORS} note={<>Every team starts with <strong style={{ color: START_COLORS.accent }}>{AUCTION_START} points</strong> to bet. What's left at the end is added to their score.</>} steps={[
           { title: "Read", body: "A sentence appears. Is it correct English?" },
-          { title: "Bet", body: "Each team picks TRUE or FALSE and bets points on it." },
+          { title: "Bet", body: "Each team secretly picks TRUE or FALSE and bets points on it." },
           { title: "Reveal", body: "Right answer: win the bet. Wrong answer: lose it." },
         ]} />
         <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
@@ -561,7 +561,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         <>
         <ScreenOrPhones
           question="Where will teams bet?" colors={START_COLORS}
-          screen="You tap in each team's bet." phone="Teams scan a code and bet in secret. No account needed."
+          screen="Teams write down their bet or whisper it to you, so nobody copies. When all are ready, tap them in." phone="Teams scan a code and bet in secret. No account needed."
           value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
         />
 
@@ -780,7 +780,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
               borderRadius: "18px", padding: "18px 20px", textAlign: "center", marginBottom: "16px", overflow: "hidden",
               boxShadow: `5px 5px 0 ${s.isCorrect ? "#22C55E" : "#EF4444"}`,
             }}>
-              <div style={{ display: "inline-block", transformOrigin: "80% 90%", animation: "gavelSwing 0.6s ease-out" }}><Icon name="hammer" size={40} /></div>
+              <div style={{ display: "inline-block", transformOrigin: "80% 90%", animation: "gavelSwing 0.6s ease-out" }}><Icon name="hammer" size={40} color="#FCD34D" /></div>
               <div>
                 <span style={{
                   display: "inline-block", fontWeight: "900", fontSize: "24px", letterSpacing: "0.06em",

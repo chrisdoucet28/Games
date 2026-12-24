@@ -619,7 +619,7 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
         {ambientLayer}
         {styleTag}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ marginBottom: "6px" }}><Icon name="trophy" size={48} /></div>
+          <div style={{ marginBottom: "6px" }}><Icon name="trophy" size={48} color="#FCD34D" /></div>
           <div style={{ fontWeight: "900", fontSize: "24px", color: "#6EE7B7", marginBottom: "4px", textShadow: "0 0 24px rgba(16,185,129,0.6)", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
             <Icon name="castle" size={22} /> {winnerTeam.name}'s castle stood strong — they win the battle!
           </div>
@@ -632,7 +632,7 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
             </div>
             {rankedLosers.map((t, i) => (
               <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "12px", background: "#1F2937", border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 16px", opacity: 0.85 }}>
-                <span><Icon name="skull" size={i === 0 ? 20 : 17} /></span>
+                <span><Icon name="skull" size={i === 0 ? 20 : 17} color="#9CA3AF" /></span>
                 <span style={{ flex: 1, textAlign: "left", fontWeight: "800", color: "#D1D5DB", fontSize: "15px" }}><TeamIcon team={t} /> {t.name}</span>
                 <span style={{ fontWeight: "700", color: "#6B7280", fontSize: "12px" }}>FELL</span>
               </div>

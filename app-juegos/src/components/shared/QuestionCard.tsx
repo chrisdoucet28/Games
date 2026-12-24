@@ -18,6 +18,8 @@ interface QuestionCardProps {
   showAnswer: boolean;
   onReveal: () => void;
   gameId: string;
+  // Rocket Fuel: the whole prompt is usually one word, so it can fill the card. Longer prompts step down.
+  big?: boolean;
 }
 
 // Fixed arcade palette, not theme-driven — QuestionCard renders inside every game's own gameplay
@@ -45,7 +47,7 @@ function isExampleOnlyType(type: string | undefined): boolean {
   return type === "use vocabulary in a sentence";
 }
 
-export function QuestionCard({ question, showAnswer, onReveal, gameId }: QuestionCardProps) {
+export function QuestionCard({ question, showAnswer, onReveal, gameId, big }: QuestionCardProps) {
   if (!question) return null;
   const isSpeaking = question.type === "speaking task";
   const isExampleOnly = isExampleOnlyType(question.type);
@@ -81,7 +83,7 @@ export function QuestionCard({ question, showAnswer, onReveal, gameId }: Questio
         </span>
       </div>
 
-      <p style={{ fontSize: "22px", fontWeight: "800", color: INK, margin: "0 0 18px", lineHeight: 1.4 }}>
+      <p style={{ fontSize: !big ? "22px" : (question.question?.length ?? 0) <= 14 ? "46px" : (question.question?.length ?? 0) <= 32 ? "32px" : "25px", fontWeight: "800", color: INK, margin: "0 0 18px", lineHeight: 1.4 }}>
         {question.question}
       </p>
 

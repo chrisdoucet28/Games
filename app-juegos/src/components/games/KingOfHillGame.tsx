@@ -157,7 +157,7 @@ function AmbientBackdrop() {
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
       {AMBIENT_BITS.map((b, i) => (
-        <div key={i} style={{ position: "absolute", left: `${b.left}%`, top: `${b.top}%`, animation: `koDrift ${b.dur}s ease-in-out infinite ${b.delay}s` }}><Icon name={b.icon} size={b.size} /></div>
+        <div key={i} style={{ position: "absolute", left: `${b.left}%`, top: `${b.top}%`, animation: `koDrift ${b.dur}s ease-in-out infinite ${b.delay}s` }}><Icon name={b.icon} size={b.size} color="#F9A8D4" /></div>
       ))}
     </div>
   );
@@ -184,6 +184,9 @@ type HillSnapshot = {
   // behavior, for any snapshot saved before this field was added.
   difficulty: Difficulty;
 };
+
+// What one zone point is worth in real score at the end of a round.
+const ZONE_POINT_VALUE = 10;
 
 function validateHillSnapshot(raw: unknown, teamCount: number): HillSnapshot | undefined {
   const s = raw as Partial<HillSnapshot> | null | undefined;
@@ -449,6 +452,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     ? { ...baseQ, question: activeZoneDef.prefix + (baseQ.question || (baseQ as any).task || "") }
     : baseQ;
 
+  // (zone pts are stored as 2/3/5; every screen shows them times ZONE_POINT_VALUE, the points a team really gets)
   const doRoundPayout = useCallback((ownersOverride?: Record<string, string | number>) => {
     const effectiveOwners = ownersOverride || owners;
     const summary = teams.map(t => {
@@ -457,7 +461,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
       return { teamId: t.id, zonesOwned: owned, ptsEarned: pts };
     });
     summary.forEach(s => {
-      if (s.ptsEarned > 0) updateScore(s.teamId, s.ptsEarned * 10);
+      if (s.ptsEarned > 0) updateScore(s.teamId, s.ptsEarned * ZONE_POINT_VALUE);
     });
     setRoundPoints(prev => {
       const next = { ...prev };
@@ -802,7 +806,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   }, [phase]);
 
   const arenaStyle: React.CSSProperties = {
-    margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden",
+    margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden", color: "white",
     background: "radial-gradient(ellipse at 50% -10%,#DB2777 0%,#831843 45%,#1F0A1F 100%)",
   };
 
@@ -923,7 +927,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 <div><RankBadge rank={rank} size={22} /></div>
                 <div style={{ fontWeight: "800", color: "white", fontSize: "14px", marginTop: "4px" }}><TeamIcon team={t} /> {t.name}</div>
                 <div style={{ color: "#FCD34D", fontWeight: "900", fontSize: "16px", marginTop: "4px" }}>{value} pts</div>
-                <div style={{ fontSize: "11px", color: "#F9A8D4", fontWeight: "700", marginTop: "4px" }}>{roundPoints[t.id] ?? 0} total control pts</div>
+                <div style={{ fontSize: "11px", color: "#F9A8D4", fontWeight: "700", marginTop: "4px" }}>{(roundPoints[t.id] ?? 0) * ZONE_POINT_VALUE} pts from zones</div>
               </div>
             ))}
           </div>
@@ -943,16 +947,16 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     return (
       <div key={zId} onClick={() => canPick && pickZone(zId)} className="ko-zone" style={{
         position: "relative", overflow: "hidden",
-        background: owner ? `linear-gradient(160deg,${owner.color.dark}55,#1F0A1F)` : "rgba(255,255,255,0.06)",
-        border: `2.5px solid ${isContested ? "#F87171" : isChosen ? activeTeam.color.bg : owner ? owner.color.bg : "#F9A8D455"}`,
+        background: owner ? `linear-gradient(160deg,${owner.color.bg},${owner.color.dark})` : "rgba(31,10,31,0.45)",
+        border: `2.5px solid ${isContested ? "#FCD34D" : isChosen ? "#FFFFFF" : owner ? "#FFFFFFAA" : "#F9A8D488"}`,
         borderRadius: "14px", padding: "10px 6px", textAlign: "center", cursor: canPick ? "pointer" : "default",
         transform: isChosen || isContested ? "scale(1.06)" : "scale(1)", transition: "all 0.2s",
         animation: isContested ? "koZoneGlow 1.2s ease-in-out infinite" : "none",
       }}>
-        <div key={owner?.id ?? "free"} style={{ animation: owner ? "koFlagPlant 0.4s ease-out" : "none" }}>{owner ? <MascotSprite mascot={owner.mascot} fallback={<Icon name={z.icon} size={18} />} size={20} /> : <Icon name={z.icon} size={18} />}</div>
-        <div style={{ fontWeight: "900", fontSize: "12px", color: owner ? "white" : "#F9A8D4" }}>{z.label ?? zId}</div>
-        <div style={{ fontWeight: "800", fontSize: "11px", color: "#FCD34D" }}>+{z.pts}/rnd</div>
-        <div style={{ fontSize: "10px", color: owner ? "#F3E8FF" : "#F9A8D488", marginTop: "2px" }}>
+        <div key={owner?.id ?? "free"} style={{ animation: owner ? "koFlagPlant 0.4s ease-out" : "none" }}>{owner ? <MascotSprite mascot={owner.mascot} fallback={<Icon name={z.icon} size={30} color={z.icon === "crown" ? "#FCD34D" : "white"} />} size={34} /> : <Icon name={z.icon} size={30} color={z.icon === "crown" ? "#FCD34D" : "white"} />}</div>
+        <div style={{ fontWeight: "900", fontSize: "19px", lineHeight: 1.2, color: "white", textShadow: owner ? "0 1px 3px rgba(0,0,0,0.5)" : "none" }}>{z.label ?? zId}</div>
+        <div style={{ fontWeight: "900", fontSize: "17px", color: "#FDE047", textShadow: "0 1px 3px rgba(0,0,0,0.5)" }}>+{z.pts * ZONE_POINT_VALUE}</div>
+        <div style={{ fontSize: "14px", fontWeight: "700", color: owner ? "white" : "#FBCFE8", marginTop: "2px" }}>
           {/* Zone tiles are small and clip overflow — a long custom team name would otherwise
               get silently cut off mid-character with no ellipsis, so truncate defensively. */}
           {owner ? (owner.name.length > 12 ? owner.name.slice(0, 11) + "…" : owner.name) : "Free"}
@@ -1029,14 +1033,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
               <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                 <span style={{ fontWeight: "900", fontSize: "15px", color: "white" }}>Round {round}/{TOTAL_ROUNDS}</span>
-                <span style={{ fontSize: "12px", color: "#F9A8D4", fontWeight: "600", display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "5px" }}>
-                  {ZONES.map((z, i) => (
-                    <span key={z.id} style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
-                      {i > 0 && <span style={{ opacity: 0.6 }}>·</span>}
-                      <Icon name={z.icon} size={12} /> {z.label ?? z.id}={z.pts}pts
-                    </span>
-                  ))}
-                </span>
+                <span style={{ fontSize: "14px", color: "#FBCFE8", fontWeight: "700" }}>Each zone gives points every round</span>
               </div>
               {phase === "pick" && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
             </div>
@@ -1045,8 +1042,8 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 const ownedZones = ZONES.filter(zone => owners[zone.id] === team.id);
                 const income = ownedZones.reduce((sum, zone) => sum + zone.pts, 0);
                 return (
-                  <div key={team.id} style={{ background: team.color.dark, border: "2px solid #1A1A2E", boxShadow: "2px 2px 0 #1A1A2E", borderRadius: "12px", padding: "8px 12px", fontSize: "12px", color: "white", fontWeight: "700", display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                    <TeamIcon team={team} color="white" /> {team.name}: {income} pts/rnd
+                  <div key={team.id} style={{ background: team.color.dark, border: "2px solid #1A1A2E", boxShadow: "2px 2px 0 #1A1A2E", borderRadius: "12px", padding: "8px 12px", fontSize: "15px", color: "white", fontWeight: "800", display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                    <TeamIcon team={team} color="white" /> {team.name}: +{income * ZONE_POINT_VALUE} each round
                   </div>
                 );
               })}
@@ -1055,7 +1052,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 zones for larger team counts (see zonesForTeamCount); otherwise they're the same
                 empty placeholder cells this grid has always had, so a 2-team game looks identical
                 to before. */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", maxWidth: ZONES.length > 5 ? "460px" : "380px", margin: "0 auto 14px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", maxWidth: ZONES.length > 5 ? "620px" : "560px", margin: "0 auto 14px" }}>
               {renderCell("NW")}{renderCell("North")}{renderCell("NE")}
               {renderCell("West")}{renderCell("Center")}{renderCell("East")}
               {renderCell("SW")}{renderCell("South")}{renderCell("SE")}
@@ -1089,14 +1086,14 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
                   <div style={{ background: attacker?.color.dark, border: "3px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
-                    <div style={{ marginBottom: "2px" }}><Icon name="sword" size={18} /></div>
-                    <div style={{ fontWeight: "900", fontSize: "13px", color: "white" }}>{attacker?.name}</div>
-                    <div style={{ fontSize: "11px", color: "#F3E8FF", opacity: 0.8 }}>Attacker</div>
+                    <div style={{ marginBottom: "2px" }}><Icon name="sword" size={26} color="white" /></div>
+                    <div style={{ fontWeight: "900", fontSize: "18px", color: "white" }}>{attacker?.name}</div>
+                    <div style={{ fontSize: "14px", color: "#F3E8FF" }}>Attacker</div>
                   </div>
                   <div style={{ background: defender?.color.dark, border: "3px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
-                    <div style={{ marginBottom: "2px" }}><Icon name="shield" size={18} /></div>
-                    <div style={{ fontWeight: "900", fontSize: "13px", color: "white" }}>{defender?.name}</div>
-                    <div style={{ fontSize: "11px", color: "#F3E8FF", opacity: 0.8 }}>Defender of {contest.zoneId}</div>
+                    <div style={{ marginBottom: "2px" }}><Icon name="shield" size={26} color="white" /></div>
+                    <div style={{ fontWeight: "900", fontSize: "18px", color: "white" }}>{defender?.name}</div>
+                    <div style={{ fontSize: "14px", color: "#F3E8FF" }}>Defender of {contest.zoneId}</div>
                   </div>
                 </div>
                 {/* Gated behind "I'm Ready!" for every duel now, solo or real — a real duel used to
@@ -1205,10 +1202,10 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                           )) : "None"}
                         </div>
                         <div style={{ fontWeight: "800", color: "#FCD34D" }}>
-                          +{summary.ptsEarned * 10} score this round ({summary.ptsEarned} control pts)
+                          +{summary.ptsEarned * ZONE_POINT_VALUE} points this round
                         </div>
                         <div style={{ fontSize: "12px", color: "#F9A8D4", marginTop: "4px" }}>
-                          Total control points earned so far: {totalRoundControl}
+                          Points from zones so far: {totalRoundControl * ZONE_POINT_VALUE}
                         </div>
                       </div>
                     );

@@ -84,12 +84,12 @@ export function teamsGridCols(n: number): string {
 
 // Ordered from least speaking asked of students to most — use this order for game-selection UI.
 export const GAME_MODES: GameMode[] = [
-  { id: "whack",     name: "Word Whack", icon: "🔨",  desc: "Solo 90-second time trial — whack the correct answer before it ducks", color: "#84CC16", tag: "No speech · pure reflexes · warm-up" },
+  { id: "whack",     name: "Word Whack", icon: "🔨",  desc: "90 seconds per team — whack the correct answer before it ducks", color: "#84CC16", tag: "No speech · pure reflexes · warm-up" },
   { id: "auction",   name: "Sentence Auction",  icon: "🏛️", desc: "Bet points on correct or incorrect sentences", color: "#8B5CF6", tag: "No speech · silent judgment · icebreaker" },
   { id: "battleship",name: "Battleship", icon: "⚓",  desc: "Attack coordinates by answering correctly", color: "#3B82F6", tag: "Short spoken corrections · low-pressure" },
   { id: "vault",     name: "Vault Heist", icon: "🔐",  desc: "Crack your team's vault by rewriting sentences correctly — one wrong answer re-locks your last crack", color: "#D4AF37", tag: "Short answers · high-stakes accuracy · no partial credit" },
   { id: "hill",      name: "King of the Hill", icon: "👑",  desc: "Capture zones by answering questions", color: "#EC4899", tag: "Quick spoken completions · head-to-head" },
-  { id: "hotpotato", name: "Hot Potato", icon: "🥔",  desc: "Answer fast or keep the potato — the timer ends randomly", color: "#F97316", tag: "Short answers · timed bursts" },
+  { id: "hotpotato", name: "Hot Potato", icon: "🥔",  desc: "Answer fast and pass the potato — don't be holding it when time runs out", color: "#F97316", tag: "Short answers · timed bursts" },
   { id: "castle",    name: "Castle Defense", icon: "🏰",  desc: "Correct answers let you attack enemies", color: "#10B981", tag: "Short answers + occasional full speech" },
   { id: "racetrack", name: "Race Track", icon: "🏁",  desc: "Answer correctly to roll dice and race around the track", color: "#F7C948", tag: "Ramps from short answers to speaking" },
   { id: "minefield", name: "Minefield", icon: "💣",  desc: "Combine sentence fragments to speak — and dodge the mines", color: "#EF4444", tag: "Full sentences, spoken aloud" },
@@ -98,7 +98,7 @@ export const GAME_MODES: GameMode[] = [
   { id: "bounty",    name: "Bounty Board", icon: "🤠",  desc: "One wanted sentence per round — get it wrong and it becomes an open bounty any OTHER team can claim by fixing it, worth more every time it's missed", color: "#B45309", tag: "Full sentences, written · escalating stakes" },
   { id: "hotseat",   name: "Hot Seat", icon: "🔥",  desc: "Describe words to your teammate — no spelling allowed", color: "#EF4444", tag: "Nonstop improvised talking" },
   { id: "relay",     name: "Word Relay", icon: "📱",  desc: "Every team has a hidden word — one person at a time comes up and asks yes/no questions to work it out. Guess it and a teammate swaps in with a new word", color: "#0D9488", tag: "Asking questions aloud · most words wins" },
-  { id: "cards",     name: "Card Shuffle", icon: "🃏",  desc: "Pick a card and complete an open speaking or writing task", color: "#F59E0B", tag: "One open speaking prompt" },
+  { id: "cards",     name: "Card Shuffle", icon: "🃏",  desc: "Follow the star card, pick a card and do its speaking task", color: "#F59E0B", tag: "One open speaking prompt" },
   { id: "spy",       name: "Spy Among Us", icon: "🕵️",  desc: "Speak freely, listen carefully, find who has a different topic", color: "#374151", tag: "Sustained free conversation" },
   { id: "zombie",    name: "Zombie Siege", icon: "🧟",  desc: "Add sentences to a shared prompt to barricade the house — clear each wave of zombies before the next, bigger one arrives", color: "#65A30D", tag: "Free-for-all sentence-throwing · wave-based pressure" },
 ];

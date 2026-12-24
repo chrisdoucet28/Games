@@ -183,14 +183,14 @@ function RoundEntryCard({ entry, team, isPhoneMode, onPost, onCorrect, onWrong }
 
   return (
     <div style={{
-      position: "relative", width: "230px", background: "linear-gradient(160deg,#FFFBEB,#FEF3C7)", border: "2px solid #D97706",
+      position: "relative", width: "264px", background: "linear-gradient(160deg,#FFFBEB,#FEF3C7)", border: "2px solid #D97706",
       borderRadius: "12px", padding: "12px", textAlign: "center", animation: "bbPosterIn 0.4s ease-out",
       boxShadow: "0 4px 14px rgba(180,83,9,0.18)",
     }}>
       <div style={{ position: "absolute", top: "6px", right: "6px" }}>
         <FlagPromptButton gameId="bounty" questionData={{ teamId: entry.teamId, text: entry.text }} />
       </div>
-      <div style={{ fontSize: "12px", fontWeight: "800", color: team?.color.dark ?? "#78350F", marginBottom: "8px" }}>
+      <div style={{ fontSize: "16px", fontWeight: "800", color: team?.color.dark ?? "#78350F", marginBottom: "8px" }}>
         <TeamIcon team={team} /> {team?.name ?? "Team"}
       </div>
 
@@ -200,7 +200,7 @@ function RoundEntryCard({ entry, team, isPhoneMode, onPost, onCorrect, onWrong }
           : <PostToBoardPrompt value={draft} onChange={setDraft} onPost={() => onPost(draft.trim())} placeholder="Type what the team wrote, so the class can read it…" />
       ) : (
         <>
-          <div style={{ background: "white", border: "1px solid #FDE68A", borderRadius: "8px", padding: "8px 10px", margin: "0 0 8px", fontSize: "16px", fontWeight: "800", color: "#78350F", lineHeight: 1.35 }}>
+          <div style={{ background: "white", border: "1px solid #FDE68A", borderRadius: "8px", padding: "8px 10px", margin: "0 0 8px", fontSize: "21px", fontWeight: "800", color: "#78350F", lineHeight: 1.3 }}>
             “{entry.text}”
           </div>
           {!isPhoneMode && (
@@ -378,15 +378,16 @@ function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPost
 
   return (
     <div style={{
-      position: "relative", width: "240px", background: "linear-gradient(160deg,#FEF2F2,#FEE2E2)", border: "3px double #7F1D1D",
-      borderRadius: "10px", padding: "12px", textAlign: "center", animation: "bbPosterIn 0.4s ease-out",
+      position: "relative", width: "400px", maxWidth: "100%", boxSizing: "border-box", background: "linear-gradient(160deg,#FFFBEB,#F5DEB3)", border: "6px double #7F1D1D",
+      borderRadius: "10px", padding: "16px", textAlign: "center", animation: "bbPosterIn 0.4s ease-out",
       boxShadow: "0 4px 16px rgba(127,29,29,0.22)",
     }}>
-      <div style={{ fontSize: "10px", fontWeight: "900", color: "#7F1D1D", letterSpacing: "0.08em", marginBottom: "4px" }}>WANTED — CORRECTED</div>
-      <div style={{ background: "white", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", margin: "0 0 6px", fontSize: "12px", fontWeight: "700", color: "#7F1D1D" }}>
+      <div style={{ fontSize: "36px", fontWeight: "900", color: "#7F1D1D", letterSpacing: "0.12em", lineHeight: 1 }}>WANTED</div>
+      <div style={{ fontSize: "16px", fontWeight: "800", color: "#7F1D1D", margin: "4px 0 10px" }}>Fix this sentence!</div>
+      <div style={{ background: "white", border: "2px dashed #B91C1C", borderRadius: "8px", padding: "12px 10px", margin: "0 0 8px", fontSize: "24px", fontWeight: "800", lineHeight: 1.3, color: "#7F1D1D" }}>
         “{bounty.wrongText}”
       </div>
-      <div style={{ fontWeight: "900", fontSize: "15px", color: "#B91C1C", marginBottom: "8px", animation: bounty.missCount >= 2 ? "bbUrgentPulse 1s ease-in-out infinite" : "none" }}>{formatValue(bounty.value)}</div>
+      <div style={{ fontWeight: "900", fontSize: "30px", color: "#B91C1C", marginBottom: "10px", animation: bounty.missCount >= 2 ? "bbUrgentPulse 1s ease-in-out infinite" : "none" }}>{formatValue(bounty.value)}</div>
 
       {!claimed ? (
         isPhoneMode ? (
@@ -396,7 +397,7 @@ function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPost
             {claimableTeams.length > 0 ? (
               <div style={{ display: "flex", gap: "4px", justifyContent: "center", flexWrap: "wrap" }}>
                 {claimableTeams.map(t => (
-                  <button key={t.id} onClick={() => onClaim(t.id)} className="bb-btn" style={{ background: t.color.bg, color: "white", border: "none", borderRadius: "8px", padding: "5px 9px", fontSize: "11px", fontWeight: "800", cursor: "pointer" }}><TeamIcon team={t} color="white" /> {t.name}</button>
+                  <button key={t.id} onClick={() => onClaim(t.id)} className="bb-btn" style={{ background: t.color.bg, color: "white", border: "none", borderRadius: "8px", padding: "9px 16px", fontSize: "11px", fontWeight: "800", cursor: "pointer" }}><TeamIcon team={t} color="white" /> {t.name}</button>
                 ))}
               </div>
             ) : !cpuSteal ? (
@@ -415,7 +416,7 @@ function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPost
         )
       ) : (
         <>
-          <div style={{ fontSize: "11px", fontWeight: "800", color: team?.color.dark ?? "#7F1D1D", marginBottom: "6px" }}><TeamIcon team={team} /> {team?.name} is fixing it</div>
+          <div style={{ fontSize: "17px", fontWeight: "800", color: team?.color.dark ?? "#7F1D1D", marginBottom: "6px" }}><TeamIcon team={team} /> {team?.name} is fixing it</div>
           {isCpuFixing ? (
             <div style={{ fontSize: "11px", fontWeight: "700", color: "#991B1B", padding: "6px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}>
               <Icon name="robot" size={11} style={{ animation: "bbCpuThinkPulse 1.1s ease-in-out infinite" }} /> Trying to fix it…
@@ -426,7 +427,7 @@ function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPost
               : <PostToBoardPrompt value={draft} onChange={setDraft} onPost={() => onPostFix(draft.trim())} placeholder="Type the fixed sentence they wrote, so the class can read it…" />
           ) : (
             <>
-              <div style={{ background: "white", border: "1px solid #FCA5A5", borderRadius: "8px", padding: "8px 10px", margin: "0 0 8px", fontSize: "15px", fontWeight: "800", color: "#7F1D1D", lineHeight: 1.35 }}>
+              <div style={{ background: "white", border: "2px solid #22C55E", borderRadius: "8px", padding: "10px", margin: "0 0 8px", fontSize: "22px", fontWeight: "800", color: "#7F1D1D", lineHeight: 1.35 }}>
                 “{bounty.fixText}”
               </div>
               {!isPhoneMode && (
@@ -1228,7 +1229,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
         </div>
         <div style={{ maxWidth: "560px", margin: "0 auto 16px", textAlign: "center" }}>
           <div style={{ fontSize: "11px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "4px" }}>This round's word</div>
-          <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "10px 16px", fontSize: "15px", fontWeight: "700", color: "#78350F", position: "relative" }}>
+          <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "12px 40px", fontSize: "clamp(20px,3.4vw,30px)", lineHeight: 1.25, fontWeight: "900", color: "#78350F", position: "relative" }}>
             {currentPrompt?.question}
             <div style={{ position: "absolute", top: "6px", right: "6px" }}>
               <FlagPromptButton gameId="bounty" questionData={currentPrompt} />
@@ -1261,8 +1262,8 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
 
         {bounties.some(b => !b.resolved) && (
           <>
-            <div style={{ textAlign: "center", color: "#7F1D1D", fontWeight: "800", fontSize: "13px", marginBottom: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-              <Icon name="sheriffStar" size={14} /> Open bounties
+            <div style={{ textAlign: "center", color: "#7F1D1D", fontWeight: "900", fontSize: "18px", marginBottom: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+              <Icon name="sheriffStar" size={16} /> Who can fix it?
             </div>
             <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap", marginBottom: "10px" }}>
               {bounties.filter(b => !b.resolved).map(b => {
