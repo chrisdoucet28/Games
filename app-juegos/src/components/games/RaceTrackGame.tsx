@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon, type IconName } from "../shared/Icon";
 import { RankBadge } from "../shared/RankBadge";
@@ -9,6 +9,8 @@ import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { DiceFace, RaceBoard, RaceTrackStyles } from "../shared/RaceBoard";
+import { buildTrack, getZone, POWERUPS, TOTAL, TRACK_BOTTOM_MARGIN, TRACK_TOP, ZONES, type FxRing, type TrackSpace } from "../../lib/raceTrack";
 import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -29,7 +31,6 @@ const BUZZ_WINDOW_MS = 200;
 
 const GM = GAME_MODES.find(g => g.id === "racetrack")!;
 
-const TOTAL = 60;
 // Solo play has no rival team to "beat to the answer," so a per-question countdown replaces
 // that tension — answer before it expires or the turn is skipped, same idea as every other
 // timed game in this codebase. No CPU/teacher rival fits a shared-track board game where the
@@ -38,17 +39,6 @@ const TOTAL = 60;
 // dial) are what solo actually needs, not an opponent.
 type Difficulty = "easy" | "medium" | "hard";
 const SOLO_TASK_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 45, medium: 30, hard: 18 };
-
-type ZoneDef = { id: string; label: string; short: string; icon: IconName; color: string; end: number };
-const ZONES: ZoneDef[] = [
-  { id: "correct grammar mistakes", label: "Error Correction", short: "Error Fix", icon: "search", color: "#60A5FA", end: 15 },
-  { id: "choose correct grammar", label: "Multiple Choice", short: "Multi Choice", icon: "options", color: "#4ADE80", end: 30 },
-  { id: "fill in the blank", label: "Fill the Blank", short: "Fill Blank", icon: "pencil", color: "#F97316", end: 45 },
-  { id: "speaking task", label: "Speaking", short: "Speaking", icon: "mic", color: "#F7C948", end: 60 },
-];
-function getZone(pos: number): ZoneDef {
-  return ZONES.find(z => pos <= z.end) || ZONES[ZONES.length - 1];
-}
 
 // Content-variety pool, not a fixed mapping — deliberately left as raw emoji, same call as Order
 // Up's CUSTOMER_EMOJIS/DINER_FOOD_EMOJIS. A team's own mascot always takes priority over this.
@@ -60,97 +50,13 @@ const CARS = ["🚗", "🚕", "🚙", "🚌", "🚎", "🏎️", "🚓", "🛻"]
 // typical totals) — tripled so a win lands in the same range as a typical full game elsewhere.
 const RANK_POINTS = [300, 195, 120, 60, 30];
 
-// Local pip-mask DiceFace — same pattern as every other game's dice roll this session.
-const DICE_PIPS: Record<number, [number, number][]> = {
-  1: [[12, 12]],
-  2: [[8, 8], [16, 16]],
-  3: [[8, 8], [12, 12], [16, 16]],
-  4: [[8, 8], [16, 8], [8, 16], [16, 16]],
-  5: [[8, 8], [16, 8], [12, 12], [8, 16], [16, 16]],
-  6: [[8, 8], [16, 8], [8, 12], [16, 12], [8, 16], [16, 16]],
-};
-function DiceFace({ value, size = 36, spinning = false }: { value: number | null; size?: number; spinning?: boolean }) {
-  if (value === null) return <Icon name="dice" size={size} />;
-  const maskId = `rt-dice-${value}`;
-  return (
-    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display: "inline-block", animation: spinning ? "dSpin 0.5s ease infinite" : "none" }}>
-      <mask id={maskId}>
-        <rect width="24" height="24" fill="white" />
-        {DICE_PIPS[value].map(([x, y], i) => <circle key={i} cx={x} cy={y} r="1.6" fill="black" />)}
-      </mask>
-      <rect x="3" y="3" width="18" height="18" rx="5" fill="currentColor" mask={`url(#${maskId})`} />
-    </svg>
-  );
-}
-
-type SpaceId = "normal" | "boost" | "mud" | "shortcut" | "trap" | "teleport" | "coin" | "shield" | "lucky" | "question";
-const SPACE_DEFS: { id: SpaceId; icon: IconName | null; color: string; weight: number }[] = [
-  { id: "normal", icon: null, color: "#4ADE80", weight: 38 },
-  { id: "boost", icon: "bolt", color: "#F7C948", weight: 10 },
-  { id: "mud", icon: "mud", color: "#92400E", weight: 8 },
-  { id: "shortcut", icon: "rocket", color: "#7C3AED", weight: 6 },
-  { id: "trap", icon: "explosion", color: "#EF4444", weight: 8 },
-  { id: "teleport", icon: "vortex", color: "#06B6D4", weight: 5 },
-  { id: "coin", icon: "coin", color: "#FBBF24", weight: 9 },
-  { id: "shield", icon: "shield", color: "#3B82F6", weight: 6 },
-  { id: "lucky", icon: "clover", color: "#EC4899", weight: 6 },
-  { id: "question", icon: "help", color: "#F97316", weight: 4 },
-];
-
-const POWERUPS: { id: string; label: string; icon: IconName; desc: string; cost: number }[] = [
-  { id: "rocket", label: "Rocket", icon: "rocket", desc: "+6 spaces on your next roll", cost: 15 },
-  { id: "swap", label: "Swap", icon: "refresh", desc: "Switch places with a random team", cost: 20 },
-  { id: "shield", label: "Shield", icon: "shield", desc: "Blocks the next trap / mud / teleport", cost: 10 },
-  { id: "double", label: "Double Roll", icon: "dice", desc: "Roll twice next turn (powers through mud)", cost: 20 },
-  { id: "banana", label: "Banana Trap", icon: "banana", desc: "Place a trap on a random space", cost: 10 },
-];
-
-type TrackSpace = { type: SpaceId | "start" | "finish"; color: string; icon?: IconName | null; banana?: boolean };
 type RaceTeamState = { pos: number; coins: number; shields: number; skip: boolean; powerups: string[]; car: string };
 // plainMsg mirrors msg in plain text (no JSX) — the broadcast to phones (see sendState below)
 // can't carry React nodes, and every msg is already plain text except the two spots that embed a
 // powerup's own icon inline, which pass an explicit override instead.
 type EffectInfo = { msg: React.ReactNode; plainMsg: string; color: string; icon: IconName };
-type FxRing = { idx: number; color: string; icon: IconName | null; key: number };
 type Phase = "intro" | "task" | "rolling" | "effect" | "gameover";
 type RankRow = { id: string | number; name: string; pos: number; points: number };
-
-function buildTrack(): TrackSpace[] {
-  const pool: SpaceId[] = [];
-  SPACE_DEFS.forEach(s => { for (let w = 0; w < s.weight; w++) pool.push(s.id); });
-  const track: TrackSpace[] = [];
-  for (let i = 0; i <= TOTAL; i++) {
-    if (i === 0) track.push({ type: "start", color: "#4ADE80" });
-    else if (i === TOTAL) track.push({ type: "finish", color: "#F7C948" });
-    else {
-      const id = pool[Math.floor(Math.random() * pool.length)];
-      const def = SPACE_DEFS.find(s => s.id === id)!;
-      track.push({ type: id, color: def.color, icon: def.icon, banana: false });
-    }
-  }
-  return track;
-}
-
-// The track is drawn 800 units wide and `height` tall. On a wide screen the question sits inside it,
-// so the height grows when a long question needs more room (see trackHeight in the component).
-const TRACK_TOP = 55, TRACK_BOTTOM_MARGIN = 60;
-function computeTrackPositions(height: number): { x: number; y: number }[] {
-  const T = TRACK_TOP, B = height - TRACK_BOTTOM_MARGIN, L = 50, R = 750;
-  const perim = 2 * (R - L) + 2 * (B - T);
-  const step = perim / (TOTAL + 1);
-  const pos: { x: number; y: number }[] = [];
-  for (let i = 0; i <= TOTAL; i++) {
-    const d = i * step;
-    const tl = R - L, rl = B - T, bl = R - L;
-    let x: number, y: number;
-    if (d <= tl) { x = L + d; y = T; }
-    else if (d <= tl + rl) { x = R; y = T + (d - tl); }
-    else if (d <= tl + rl + bl) { x = R - (d - tl - rl); y = B; }
-    else { x = L; y = B - (d - tl - rl - bl); }
-    pos.push({ x: Math.round(x), y: Math.round(y) });
-  }
-  return pos;
-}
 
 function luckyOutcome(team: RaceTeamState, landedIdx: number, teamName: string): { finalIdx: number; msg: React.ReactNode; plainMsg?: string; patch: Partial<RaceTeamState> } {
   const roll = Math.floor(Math.random() * 5);
@@ -167,22 +73,6 @@ function luckyOutcome(team: RaceTeamState, landedIdx: number, teamName: string):
     patch: { powerups: [...team.powerups, pu.id] },
   };
 }
-
-const STYLE_TAG = (
-  <style>{`
-    @keyframes fxRingExpand{0%{r:4;opacity:1;stroke-width:4}70%{opacity:.55}100%{r:34;opacity:0;stroke-width:1}}
-    @keyframes fxBurstIcon{0%{opacity:0;transform:scale(.3) translateY(6px)}18%{opacity:1;transform:scale(1.3) translateY(-4px)}80%{opacity:1;transform:scale(1.05) translateY(-10px)}100%{opacity:0;transform:scale(.9) translateY(-22px)}}
-    @keyframes dSpin{0%{transform:rotate(0) scale(1)}25%{transform:rotate(50deg) scale(1.15)}60%{transform:rotate(-25deg) scale(.9)}100%{transform:rotate(0) scale(1)}}
-    @keyframes rtToast{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1;transform:translate(-50%,0)}85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-6px)}}
-    @keyframes rtConfetti{0%{transform:translateY(-20px) rotate(0deg);opacity:1}100%{transform:translateY(160px) rotate(360deg);opacity:0}}
-    @keyframes rtSpeedLine{0%{transform:translateX(-130%);opacity:0}12%{opacity:.5}88%{opacity:.5}100%{transform:translateX(230%);opacity:0}}
-    @keyframes rtLightPulse{0%,100%{opacity:.4}50%{opacity:1}}
-    .rt-btn:hover:not(:disabled){filter:brightness(1.08)}
-    .rt-btn:active:not(:disabled){transform:translate(4px,4px) !important;box-shadow:0 0 0 #1A1A2E !important}
-    .rt-btn:disabled{opacity:.4;cursor:not-allowed}
-    .rt-chip:hover{filter:brightness(1.2)}
-  `}</style>
-);
 
 const SPEED_LINES = Array.from({ length: 7 }, (_, i) => ({ top: 8 + i * 12, dur: 1.6 + (i % 3) * 0.4, delay: i * 0.3, width: 70 + (i % 4) * 40 }));
 function SpeedLines() {
@@ -848,8 +738,6 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   const [grownHeight, setGrownHeight] = useState(560);
   const questionInside = stageWidth >= 640;
   const trackHeight = questionInside ? grownHeight : 480;
-  const TPOS = useMemo(() => computeTrackPositions(trackHeight), [trackHeight]);
-  const TRACK_PATH_D = TPOS.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ") + " Z";
   const boardVisible = phase !== "intro" && phase !== "gameover";
   useEffect(() => {
     const stage = stageRef.current, center = centerRef.current;
@@ -877,7 +765,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   // How to Play video: shared/HowToPlayModal.tsx — if this intro's rules change, the video (Desktop\classcade-videos) needs a re-make.
   if (phase === "intro") return (
     <div style={{ ...arenaStyle, textAlign: "center", position: "relative" }}>
-      {STYLE_TAG}
+      <RaceTrackStyles />
       <SpeedLines />
       <div style={{ position: "relative", zIndex: 1 }}>
         <CheckeredStrip />
@@ -938,7 +826,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
 
   if (phase === "gameover") return (
     <div style={{ ...arenaStyle, textAlign: "center" }}>
-      {STYLE_TAG}
+      <RaceTrackStyles />
       <div style={{ marginBottom: "6px" }}><Icon name="trophy" size={48} /></div>
       <div style={{ fontWeight: "900", fontSize: "26px", color: "#F7C948", marginBottom: "4px", textShadow: "0 0 24px rgba(247,201,72,0.6)" }}>{finalRanking[0]?.name} wins the race!</div>
       <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "10px", margin: "20px auto", maxWidth: "700px" }}>
@@ -962,7 +850,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
 
   return (
     <div style={arenaStyle}>
-      {STYLE_TAG}
+      <RaceTrackStyles />
       {/* Suppressed for a Class Check-In sitting — the class-level badge (LessonGamesGenerator.tsx's
           renderClassCheckInBadge) is the only floating reconnect button shown then, and it's the
           only one pointing at the right (class, not per-game) join URL. */}
@@ -1015,88 +903,8 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
         </div>
 
         <div ref={stageRef} style={{ position: "relative", background: "#060F1C", borderRadius: "14px", overflow: "hidden", marginBottom: "12px" }}>
-          <svg viewBox={`0 0 800 ${trackHeight}`} style={{ width: "100%", height: "auto", display: "block" }}>
-            <defs>
-              <radialGradient id="rtbg" cx="50%" cy="50%" r="65%">
-                <stop offset="0%" stopColor="#0E1F38" />
-                <stop offset="100%" stopColor="#050C17" />
-              </radialGradient>
-            </defs>
-            <rect x={0} y={0} width={800} height={trackHeight} fill="url(#rtbg)" />
-            <path d={TRACK_PATH_D} fill="none" stroke="#0F1F35" strokeWidth={32} strokeLinejoin="round" />
-            {ZONES.map((zone, zi) => {
-              const zoneStart = zi === 0 ? 0 : ZONES[zi - 1].end;
-              const pts = TPOS.slice(zoneStart, zone.end + 1);
-              if (pts.length < 2) return null;
-              const segD = pts.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ");
-              return <path key={zone.id} d={segD} fill="none" stroke={zone.color} strokeWidth={20} strokeLinejoin="round" strokeLinecap="round" opacity={0.22} />;
-            })}
-            <path d={TRACK_PATH_D} fill="none" stroke="#F7C94840" strokeWidth={1.5} strokeDasharray="8 12" strokeLinejoin="round" />
-            {[15, 30, 45].map((boundary, bi) => {
-              const nextZone = ZONES[bi + 1];
-              const pos = TPOS[boundary];
-              // Labels sit in the free margin above or below the track, never on it or in the middle.
-              const lx = Math.min(Math.max(pos.x, 58), 742);
-              const ly = pos.y < trackHeight / 2 ? 18 : trackHeight - 20;
-              return (
-                <g key={boundary}>
-                  <circle cx={pos.x} cy={pos.y} r={16} fill="#0D1E36" stroke={nextZone.color} strokeWidth={2.5} />
-                  <text x={pos.x} y={pos.y + 1} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill={nextZone.color} fontWeight="bold">▶</text>
-                  <rect x={lx - 54} y={ly - 13} width={108} height={26} rx={8} fill="#0D1E36" stroke={nextZone.color} strokeWidth={1.5} opacity={0.9} />
-                  <g transform={`translate(${lx - 48},${ly - 7})`} style={{ color: nextZone.color }}><Icon name={nextZone.icon} size={14} /></g>
-                  <text x={lx + 9} y={ly + 1} textAnchor="middle" dominantBaseline="middle" fontSize={13} fontWeight="bold" fill={nextZone.color}>{nextZone.short}</text>
-                </g>
-              );
-            })}
-            {TPOS.map((pos, i) => {
-              const sp = track[i];
-              const isSE = i === 0 || i === TOTAL;
-              const r = isSE ? 15 : 11.5;
-              const col = sp.banana ? "#FFE066" : sp.color;
-              const dotIcon: IconName | null = sp.banana ? "banana" : (sp.icon ?? null);
-              return (
-                <g key={i}>
-                  <circle cx={pos.x} cy={pos.y} r={r} fill={col} stroke="#fff" strokeWidth={isSE ? 2 : 1.2} opacity={0.92} />
-                  {dotIcon && !isSE && <g transform={`translate(${pos.x - 7},${pos.y - 7})`} style={{ color: "#150F00" }}><Icon name={dotIcon} size={14} /></g>}
-                  {i === 0 && (
-                    <>
-                      <text x={pos.x + 34} y={pos.y - 37} fill="#4ADE80" fontSize={14} fontWeight="bold">START</text>
-                    </>
-                  )}
-                  {i === TOTAL && (
-                    <>
-                      <g transform={`translate(${pos.x - 9},${pos.y - 9})`} style={{ color: "#150F00" }}><Icon name="checkeredFlag" size={18} /></g>
-                      <text transform={`translate(${pos.x - 27},${pos.y + 14}) rotate(-90)`} textAnchor="middle" fill="#F7C948" fontSize={14} fontWeight="bold">FINISH</text>
-                    </>
-                  )}
-                </g>
-              );
-            })}
-            {teams.map((t, ti) => {
-              const rt = raceTeams[t.id];
-              const pos = TPOS[rt.pos];
-              const same = teams.filter((_, j) => j < ti && raceTeams[teams[j].id].pos === rt.pos).length;
-              const ox = teams.length > 1 ? (same % 3) * 22 - 18 : 0;
-              const oy = Math.floor(same / 3) * -14;
-              return (
-                <g key={t.id} style={{ transition: "transform 0.65s cubic-bezier(0.34,1.2,0.4,1)" }} transform={`translate(${pos.x + ox},${pos.y + oy - 12})`}>
-                  <circle r={19} fill={t.color.bg} opacity={0.3} />
-                  <circle r={16} fill={t.color.bg} stroke="#fff" strokeWidth={2} />
-                  <text y={1.5} textAnchor="middle" fontSize={18} dominantBaseline="middle">{rt.car}</text>
-                </g>
-              );
-            })}
-            {fxRing && (
-              <g key={fxRing.key}>
-                <circle cx={TPOS[fxRing.idx].x} cy={TPOS[fxRing.idx].y} r={4} fill="none" stroke={fxRing.color} style={{ animation: "fxRingExpand 0.9s ease-out forwards" }} />
-                {fxRing.icon && (
-                  <g transform={`translate(${TPOS[fxRing.idx].x - 9},${TPOS[fxRing.idx].y - 23})`} style={{ color: fxRing.color, animation: "fxBurstIcon 1.2s ease-out forwards" }}>
-                    <Icon name={fxRing.icon} size={18} />
-                  </g>
-                )}
-              </g>
-            )}
-          </svg>
+          <RaceBoard track={track} zones={ZONES} height={trackHeight} fxRing={fxRing}
+            racers={teams.map(t => ({ id: t.id, pos: raceTeams[t.id].pos, bg: t.color.bg, marker: <text y={1.5} textAnchor="middle" fontSize={18} dominantBaseline="middle">{raceTeams[t.id].car}</text> }))} />
 
           <div style={questionInside
             ? { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }

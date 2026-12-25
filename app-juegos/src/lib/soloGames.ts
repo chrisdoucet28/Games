@@ -21,7 +21,7 @@ export type SoloOutcome = {
   best: { value: number; lowerIsBetter?: boolean; unit: string } | null;
   answers: SoloAnswer[];
 };
-export type SoloGameProps = { questions: SoloQuestions; level: SoloLevel; mascot: string; onFinish: (o: SoloOutcome) => void };
+export type SoloGameProps = { questions: SoloQuestions; level: SoloLevel; mascot: string; onFinish: (o: SoloOutcome) => void; onLeave: () => void };
 
 export const SOLO_GAMES: {
   id: SoloGameId; name: string; icon: IconName; blurb: string; minutes: string;
@@ -33,7 +33,7 @@ export const SOLO_GAMES: {
     id: "whack", name: "Word Whack", icon: "hammer", blurb: "Hit the mole with the right word before it hides.", minutes: "2 min",
     accent: "#BEF264", muted: "#D9F99D", bg: "radial-gradient(ellipse at 50% -10%,#65A30D 0%,#365314 45%,#0F1A05 100%)",
     steps: [
-      { title: "Read", body: "A sentence appears with a gap." },
+      { title: "Read", body: "On a phone, turn it sideways. A sentence appears with a gap." },
       { title: "Whack", body: "Hit the mole with the right word before it hides." },
       { title: "Combo", body: "Right answers in a row are worth more points." },
     ],
@@ -42,7 +42,7 @@ export const SOLO_GAMES: {
   },
   {
     id: "auction", name: "Sentence Auction", icon: "gavel", blurb: "Is the sentence right or wrong? Bet your coins on it.", minutes: "4 min",
-    accent: "#FCD34D", muted: "#DDD6FE", bg: "radial-gradient(ellipse at 50% -10%,#6D28D9 0%,#3B0764 50%,#160524 100%)",
+    accent: "#FCD34D", muted: "#DDD6FE", bg: "radial-gradient(ellipse at 50% -10%,#6D28D9 0%,#2E1065 45%,#0F0524 100%)",
     steps: [
       { title: "Read", body: "Is the sentence correct, or does it have a mistake?" },
       { title: "Bet", body: "Bet more when you are sure. Right wins the bet, wrong loses it." },
@@ -52,11 +52,11 @@ export const SOLO_GAMES: {
     levels: [{ id: "easy", title: "Easy", body: "They guess a lot." }, { id: "medium", title: "Medium", body: "Usually right." }, { id: "hard", title: "Hard", body: "Very often right." }],
   },
   {
-    id: "racetrack", name: "Race Track", icon: "checkeredFlag", blurb: "Answer to roll the dice. Get to the finish first.", minutes: "4 min",
-    accent: "#FCA5A5", muted: "#CBD5E1", bg: "radial-gradient(ellipse at 50% -10%,#334155 0%,#1E293B 45%,#0B1120 100%)",
+    id: "racetrack", name: "Race Track", icon: "checkeredFlag", blurb: "Answer to roll the dice. Get to the finish first.", minutes: "7 min",
+    accent: "#FCA5A5", muted: "#CBD5E1", bg: "radial-gradient(ellipse at 40% 40%,#0E2040 0%,#060E1C 100%)",
     steps: [
       { title: "Answer", body: "Get it right to roll the dice and move." },
-      { title: "Watch out", body: "Boosts push you forward. Mud and traps send you back." },
+      { title: "Watch out", body: "Boosts push you forward. Mud and traps slow you down. Coins buy power-ups in the shop." },
       { title: "Win", body: "Reach the finish before two computer players." },
     ],
     levelQuestion: "How hard is the race?",
@@ -112,7 +112,8 @@ function readBests(): Record<string, number> {
 // Saves the score if it is a new best, and says what the best was before.
 export function saveBest(game: SoloGameId, level: SoloLevel, best: NonNullable<SoloOutcome["best"]>): { before: number | null; isNew: boolean } {
   const bests = readBests();
-  const key = `${game}.${level}`;
+  // Race Track counts turns, so its best belongs to one track length.
+  const key = game === "racetrack" ? `racetrack60.${level}` : `${game}.${level}`;
   const before = typeof bests[key] === "number" ? bests[key] : null;
   const isNew = best.value > 0 && (before === null || (best.lowerIsBetter ? best.value < before : best.value > before));
   if (isNew) {

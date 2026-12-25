@@ -3,7 +3,9 @@ import { TeamIcon } from "../shared/TeamIcon";
 import type { WhackStatePayload, WhackTurnReportPayload, WhackTurnClockPayload } from "../../lib/liveSession";
 import { WhackMole } from "../shared/WhackMole";
 import { useMoleGame, TOTAL_HOLES } from "../../hooks/useMoleGame";
+import { useSideways } from "../../hooks/useSideways";
 import { useTurnClock } from "../../hooks/useTurnClock";
+import { TurnPhonePrompt } from "../shared/TurnPhonePrompt";
 
 type Props = {
   state: WhackStatePayload;
@@ -18,14 +20,6 @@ type Props = {
 // How often the playing phone re-tells the screen how far into the turn it is — the screen lines
 // its big countdown up with each one, so even a lost message only leaves it off for a few seconds.
 const CLOCK_SYNC_MS = 3000;
-
-// Sideways = the viewport is wider than it is tall. Checked straight from the window size (plus
-// the orientation media query) on every resize/orientation event, rather than trusting
-// orientation-change events alone, which some in-app browsers never fire.
-function readLandscape(): boolean {
-  if (typeof window === "undefined") return false;
-  return window.innerWidth > window.innerHeight || window.matchMedia("(orientation: landscape)").matches;
-}
 
 // The turn's start moment is kept in sessionStorage too, so reloading the page mid-turn picks the
 // SAME clock back up instead of handing the student a fresh 90s.
@@ -60,19 +54,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
   const team = state.roster.find(t => t.id === teamId);
   const turnId = state.turnId ?? `${state.startRoundIdx}-${String(state.activeTeamId)}`;
 
-  const [isLandscape, setIsLandscape] = useState(readLandscape);
-  useEffect(() => {
-    const update = () => setIsLandscape(readLandscape());
-    const mq = window.matchMedia("(orientation: landscape)");
-    mq.addEventListener("change", update);
-    window.addEventListener("resize", update);
-    window.addEventListener("orientationchange", update);
-    return () => {
-      mq.removeEventListener("change", update);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("orientationchange", update);
-    };
-  }, []);
+  const isLandscape = useSideways();
 
   // Per-turn state, tagged with the turn it belongs to so a value left over from an earlier turn
   // can never leak into a new one (it's simply ignored until the new turn's own state is loaded).
@@ -202,12 +184,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
   if (showRotatePrompt) {
     return (
       <div style={{ ...wrapStyle, textAlign: "center", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-        <style>{`@keyframes wwRotatePhone{0%,15%{transform:rotate(0deg)}45%,65%{transform:rotate(-90deg)}85%,100%{transform:rotate(-90deg)}}`}</style>
-        <div style={{ fontSize: "56px", marginBottom: "18px", display: "inline-block", animation: "wwRotatePhone 2.2s ease-in-out infinite" }}>📱</div>
-        <div style={{ fontWeight: "900", fontSize: "20px", color: "#BEF264", marginBottom: "8px" }}>Turn your phone sideways!</div>
-        <div style={{ fontSize: "14px", color: "#D9F99D", lineHeight: 1.6 }}>
-          Your {state.turnSeconds} seconds start the moment your phone is sideways.
-        </div>
+        <TurnPhonePrompt>Your {state.turnSeconds} seconds start the moment your phone is sideways.</TurnPhonePrompt>
       </div>
     );
   }

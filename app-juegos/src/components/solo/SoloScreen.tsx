@@ -8,6 +8,7 @@ import { getSoloQuestions, MAX_SOLO_TOPICS, saveBest, soloGame, soloUrl, type So
 import { isSoundEnabled, playSound, setSoundEnabled } from "../../lib/sounds";
 import { getWardrobe } from "../../lib/studentWardrobe";
 import type { PracticeItem } from "../../lib/practiceContent";
+import { BackBar } from "../shared/BackBar";
 import { Confetti } from "../shared/Confetti";
 import { GameChoice, GameTitle } from "../shared/GameStart";
 import { Icon } from "../shared/Icon";
@@ -112,6 +113,7 @@ export function SoloScreen() {
 
   if (phase === "pick" || !game || !Game) return (
     <div style={{ ...page, background: "#F0F9FF" }}>
+      <BackBar isStudent={isStudent} />
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 45%,#0EA5E9 100%)", padding: "30px 20px 26px", textAlign: "center" }}>
         <Icon name="controller" size={36} color="#FCD34D" />
         <h1 style={{ color: "#FFFFFF", fontSize: "26px", fontWeight: 900, margin: "6px 0 0" }}>Play on your own</h1>
@@ -119,7 +121,6 @@ export function SoloScreen() {
       </div>
       <div style={{ maxWidth: "760px", margin: "0 auto", padding: "22px 16px 40px" }}>
         <SoloPicker key={topicKey} initialGame={gameId} initialTopics={topics} onStart={choose} />
-        <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "24px", color: SKY, fontWeight: 800, textDecoration: "none" }}><Icon name="back" size={13} /> {isStudent ? "Back to my page" : "Back to ClassCade"}</a>
       </div>
     </div>
   );
@@ -167,8 +168,8 @@ export function SoloScreen() {
   return (
     <div style={{ ...page, background: game.bg, color: "#FFFFFF" }}>
       {topBar(phase === "play" ? "Leave game" : "Other games", phase === "play" ? toStartPage : backToPick)}
-      <div style={{ maxWidth: "620px", margin: "0 auto", padding: "14px 14px 40px" }}>
-        {phase === "play" && questions ? <Game key={round} questions={questions} level={level} mascot={mascot} onFinish={finish} /> : (
+      <div style={{ maxWidth: phase === "play" && gameId !== "whack" ? "860px" : "620px", margin: "0 auto", padding: phase === "play" ? "12px 8px 40px" : "14px 14px 40px" }}>
+        {phase === "play" && questions ? <Game key={round} questions={questions} level={level} mascot={mascot} onFinish={finish} onLeave={toStartPage} /> : (
           <div style={{ textAlign: "center" }}>
             <GameTitle icon={game.icon} name={game.name} colors={colors} />
             {/* One line per step, so the Start button fits on a phone screen. */}

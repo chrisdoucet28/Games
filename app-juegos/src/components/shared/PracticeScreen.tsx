@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TOPIC_OPTIONS } from "../../data/topicOptions";
 import { LEVELS_META } from "../../data/constants";
+import { BackBar } from "./BackBar";
 import { FOCUS_ORDER, FOCUS_LABEL, matchesTopicSearch } from "../../data/learnTopics";
 import { getPracticeQuestions, type PracticeItem } from "../../lib/practiceContent";
 import { setMetaDescription } from "../../lib/pageMeta";
@@ -153,6 +154,7 @@ export function PracticeScreen() {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
+      <BackBar isStudent={isStudent} />
       {/* Full-height intro hero only on the picker — it's a one-time "here's what this page is"
           moment. On a phone, keeping it at full size through the quiz and summary too ate roughly a
           third of the screen on every single question for chrome that had already done its job (and
@@ -220,9 +222,6 @@ export function PracticeScreen() {
           />
         )}
 
-        <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "28px", color: SKY, fontWeight: "700", textDecoration: "none" }}>
-          <Icon name="back" size={13} /> {isStudent ? "Back to my page" : "Back to ClassCade"}
-        </a>
       </div>
     </div>
   );
