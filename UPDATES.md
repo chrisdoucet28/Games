@@ -27,6 +27,8 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 25) Fairer multiple-choice questions.** We read all 2,878 and fixed 222: 18 had a wrong or confusing answer and
+  204 had a second option that was also right. The fixes show in every game, the practice quiz and lesson plans.
 - **(Dec 25) Games students can play alone.** Word Whack, Sentence Auction and Race Track now have one-player versions
   in a new Play tab on the student page, and at playclasscade.com/play without an account. Students pick a topic or what
   their class covered. Games earn XP and coins like quizzes, and show every question they got wrong.
