@@ -33,10 +33,10 @@ export function TermsOfServiceScreen() {
 
         <h2 style={sectionHeading}>Accounts</h2>
         <p>
-          You need an account (email/password or Google Sign-In) to use ClassCade. You must provide
+          Teachers need an account (email/password or Google Sign-In) to run games and save classes. You must provide
           accurate information and are responsible for all activity under your account. Students
-          never need their own account — they join a class game through a phone link a teacher
-          shares, without signing up for anything.
+          never need their own account to play in class: they scan a QR code or type the game code on the
+          teacher's screen. A free student account is optional, for practicing at home.
         </p>
 
         <h2 style={sectionHeading}>Plans and billing</h2>

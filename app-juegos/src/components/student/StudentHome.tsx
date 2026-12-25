@@ -5,11 +5,16 @@ import { EMPTY_WARDROBE, type WardrobeState } from "../../data/studentWardrobe";
 import { getWardrobe, saveWardrobe } from "../../lib/studentWardrobe";
 import { StudentAvatar } from "./StudentAvatar";
 import { WardrobeModal } from "./WardrobeModal";
-import { getLessonsDone, getStudentStats } from "../../lib/studentProgress";
+import { getLessonsDone, getPracticeHistory, getStudentStats, type PracticeRound } from "../../lib/studentProgress";
+import { getStudentLogin, saveStudentSettings, type StudentLogin, type StudentSettings } from "../../lib/studentSettings";
+import { clearPendingJoinCode, peekPendingJoinCode } from "../../lib/pendingJoin";
+import { clearReturnToGame, gameJoinUrl, peekReturnToGame } from "../../lib/gameCode";
 import { chooseRole, getProfile, updateProfile } from "../../lib/profile";
-import { Icon } from "../shared/Icon";
+import { Icon, type IconName } from "../shared/Icon";
 import { Confetti } from "../shared/Confetti";
 import { MyClassesSection } from "./MyClassesSection";
+import { ProgressTab } from "./ProgressTab";
+import { AccountTab } from "./AccountTab";
 import { CoveredForYouCard, type CoveredClass } from "./CoveredForYouCard";
 import { SuggestedForYouCard } from "./SuggestedForYouCard";
 import { getMyClasses, getClassCoverage, getClassSuggestions } from "../../lib/classMembership";
@@ -55,6 +60,17 @@ const readSeenBadges = (): string[] | null => {
 const writeSeenBadges = (ids: string[]) => {
   try { localStorage.setItem(SEEN_BADGES_KEY, JSON.stringify(ids)); } catch { /* storage blocked */ }
 };
+
+type Tab = "home" | "class" | "progress" | "badges" | "account";
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: "home", label: "Home", icon: "house" },
+  { id: "class", label: "My class", icon: "school" },
+  { id: "progress", label: "Progress", icon: "chart" },
+  { id: "badges", label: "Badges", icon: "medal" },
+  { id: "account", label: "Account", icon: "gear" },
+];
+// The open tab is in the address (/#progress), so a refresh stays on it and links can point at one.
+const tabFromHash = (): Tab => TABS.find(t => `#${t.id}` === window.location.hash)?.id ?? "home";
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -102,6 +118,18 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState("");
   const [newBadges, setNewBadges] = useState<string[]>([]);
+  const [history, setHistory] = useState<PracticeRound[] | null | undefined>(preview ? undefined : null);
+  const [login, setLogin] = useState<StudentLogin | null>(null);
+  // A student who followed a class invite link lands on the form with their code already in it.
+  const [invitedCode] = useState(() => (preview ? null : peekPendingJoinCode()));
+  const [tab, setTab] = useState<Tab>(() => preview ? "home" : invitedCode ? "class" : tabFromHash());
+  const [returnCode, setReturnCode] = useState(() => (preview ? null : peekReturnToGame()));
+  const openTab = (t: Tab) => {
+    setTab(t);
+    // Moving on without joining: don't bring them back to the form on every visit.
+    if (!preview && t !== "class") clearPendingJoinCode();
+    if (!preview) window.history.replaceState(null, "", t === "home" ? window.location.pathname + window.location.search : `#${t}`);
+  };
 
   useEffect(() => {
     if (preview) {
@@ -134,6 +162,20 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
       .then(([s, lessons]) => { setStats(s); setDoneIds(new Set(lessons.keys())); })
       .catch(() => { setStats(EMPTY_STATS); setError("Couldn't load your progress just now. Try refreshing in a moment."); });
     getProfile().then(p => setDisplayName(p.display_name ?? "")).catch(() => {});
+    getPracticeHistory().then(setHistory).catch(() => setHistory(undefined));
+    // Level and goal: the account's copy wins. A choice made before they were saved to the account is
+    // copied up once, so nobody has to pick again.
+    getStudentLogin().then(l => {
+      if (!l) return;
+      setLogin(l);
+      const { studyLevel, weeklyGoal } = l.settings;
+      const copyUp: StudentSettings = {};
+      if (studyLevel && LEVEL_ORDER.includes(studyLevel)) { setStudentLevel(studyLevel); remember(LEVEL_KEY, studyLevel); }
+      else if (readLevel()) copyUp.studyLevel = readLevel();
+      if (weeklyGoal && WEEKLY_GOAL_OPTIONS.includes(weeklyGoal)) { setGoal(weeklyGoal); remember(GOAL_KEY, String(weeklyGoal)); }
+      else if (localStorage.getItem(GOAL_KEY)) copyUp.weeklyGoal = readGoal();
+      if (Object.keys(copyUp).length > 0) saveStudentSettings(copyUp).catch(() => {});
+    }).catch(() => {});
   }, [preview]);
 
   const level = useMemo(() => levelInfo(xpFromStats(stats ?? EMPTY_STATS)), [stats]);
@@ -168,11 +210,6 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   const streakWeeks = weekStreak(stats?.activeDays ?? [], goal);
   const coins = Math.max(0, level.xp - wardrobe.spent);
   const earnedBadgeSet = useMemo(() => new Set(badgeRows.filter(r => r.earned).map(r => r.badge.id)), [badgeRows]);
-
-  const byLevel = useMemo(() => LEVEL_ORDER.map(lv => {
-    const topics = LESSON_TOPICS.filter(t => t.meta.level === lv);
-    return { level: lv, total: topics.length, done: topics.filter(t => doneIds.has(t.id)).length };
-  }).filter(g => g.total > 0), [doneIds]);
 
   // The first not-yet-finished lesson, walking the library in the same level -> focus -> topic order
   // the Learn pages display it in. There is no per-class teacher pacing tracked anywhere in this app,
@@ -210,8 +247,9 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
     if (next.mascot) remember(MASCOT_KEY, next.mascot);
     saveWardrobe(next).catch(() => { setWardrobe(before); setError("Couldn't save that change. Please try again."); });
   };
-  const pickGoal = (n: number) => { setGoal(n); remember(GOAL_KEY, String(n)); };
-  const pickLevel = (lv: string) => { setStudentLevel(lv); if (!isPreview) remember(LEVEL_KEY, lv); };
+  const saveSetting = (s: StudentSettings) => { saveStudentSettings(s).catch(() => setError("Saved on this device only. Check your connection and pick it again.")); };
+  const pickGoal = (n: number) => { setGoal(n); if (!isPreview) { remember(GOAL_KEY, String(n)); saveSetting({ weeklyGoal: n }); } };
+  const pickLevel = (lv: string) => { setStudentLevel(lv); if (!isPreview) { remember(LEVEL_KEY, lv); saveSetting({ studyLevel: lv }); } };
 
   const saveName = async () => {
     setNameError("");
@@ -319,6 +357,27 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
           </div>
         )}
 
+        {returnCode && (
+          <div style={{ ...card, background: "#FEF3C7", borderColor: GOLD, display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <strong style={{ flex: "1 1 180px", fontSize: "16px" }}>You're logged in. Your class game is waiting.</strong>
+            <a href={gameJoinUrl(returnCode)} style={{ ...door, background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "#FFFFFF", border: `3px solid ${INK}` }}>Back to the game</a>
+            <button type="button" aria-label="Dismiss" onClick={() => { clearReturnToGame(); setReturnCode(null); }} style={{ background: "none", border: "none", color: "#92400E", cursor: "pointer", fontSize: "18px" }}>✕</button>
+          </div>
+        )}
+
+        <nav aria-label="My page" style={{ display: "flex", gap: "4px", background: "#FFFFFF", border: `3px solid ${INK}`, borderRadius: "18px", padding: "5px", boxShadow: `4px 4px 0 ${INK}` }}>
+          {TABS.filter(t => !isPreview || t.id !== "account").map(t => (
+            <button key={t.id} type="button" onClick={() => openTab(t.id)} aria-current={tab === t.id ? "page" : undefined}
+              style={{ flex: "1 1 0", minWidth: 0, minHeight: "54px", padding: "6px 2px", border: "none", borderRadius: "12px", cursor: "pointer", fontFamily: "inherit", fontWeight: 900, fontSize: "clamp(11px,3.2vw,15px)", background: tab === t.id ? SKY : "transparent", color: tab === t.id ? "#FFFFFF" : MUTED, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "3px" }}>
+              <Icon name={t.icon} size={18} /> {t.label}
+            </button>
+          ))}
+        </nav>
+
+        {tab === "home" && <>
+        <CoveredForYouCard classes={coveredClasses} doneIds={doneIds} cardStyle={card} onSeeAll={isPreview ? undefined : () => openTab("class")} />
+        <SuggestedForYouCard classes={suggestedClasses} doneIds={doneIds} cardStyle={card} />
+
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", gap: "18px", alignItems: "start" }}>
           <div style={card}>
             <div style={cardTitle}>This week</div>
@@ -331,7 +390,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
                 <div style={{ fontSize: "13px", color: MUTED }}>
                   {goalMet
                     ? "Anything extra this week is a bonus."
-                    : `Study on ${goal - daysDone} more day${goal - daysDone === 1 ? "" : "s"} this week. A lesson, a quiz or a class check-in counts.`}
+                    : `Study on ${goal - daysDone} more day${goal - daysDone === 1 ? "" : "s"} this week. A lesson, a quiz or a class game on your phone counts.`}
                 </div>
               </div>
             </div>
@@ -407,14 +466,19 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
           <a href="/learn" style={{ ...door, fontSize: "16px", minHeight: "56px", background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
             <Icon name="learn" size={18} /> Browse lessons
           </a>
+          <a href="/join" style={{ ...door, fontSize: "16px", minHeight: "56px", background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
+            <Icon name="phone" size={18} /> Join a game in class
+          </a>
         </div>
+        </>}
 
-        <CoveredForYouCard classes={coveredClasses} doneIds={doneIds} cardStyle={card} />
-        <SuggestedForYouCard classes={suggestedClasses} doneIds={doneIds} cardStyle={card} />
+        {tab === "class" && (isPreview
+          ? <div style={{ ...card, fontSize: "14px", lineHeight: 1.5, color: MUTED }}>Here students type your class code, see the team they play on, and see every topic the class has covered.</div>
+          : <MyClassesSection cardStyle={card} doneIds={doneIds} invitedCode={invitedCode} />)}
 
-        {!isPreview && <MyClassesSection cardStyle={card} doneIds={doneIds} />}
+        {tab === "progress" && <ProgressTab stats={stats ?? EMPTY_STATS} doneIds={doneIds} history={history} cardStyle={card} />}
 
-        <div style={card}>
+        {tab === "badges" && <div style={card}>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", marginBottom: "12px" }}>
             <div style={{ fontWeight: 900, fontSize: "18px" }}>Badges · {earnedCount}/{BADGES.length}</div>
             {nextBadge && (
@@ -453,31 +517,9 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
               </div>
             ))}
           </div>
-        </div>
-
-        <div style={card}>
-          <div style={{ fontWeight: 900, fontSize: "18px", marginBottom: "12px" }}>Lessons finished · {stats?.lessonsDone ?? 0}/{LESSON_TOPICS.length}</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {byLevel.map(g => (
-              <a key={g.level} href="/learn" style={{ textDecoration: "none", display: "block", color: INK }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "13px", fontWeight: 800, marginBottom: "4px" }}>
-                  <span style={{ background: LEVEL_COLOR[g.level], color: "#FFFFFF", borderRadius: "999px", padding: "1px 12px" }}>{g.level}</span>
-                  <span style={{ color: INK }}>{g.done}/{g.total}</span>
-                </div>
-                <div style={{ height: "10px", background: "#E5E7EB", borderRadius: "999px", overflow: "hidden" }}>
-                  <div style={{ height: "100%", width: `${(g.done / g.total) * 100}%`, background: LEVEL_COLOR[g.level], borderRadius: "999px" }} />
-                </div>
-              </a>
-            ))}
-          </div>
-        </div>
-
-        {!isPreview && <div style={{ textAlign: "center" }}>
-          <button onClick={switchToTeacher} style={{ background: "none", border: "none", color: "#6B7280", fontSize: "12px", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>
-            Actually, I'm a teacher. Switch my account type.
-          </button>
-          {switchError && <div role="alert" style={{ color: "#991B1B", fontSize: "12px", marginTop: "6px" }}>{switchError}</div>}
         </div>}
+
+        {tab === "account" && !isPreview && <AccountTab login={login} cardStyle={card} onSwitchToTeacher={switchToTeacher} switchError={switchError} />}
       </div>
 
       {wardrobeOpen && (

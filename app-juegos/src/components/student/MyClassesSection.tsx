@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { getMyClasses, requestJoinClass, leaveClass, type MyClass } from "../../lib/classMembership";
-import { peekPendingJoinCode, clearPendingJoinCode } from "../../lib/pendingJoin";
+import { clearPendingJoinCode } from "../../lib/pendingJoin";
+import { cleanCode, CLASS_CODE_LENGTH, GAME_CODE_LENGTH, gameJoinUrl } from "../../lib/gameCode";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon } from "../shared/Icon";
 import { ClassCoverageSummary } from "../shared/ClassCoverageSummary";
 
 // "My classes" on the student home — join a teacher's class with its code, and see each class with
-// the team you picked in Class Check-In and your check-ins. Entirely optional: a student who never
+// the team you picked and the days you played in class on your phone. Entirely optional: a student who never
 // uses it (or a class that never uses accounts) loses nothing. The section hides itself if the
 // database doesn't have the class-membership feature yet.
 const INK = "#0C1E3D";
@@ -18,16 +19,19 @@ function formatDay(iso: string | null): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-export function MyClassesSection({ cardStyle, doneIds }: { cardStyle: React.CSSProperties; doneIds?: Set<string> }) {
+export function MyClassesSection({ cardStyle, doneIds, invitedCode }: { cardStyle: React.CSSProperties; doneIds?: Set<string>; invitedCode?: string | null }) {
   const [classes, setClasses] = useState<MyClass[] | null>(null);
   const [available, setAvailable] = useState(true);
-  const [code, setCode] = useState(() => peekPendingJoinCode() ?? "");
+  const [code, setCode] = useState(invitedCode ?? "");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   const refresh = () => getMyClasses().then(setClasses).catch(() => setAvailable(false));
   useEffect(() => { refresh(); }, []);
+
+  // A 5-character code is a game code from the teacher's screen, not a class code.
+  const isGameCode = cleanCode(code).length === GAME_CODE_LENGTH;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,9 +78,9 @@ export function MyClassesSection({ cardStyle, doneIds }: { cardStyle: React.CSSP
 
   return (
     <div style={cardStyle}>
-      <div style={{ fontWeight: 900, fontSize: "16px", color: INK, marginBottom: "4px" }}>My classes</div>
+      <div style={{ fontWeight: 900, fontSize: "16px", color: INK, marginBottom: "4px" }}>My class</div>
       <div style={{ fontSize: "12.5px", color: "#6B7280", lineHeight: 1.5, marginBottom: "12px" }}>
-        Optional. Join your teacher's class to save your team and earn XP for checking in. Your teacher only sees the name you type here.
+        Join your teacher's class to review what you covered and earn XP when you play. It's optional. Your teacher only sees the name you type here.
       </div>
 
       {classes && classes.length > 0 && (
@@ -104,10 +108,10 @@ export function MyClassesSection({ cardStyle, doneIds }: { cardStyle: React.CSSP
                       <TeamIcon team={c.team} size={14} /> {c.team.name}
                     </span>
                   ) : (
-                    <span style={{ color: "#9CA3AF" }}>No team yet — it's saved the first time you check in.</span>
+                    <span style={{ color: "#9CA3AF" }}>No team yet. It's saved the first time you play in class on your phone.</span>
                   )}
                   <span style={{ color: "#6B7280" }}>
-                    {c.checkins > 0 ? `${c.checkins} check-in${c.checkins === 1 ? "" : "s"} · last ${formatDay(c.last_checkin_on)}` : "No check-ins yet"}
+                    {c.checkins > 0 ? `Played in class on ${c.checkins} day${c.checkins === 1 ? "" : "s"} · last ${formatDay(c.last_checkin_on)}` : null}
                   </span>
                 </div>
               )}
@@ -125,6 +129,7 @@ export function MyClassesSection({ cardStyle, doneIds }: { cardStyle: React.CSSP
       )}
 
       <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        {classes && classes.length > 0 && <div style={{ fontWeight: 900, fontSize: "15px", color: INK }}>Join another class</div>}
         <div>
           <label htmlFor="join-class-code" style={{ display: "block", fontSize: "12px", fontWeight: 800, color: "#374151", marginBottom: "4px" }}>Class code</label>
           <input
@@ -132,6 +137,11 @@ export function MyClassesSection({ cardStyle, doneIds }: { cardStyle: React.CSSP
             placeholder="e.g. K7M2QX" autoCapitalize="characters" autoComplete="off" spellCheck={false}
             style={{ ...input, fontFamily: "'Consolas','Courier New',monospace", letterSpacing: "0.12em", fontWeight: 800 }}
           />
+          <div style={{ fontSize: "13px", color: "#4B5563", marginTop: "4px", lineHeight: 1.45 }}>
+            {isGameCode
+              ? <>A class code has {CLASS_CODE_LENGTH} letters and numbers. Is this a game code from your teacher's screen? <a href={gameJoinUrl(cleanCode(code))} style={{ color: SKY, fontWeight: 800 }}>Join the game</a></>
+              : `Ask your teacher for it. It has ${CLASS_CODE_LENGTH} letters and numbers.`}
+          </div>
         </div>
         <div>
           <label htmlFor="join-class-name" style={{ display: "block", fontSize: "12px", fontWeight: 800, color: "#374151", marginBottom: "4px" }}>Your name (as your teacher knows you)</label>
@@ -151,7 +161,7 @@ export function MyClassesSection({ cardStyle, doneIds }: { cardStyle: React.CSSP
       </form>
 
       <div style={{ fontSize: "12px", color: "#6B7280", lineHeight: 1.5, marginTop: "12px" }}>
-        In class: log in on your phone, then open your teacher's Class Check-In link. Pick your team once and it's remembered. Each day you check in earns 10 XP.
+        Playing in class? Log in here on your phone first, then scan the game code on your teacher's screen. Your team is remembered, and each day you play earns 10 XP.
       </div>
     </div>
   );

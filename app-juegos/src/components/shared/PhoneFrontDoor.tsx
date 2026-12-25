@@ -39,6 +39,9 @@ export function PhoneFrontDoor({ onTeacher, onStudent }: { onTeacher: () => void
 
         <p style={{ textAlign: "center", fontSize: "13px", color: "#4B5563", margin: "26px 0 10px" }}>No account needed for these:</p>
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <a href="/join" style={{ ...door, minHeight: "50px", fontSize: "16px", background: "#FFFFFF", color: SKY, border: "2px solid #BAE6FD" }}>
+            <Icon name="phone" size={20} /> Join a game in class
+          </a>
           <a href="/practice" style={{ ...door, minHeight: "50px", fontSize: "16px", background: "#FFFFFF", color: SKY, border: "2px solid #BAE6FD" }}>
             <Icon name="target" size={20} /> Try a practice quiz
           </a>

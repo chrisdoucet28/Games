@@ -90,10 +90,10 @@ export function AuthScreen({ studentMode = false, onBack }: { studentMode?: bool
   // itself is already parked for the student home (lib/pendingJoin.ts).
   const [joiningClass] = useState(() => peekPendingJoinCode() !== null);
   const [notice, setNotice] = useState<string | null>(
-    pendingLinkProblem ?? (joiningClass ? "You're joining a class. Log in, or sign up, with a student account to continue." : null)
+    pendingLinkProblem
   );
   const [showForm, setShowForm] = useState(pendingLinkProblem !== null || joiningClass || studentMode);
-  const [mode, setMode] = useState<Mode>("sign-in");
+  const [mode, setMode] = useState<Mode>(joiningClass && pendingLinkProblem === null ? "sign-up" : "sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -284,6 +284,12 @@ export function AuthScreen({ studentMode = false, onBack }: { studentMode?: bool
                 {!resetSent && (
                   <p style={{ color: "#BAE6FD", fontSize: "13px", lineHeight: 1.5, margin: 0 }}>Enter your email and we'll send you a link to set a new password.</p>
                 )}
+              </div>
+            )}
+
+            {!resetMode && joiningClass && (
+              <div style={{ background: "rgba(186,230,253,0.14)", border: "1px solid rgba(186,230,253,0.4)", borderRadius: "12px", padding: "12px 14px", marginBottom: "16px", color: "#E0F2FE", fontSize: "13.5px", lineHeight: 1.55 }}>
+                <strong>You're joining your teacher's class.</strong> {mode === "sign-up" ? "Make a free student account first. Already have one? Tap Log In." : "Log in with your student account. New here? Tap Sign Up."}
               </div>
             )}
 

@@ -87,6 +87,7 @@ export function PracticeScreen() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+  const [missed, setMissed] = useState<PracticeItem[]>([]);
 
   const filteredTopics = useMemo(() => {
     return SELECTABLE_TOPICS.filter(t =>
@@ -98,6 +99,18 @@ export function PracticeScreen() {
 
   const toggleTopic = (value: string) => {
     setSelectedTopics(prev => prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]);
+  };
+
+  // The same questions they just got wrong, as a new round.
+  const retryMissed = () => {
+    roundIdRef.current = crypto.randomUUID();
+    setReward(null);
+    setItems(missed);
+    setMissed([]);
+    setCurrentIndex(0);
+    setCorrectCount(0);
+    setScreen("quiz");
+    window.scrollTo(0, 0);
   };
 
   const startQuiz = async () => {
@@ -123,11 +136,13 @@ export function PracticeScreen() {
     setItems(pool);
     setCurrentIndex(0);
     setCorrectCount(0);
+    setMissed([]);
     setLoading(false);
   };
 
   const handleAnswered = (correct: boolean) => {
     if (correct) setCorrectCount(c => c + 1);
+    else setMissed(prev => [...prev, items[currentIndex]]);
   };
 
   // Called from handleNext (not an effect on the summary screen) because React StrictMode runs
@@ -228,13 +243,15 @@ export function PracticeScreen() {
             isStudent={isStudent}
             loggedIn={loggedIn}
             reward={reward}
+            missed={missed}
+            onRetryMissed={retryMissed}
             onPracticeAgain={startQuiz}
             onChangeTopics={() => setScreen("picker")}
           />
         )}
 
         <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "28px", color: SKY, fontWeight: "700", textDecoration: "none" }}>
-          <Icon name="back" size={13} /> Back to ClassCade
+          <Icon name="back" size={13} /> {isStudent ? "Back to my page" : "Back to ClassCade"}
         </a>
       </div>
     </div>
@@ -425,10 +442,18 @@ function PracticeQuiz({ loading, loadFailed, items, currentIndex, correctCount, 
 interface PracticeSummaryProps {
   correctCount: number; total: number;
   isStudent: boolean; loggedIn: boolean; reward: RoundReward | null;
+  missed: PracticeItem[]; onRetryMissed: () => void;
   onPracticeAgain: () => void; onChangeTopics: () => void;
 }
 
-function PracticeSummary({ correctCount, total, isStudent, loggedIn, reward, onPracticeAgain, onChangeTopics }: PracticeSummaryProps) {
+// A missed question and its answer, for the list after a round.
+function missedText(item: PracticeItem): { question: string; answer: string } {
+  if (item.kind === "mcq") return { question: item.prompt, answer: item.choices[item.correctIdx] };
+  if (item.kind === "auction") return { question: item.sentence, answer: item.explanation ?? (item.isCorrect ? "This sentence is correct." : "This sentence has a mistake.") };
+  return { question: String(item.question.question ?? ""), answer: String(item.question.answer ?? "") };
+}
+
+function PracticeSummary({ correctCount, total, isStudent, loggedIn, reward, missed, onRetryMissed, onPracticeAgain, onChangeTopics }: PracticeSummaryProps) {
   const pct = total === 0 ? 0 : Math.round((correctCount / total) * 100);
   return (
     <div style={{ textAlign: "center", background: "white", border: `3px solid ${INK}`, borderRadius: "18px", boxShadow: `5px 5px 0 ${INK}`, padding: "32px 24px" }}>
@@ -455,11 +480,33 @@ function PracticeSummary({ correctCount, total, isStudent, loggedIn, reward, onP
       )}
       {!loggedIn && (
         <p style={{ fontSize: "13px", color: "#4B5563", margin: "0 0 20px", lineHeight: 1.5 }}>
-          Want to earn XP, levels and badges? <a href="/" style={{ color: SKY, fontWeight: 800 }}>Log in as a student</a> to keep track of your progress.
+          Want to earn XP, levels and badges? <a href="/students" style={{ color: SKY, fontWeight: 800 }}>Log in as a student</a> to keep track of your progress.
         </p>
       )}
       {loggedIn && !isStudent && <div style={{ marginBottom: "8px" }} />}
+      {missed.length > 0 && (
+        <div style={{ textAlign: "left", marginBottom: "20px" }}>
+          <div style={{ fontWeight: 900, fontSize: "16px", color: INK, marginBottom: "8px" }}>Look at these again</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            {missed.map((item, i) => {
+              const m = missedText(item);
+              return (
+                <div key={i} style={{ border: "2px solid #E0F2FE", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", lineHeight: 1.45 }}>
+                  <div style={{ color: "#374151" }}>{m.question}</div>
+                  <div style={{ color: "#15803D", fontWeight: 800, marginTop: "4px" }}>{m.answer}</div>
+                  <a href={`/learn/${item.sourceTopic}`} style={{ color: SKY, fontWeight: 800, fontSize: "13px" }}>Read the lesson: {TOPIC_LABEL_BY_ID[item.sourceTopic] ?? item.sourceTopic}</a>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        {missed.length > 0 && (
+          <button onClick={onRetryMissed} style={{ background: SKY, color: "white", border: `3px solid ${INK}`, borderRadius: "14px", padding: "14px", fontSize: "15px", fontWeight: 900, cursor: "pointer", minHeight: "50px" }}>
+            Try the ones I missed ({missed.length})
+          </button>
+        )}
         <button onClick={onPracticeAgain} style={{ background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "white", border: `3px solid ${INK}`, borderRadius: "14px", padding: "14px", fontSize: "15px", fontWeight: 900, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", minHeight: "50px" }}>
           <Icon name="shuffle" size={16} color="white" /> Practice Again
         </button>

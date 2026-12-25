@@ -561,7 +561,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         <>
         <ScreenOrPhones
           question="Where will teams bet?" colors={START_COLORS}
-          screen="Teams write down their bet or whisper it to you, so nobody copies. When all are ready, tap them in." phone="Teams scan a code and bet in secret. No account needed."
+          screen="Teams write down their bet or whisper it to you, so nobody copies. When all are ready, tap them in." phone="Teams scan a game code and bet in secret. No account needed."
           value={inputMode} onScreen={handlePickScreenMode} onPhone={() => { if (introStep !== "qr") handlePickPhoneMode(); }}
         />
 

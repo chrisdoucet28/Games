@@ -27,6 +27,18 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 25) Students can type the game code.** If a phone can't scan, students go to playclasscade.com/join and
+  type the 5-character game code on the teacher's screen. No account needed.
+- **(Dec 25) Clear names for the two codes.** The *game code* is for playing in class and is new each lesson. The
+  *class code* is for joining a class with a student account and stays the same. Every page now uses those names.
+- **(Dec 25) Class invite links open the student sign-up.** Before, they opened the teacher one. The class code is
+  also kept when a student confirms their email in a new tab.
+- **(Dec 25) A better student page.** It now has five tabs: Home, My class, Progress, Badges and Account. Progress
+  shows quiz scores by topic, what to review, class games played and won, every finished lesson, and how XP works.
+- **(Dec 25) Real characters on the student page.** Students now pick from the same 24 characters the games use,
+  with newly drawn hats, glasses and items to dress them up.
+- **(Dec 25) Students can review their mistakes.** After a quiz they see each question they missed with its answer,
+  and can try just those again. Their level and weekly goal now follow them to a new phone.
 - **(Dec 23) New How to Play videos for all 17 games.** Slower, with less text and simple English. When the
   phone version is different, both are shown side by side.
 - **(Dec 23) Hot Potato and Vault Heist have new points and secret awards.** Each Hot Potato round and each vault

@@ -11,7 +11,7 @@ const TOPIC_BY_ID = new Map(LESSON_TOPICS.map(t => [t.id, t]));
 
 export type CoveredClass = { classId: string; className: string; topicIds: string[] };
 
-export function CoveredForYouCard({ classes, doneIds, cardStyle }: { classes: CoveredClass[]; doneIds: Set<string>; cardStyle: React.CSSProperties }) {
+export function CoveredForYouCard({ classes, doneIds, cardStyle, onSeeAll }: { classes: CoveredClass[]; doneIds: Set<string>; cardStyle: React.CSSProperties; onSeeAll?: () => void }) {
   const withTopics = classes.filter(c => c.topicIds.some(id => TOPIC_BY_ID.has(id)));
   if (withTopics.length === 0) return null;
   return (
@@ -45,7 +45,9 @@ export function CoveredForYouCard({ classes, doneIds, cardStyle }: { classes: Co
                       </a>
                     </div>
                   ))}
-                  {todo.length > shown.length && <div style={{ fontSize: "12px", color: "#6B7280", fontWeight: 700 }}>and {todo.length - shown.length} more in My classes below</div>}
+                  {todo.length > shown.length && (onSeeAll
+                    ? <button type="button" onClick={onSeeAll} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: "4px 0", color: SKY, fontSize: "14px", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>See {todo.length - shown.length} more in My class</button>
+                    : <div style={{ fontSize: "13px", color: "#4B5563", fontWeight: 700 }}>and {todo.length - shown.length} more</div>)}
                 </div>
               )}
             </div>

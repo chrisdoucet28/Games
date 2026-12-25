@@ -178,7 +178,7 @@ export function PublicLearnLessonScreen({ topicId }: Props) {
                 {done ? <><Icon name="check" size={13} /> Lesson finished — tap to undo</> : "Mark lesson as finished"}
               </button>
               <span style={{ color: "#9CA3AF", margin: "0 10px" }}>·</span>
-              <a href="/" style={{ color: "#0369A1", fontWeight: "800", fontSize: "13px", textDecoration: "none" }}>My progress</a>
+              <a href="/" style={{ color: "#0369A1", fontWeight: "800", fontSize: "13px", textDecoration: "none" }}>My page</a>
               {progressError && <div role="alert" style={{ color: "#991B1B", fontSize: "12px", marginTop: "8px" }}>Couldn't save that — please try again.</div>}
             </div>
           </div>

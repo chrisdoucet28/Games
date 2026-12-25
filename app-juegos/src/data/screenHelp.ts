@@ -16,7 +16,7 @@ const TOP_BAR: HelpItem[] = [
 
 const START = "Choose this on the game's start page.";
 const ONE_TEAM = "This shows on the start page when you play with one team.";
-const phones = (body: string): HelpItem => ({ name: "Screen or phones", body: `${body} Students scan a code. No account needed.`, target: "start-where", where: START });
+const phones = (body: string): HelpItem => ({ name: "Screen or phones", body: `${body} Students scan a game code. No account needed.`, target: "start-where", where: START });
 const OPPONENT: HelpItem = { name: "Only one team?", body: "They can play against the computer or against you.", target: "start-opponent", where: ONE_TEAM };
 const game = (title: string, items: HelpItem[]): ScreenHelp => ({ title, items: [...items, ...TOP_BAR] });
 
@@ -29,7 +29,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { name: "Start a Game", body: "Pick a topic, set up your teams and choose a game. The questions are ready for you.", target: "home-start" },
       { name: "Lesson Plans", body: "A full lesson to teach from your screen, with a game at the end.", target: "home-lessons" },
       { name: "My Classes", body: "Save a class to keep its teams and points, and to see which topics you've covered.", target: "home-classes" },
-      { name: "Students", body: "Give your students a code to join your class, so they can practice at home.", target: "home-students" },
+      { name: "Students", body: "Give your students a class code to join your class, so they can practice at home.", target: "home-students" },
       { name: "Learn", body: "A short lesson for every topic, which you can also print.", target: "home-learn" },
       { name: "Need help?", body: "Tap the yellow ? any time. It explains the page you're on.", target: "help-button" },
     ],
@@ -48,7 +48,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     title: "Students",
     items: [
       { name: "How it works", body: "Student accounts are free and optional. Students never need one to play in class.", target: "students-steps" },
-      { name: "Your class", body: "Tap the link in this box to get the class code and see who has joined. You approve each student.", target: "students-class", where: "Make a class first to see this." },
+      { name: "Your class", body: "Tap here to get the class code and invite link, and to see who has joined. You approve each student.", target: "students-class", where: "Make a class first to see this." },
     ],
   },
   "topic-select": {
@@ -140,7 +140,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
       { name: "Saved Teams", body: "Pick one of your classes here. It brings back the teams and points from last time, and saves today's topics. You can skip it.", target: "setup-class" },
       { name: "Teams", body: "Pick how many teams. Then type names and choose a color and mascot for each one.", target: "setup-teams" },
       { name: "Reset", body: "Puts names, colors and mascots back to normal, with 0 points.", target: "setup-reset" },
-      { name: "Phones", body: "With a class loaded, students scan one code and stay connected for every phone game.", target: "setup-phones" },
+      { name: "Phones", body: "Students scan one game code and stay connected for every phone game in the lesson.", target: "setup-phones" },
       { name: "Ready?", body: "Tap here when your teams are set.", target: "setup-go" },
     ],
   },
@@ -218,11 +218,11 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     { name: "The computer", body: "With only one team, the computer plays against them. You choose how good it is.", target: "start-difficulty", where: ONE_TEAM },
   ]),
   "game:hotseat": game("Hot Seat", [
-    { name: "Three ways to play", body: "On your screen, on phones, or on phones with no teams: every team is one student, and everyone else describes. Students scan a code. No account needed.", target: "start-where", where: START },
+    { name: "Three ways to play", body: "On your screen, on phones, or on phones with no teams: every team is one student, and everyone else describes. Students scan a game code. No account needed.", target: "start-where", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
   ]),
   "game:relay": game("Word Relay", [
-    { name: "Three ways to play", body: "On your screen, on phones with every team at once, or on phones taking turns. If every team is one student, choose taking turns: the other teams answer the questions. Students scan a code. No account needed.", target: "start-where", where: START },
+    { name: "Three ways to play", body: "On your screen, on phones with every team at once, or on phones taking turns. If every team is one student, choose taking turns: the other teams answer the questions. Students scan a game code. No account needed.", target: "start-where", where: START },
     { name: "Rounds", body: "More rounds means more words for every student.", target: "start-length", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },
   ]),

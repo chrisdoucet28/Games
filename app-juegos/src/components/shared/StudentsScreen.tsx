@@ -16,7 +16,7 @@ type Props = {
 
 const STEPS = [
   { title: "Make a class", body: "You only do this once for each group." },
-  { title: "Share the code", body: "Students make a free account and type it in." },
+  { title: "Share the class code", body: "Students make a free account and type it in, or open your invite link." },
   { title: "Approve them", body: "Their names show up here. You say yes or no." },
 ];
 

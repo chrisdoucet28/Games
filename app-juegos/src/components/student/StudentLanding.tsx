@@ -40,6 +40,9 @@ export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; 
           <button type="button" onClick={onAuth} style={{ ...door, background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "#FFFFFF", border: `3px solid ${INK}` }}>
             <Icon name="person" size={20} color="#FFFFFF" /> Log in or sign up
           </button>
+          <a href="/join" style={{ ...door, background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
+            <Icon name="phone" size={20} /> Join a game in class
+          </a>
           <a href="/practice" style={{ ...door, background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
             <Icon name="target" size={20} /> Try a practice quiz
           </a>
@@ -47,7 +50,7 @@ export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; 
             <Icon name="learn" size={20} /> Browse lessons
           </a>
           <p style={{ margin: "2px 0 0", textAlign: "center", fontSize: "12.5px", color: "#4B5563", lineHeight: 1.5 }}>
-            Quizzes and lessons work without an account. An account saves your level, streak and badges.
+            Games, quizzes and lessons work without an account. An account saves your level, streak and badges.
           </p>
         </div>
 
@@ -79,7 +82,7 @@ export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; 
         </div>
 
         <div style={{ marginTop: "36px", textAlign: "center", fontSize: "13px", color: "#4B5563", lineHeight: 1.6 }}>
-          Joining your teacher's class? Open the link they gave you, then log in here.
+          Did your teacher give you a class code? Log in or sign up above, then type it on your page.
           <div style={{ marginTop: "10px" }}>
             Are you a teacher?{" "}
             <button type="button" onClick={onTeacherSite} style={{ background: "none", border: "none", padding: 0, color: SKY, fontWeight: 800, fontSize: "13px", cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>

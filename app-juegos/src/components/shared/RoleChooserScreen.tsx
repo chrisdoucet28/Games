@@ -13,7 +13,7 @@ type Choice = "teacher" | "student";
 
 const OPTIONS: { role: Choice; icon: IconName; title: string; body: string }[] = [
   { role: "teacher", icon: "school", title: "I'm a teacher", body: "Run classroom games, set up teams and classes, and use the lesson plans." },
-  { role: "student", icon: "learn", title: "I'm a student", body: "Practice on your own, finish lessons, and earn badges and levels." },
+  { role: "student", icon: "learn", title: "I'm a student", body: "Join your teacher's class, practice on your own, and earn badges." },
 ];
 
 export function RoleChooserScreen({ onChosen }: { onChosen: (role: Choice) => void }) {

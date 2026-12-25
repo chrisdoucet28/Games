@@ -4,6 +4,9 @@ import { WARDROBE_ITEMS, WARDROBE_SLOTS, isAvailable, type WardrobeItem, type Wa
 import { BADGES } from "../../data/studentRewards";
 import { Icon } from "../shared/Icon";
 import { StudentAvatar } from "./StudentAvatar";
+import { WardrobeItemArt } from "./WardrobeArt";
+import { MascotIcon } from "../shared/MascotArt";
+import { MASCOT_ICON_BY_EMOJI } from "../shared/TeamIcon";
 
 // Pick a mascot, spend coins on items, and put them on. Opened by tapping the mascot on the home
 // page. `readOnly` is the teacher/admin preview: everything can be looked at, nothing is saved.
@@ -65,8 +68,8 @@ export function WardrobeModal({ wardrobe, mascot, coins, earnedBadges, readOnly,
         {tab === "mascot" ? (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(6,1fr)", gap: "8px" }}>
             {MASCOT_OPTIONS.map(m => (
-              <button key={m} type="button" aria-label={`Choose ${m}`} onClick={() => { if (readOnly) { setMessage("Preview only: nothing can be changed here."); return; } onChange({ ...wardrobe, mascot: m }); }}
-                style={{ fontSize: "26px", padding: "6px 0", borderRadius: "12px", cursor: "pointer", background: m === mascot ? "#E0F2FE" : "#FFFFFF", border: `2px solid ${m === mascot ? SKY : "#E5E7EB"}` }}>{m}</button>
+              <button key={m} type="button" aria-label={`Choose the ${MASCOT_ICON_BY_EMOJI[m]}`} aria-pressed={m === mascot} onClick={() => { if (readOnly) { setMessage("Preview only: nothing can be changed here."); return; } onChange({ ...wardrobe, mascot: m }); }}
+                style={{ display: "flex", justifyContent: "center", padding: "7px 0", borderRadius: "12px", cursor: "pointer", background: m === mascot ? "#E0F2FE" : "#FFFFFF", border: `2px solid ${m === mascot ? SKY : "#E5E7EB"}` }}><MascotIcon name={MASCOT_ICON_BY_EMOJI[m]} size={36} /></button>
             ))}
           </div>
         ) : (
@@ -77,8 +80,8 @@ export function WardrobeModal({ wardrobe, mascot, coins, earnedBadges, readOnly,
               return (
                 <button key={item.id} type="button" onClick={() => tapItem(item)}
                   style={{ padding: "10px 6px", borderRadius: "12px", cursor: "pointer", textAlign: "center", background: wearing ? "#E0F2FE" : "#FFFFFF", border: `2px solid ${wearing ? SKY : "#E5E7EB"}`, color: INK }}>
-                  <div style={{ height: "36px", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "28px", opacity: have || coins >= item.price ? 1 : 0.5 }}>
-                    {item.emoji ?? <span style={{ width: "30px", height: "30px", borderRadius: "50%", background: `linear-gradient(160deg,${item.colors?.[0]},${item.colors?.[1]})`, display: "inline-block" }} />}
+                  <div style={{ height: "46px", display: "flex", alignItems: "center", justifyContent: "center", opacity: have || coins >= item.price ? 1 : 0.5 }}>
+                    {item.slot !== "bg" ? <WardrobeItemArt id={item.id} slot={item.slot} size={48} /> : <span style={{ width: "30px", height: "30px", borderRadius: "50%", background: `linear-gradient(160deg,${item.colors?.[0]},${item.colors?.[1]})`, display: "inline-block" }} />}
                   </div>
                   <div style={{ fontSize: "12px", fontWeight: 800, marginTop: "4px" }}>{item.name}</div>
                   <div style={{ fontSize: "11px", fontWeight: 800, marginTop: "2px", color: wearing ? SKY : have ? "#15803D" : "#6B7280" }}>

@@ -6,8 +6,9 @@ import { AuthPromptModal } from './components/shared/AuthPromptModal';
 import { ResetPasswordScreen } from './components/shared/ResetPasswordScreen';
 import { PhoneJoinScreen } from './components/phone/PhoneJoinScreen';
 import { ClassJoinScreen } from './components/shared/ClassJoinScreen';
+import { JoinGameScreen } from './components/shared/JoinGameScreen';
 import { useAuth } from './hooks/useAuth';
-import { capturePendingJoinCode } from './lib/pendingJoin';
+import { capturePendingJoinCode, clearPendingJoinCode } from './lib/pendingJoin';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { getProfile, setMarketingOptIn, takePendingMarketingOptIn, takePendingSignupRole, chooseRole, updateProfile } from './lib/profile';
 import { getSubscription, FREE_SUBSCRIPTION } from './lib/subscription';
@@ -189,6 +190,8 @@ function App() {
   // no Supabase/auth state either. A single screen (no /practice/<id> sub-routes) since a practice
   // session isn't standalone shareable content the way a /learn/<id> lesson page is.
   if (window.location.pathname === '/practice') return <PracticeScreen />;
+  // Where a student types the game code when they can't scan it (PhoneJoinPanel sends them here).
+  if (window.location.pathname === '/join') return <><JoinGameScreen /><Analytics /></>;
   if (!isSupabaseConfigured) return <ConfigErrorScreen />;
   const searchParams = new URLSearchParams(window.location.search);
   // A separate param (not `join=&game=class`) deliberately — `gameParam` below has a silent
@@ -404,8 +407,11 @@ function AuthenticatedApp() {
     // and someone following a teacher's "/?joinClass=CODE" link (they need to be told to log in/
     // sign up with a STUDENT account to continue — a teacher-facing games menu would just confuse
     // that moment). Everyone else gets the real explore-before-login flow below.
-    if (hasPendingLinkProblem() || pendingJoinCode !== null) {
-      return <AuthScreen />;
+    if (hasPendingLinkProblem()) return <AuthScreen studentMode={pendingJoinCode !== null} />;
+    // studentMode: whoever opens a class link is a student, so they sign up as one (no teacher emails,
+    // no teacher/student question).
+    if (pendingJoinCode !== null) {
+      return <AuthScreen studentMode onBack={() => { clearPendingJoinCode(); window.location.assign('/students'); }} />;
     }
     // Students have their own front page: it IS the home page on a phone, and lives at /students on
     // any device (the teacher site links to it). Teachers get the games homepage instead, on a phone

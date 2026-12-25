@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { clearReturnToGame, parkReturnToGame, siteAddress } from "../../lib/gameCode";
+import { STUDENT_ACCOUNTS_PAUSED } from "../../data/constants";
 import { TeamIcon } from "./TeamIcon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import {
@@ -116,7 +118,8 @@ function openChannelForGame(gameId: string, code: string): RealtimeChannel {
 // any per-game rendering logic of its own.
 export function ClassJoinScreen({ code }: Props) {
   useEffect(() => {
-    document.title = "Join Class - ClassCade";
+    document.title = "Join a Game | ClassCade";
+    clearReturnToGame();
   }, []);
 
   const arenaStyle: React.CSSProperties = {
@@ -302,10 +305,10 @@ export function ClassJoinScreen({ code }: Props) {
       <div style={arenaStyle}>
         <div style={{ fontSize: "40px", marginBottom: "12px" }}>📡</div>
         <div style={{ fontWeight: "900", fontSize: "18px", marginBottom: "8px", color: "#FCD34D" }}>
-          {lastClassStateAt === null ? "Couldn't find this class" : "Lost connection to your teacher's screen"}
+          {lastClassStateAt === null ? "Couldn't find this game" : "Lost connection to your teacher's screen"}
         </div>
         <div style={{ color: "#93C5FD", fontSize: "14px", lineHeight: 1.6 }}>
-          Code: <strong style={{ color: "white" }}>{code}</strong>
+          Game code: <strong style={{ color: "white" }}>{code}</strong>
         </div>
         {/* Reloads this exact join URL in this exact tab — the already-claimed team and this
             phone's own device id both come right back (see the auto-reload-on-visibility effect
@@ -320,7 +323,7 @@ export function ClassJoinScreen({ code }: Props) {
           🔄 Reconnect
         </button>
         <div style={{ color: "#93C5FD99", fontSize: "12px", marginTop: "14px", lineHeight: 1.6 }}>
-          Still nothing? Ask your teacher to check today's class check-in is still open, or for a new code.
+          Still nothing? Check the game code on your teacher's screen, then scan it again{siteAddress("/join") ? <> or <a href="/join" style={{ color: "#BAE6FD", fontWeight: 700 }}>type it here</a></> : null}.
         </div>
       </div>
     );
@@ -330,7 +333,7 @@ export function ClassJoinScreen({ code }: Props) {
     return (
       <div style={arenaStyle}>
         <div style={{ fontSize: "40px", marginBottom: "12px" }}>🎒</div>
-        <div style={{ fontWeight: "900", fontSize: "18px", color: "#FCD34D" }}>Joining class {code}…</div>
+        <div style={{ fontWeight: "900", fontSize: "18px", color: "#FCD34D" }}>Joining game {code}…</div>
         <div style={{ color: "#93C5FD", fontSize: "14px", marginTop: "8px" }}>Waiting for your teacher's screen</div>
       </div>
     );
@@ -411,7 +414,13 @@ export function ClassJoinScreen({ code }: Props) {
         </div>
         {link && (
           <div style={{ color: "#86EFAC", fontSize: "12px", marginTop: "8px", lineHeight: 1.5 }}>
-            Signed in to your class — we'll remember your team for next time.
+            You're logged in. We'll remember your team for next time.
+          </div>
+        )}
+        {!userId && classId && !STUDENT_ACCOUNTS_PAUSED && siteAddress("/students") && (
+          <div style={{ color: "#93C5FD", fontSize: "13px", marginTop: "14px", lineHeight: 1.5 }}>
+            Have a student account? It's optional here, but you earn XP if you{" "}
+            <a href="/students" onClick={() => parkReturnToGame(code)} style={{ color: "#FCD34D", fontWeight: 800 }}>log in first</a>.
           </div>
         )}
       </div>
@@ -451,10 +460,10 @@ export function ClassJoinScreen({ code }: Props) {
         </div>
         {checkinCounted ? (
           <div style={{ marginTop: "16px", background: "rgba(134,239,172,0.12)", border: "1px solid rgba(134,239,172,0.4)", color: "#86EFAC", borderRadius: "12px", padding: "8px 14px", fontSize: "13px", fontWeight: 700 }}>
-            ✓ Check-in counted today · +10 XP
+            ✓ Today's class counted · +10 XP
           </div>
         ) : link ? (
-          <div style={{ marginTop: "16px", color: "#86EFAC", fontSize: "12.5px" }}>Signed in — your team is saved to your account.</div>
+          <div style={{ marginTop: "16px", color: "#86EFAC", fontSize: "12.5px" }}>You're logged in. Your team is saved to your account.</div>
         ) : null}
         <button
           onClick={handleChangeTeam}

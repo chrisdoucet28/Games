@@ -65,3 +65,14 @@ export async function getStudentStats(): Promise<StudentStats> {
     activeDays: [...new Set([...activityDates.map(iso => localDayKey(new Date(iso))), ...(attendance.error ? [] : (attendance.data ?? []).map(r => String(r.day)))])],
   };
 }
+
+export type PracticeRound = { created_at: string; topics: string[]; correct: number; total: number };
+
+// Newest first. Enough for the Progress tab; older rounds still count in the totals above.
+export async function getPracticeHistory(limit = 200): Promise<PracticeRound[]> {
+  const { data, error } = await supabase
+    .from("practice_rounds").select("created_at, topics, correct, total")
+    .order("created_at", { ascending: false }).limit(limit);
+  if (error) throw error;
+  return (data ?? []) as PracticeRound[];
+}

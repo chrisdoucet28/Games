@@ -9,7 +9,9 @@ import type { IconName } from "../components/shared/Icon";
 export type WhatsNewItem = { date: string; icon: IconName; title: string; body: string };
 
 export const WHATS_NEW: WhatsNewItem[] = [
-  { date: "2026-12-23", icon: "people", title: "Add your students", body: "The new Students button gives each class a code. Students join with it and practice at home." },
+  { date: "2026-12-25", icon: "phone", title: "Can't scan? Type the code", body: "Students can go to playclasscade.com/join and type the game code on your screen. No account needed." },
+  { date: "2026-12-25", icon: "chart", title: "A better page for students", body: "Students can see their quiz scores, what to review and every lesson they finished. After a quiz they can try the ones they missed." },
+  { date: "2026-12-23", icon: "people", title: "Add your students", body: "The new Students button gives each class a class code. Students join with it and practice at home." },
   { date: "2026-12-23", icon: "help", title: "Not sure what something does?", body: "Tap the yellow ? on the home page, on Choose a Game or in any game. It shows you what's on that page." },
   { date: "2026-12-23", icon: "phone", title: "Easier to start a game", body: "Each game now opens with three short steps and all the ways to play it, like on your screen or on students' phones." },
 ];

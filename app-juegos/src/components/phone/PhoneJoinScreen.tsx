@@ -339,7 +339,7 @@ export function PhoneJoinScreen({ code, game }: Props) {
           {lastStateAt === null ? "Couldn't find this game" : "Lost connection to your teacher's screen"}
         </div>
         <div style={{ color: "#C4B5FD", fontSize: "14px", lineHeight: 1.6 }}>
-          Code: <strong style={{ color: "white" }}>{code}</strong>
+          Game code: <strong style={{ color: "white" }}>{code}</strong>
         </div>
         {/* See ClassJoinScreen.tsx's own copy of this button for the full reasoning — reloads this
             exact join URL in this exact tab, so the claimed team and device id both come right
@@ -351,7 +351,7 @@ export function PhoneJoinScreen({ code, game }: Props) {
           🔄 Reconnect
         </button>
         <div style={{ color: "#C4B5FD99", fontSize: "12px", marginTop: "14px", lineHeight: 1.6 }}>
-          Still nothing? Ask your teacher to check the game is still open, or for a new code.
+          Still nothing? Check the game code on your teacher's screen, then scan it again.
         </div>
       </div>
     );

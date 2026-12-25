@@ -2560,15 +2560,15 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <section data-help="setup-phones" style={setupCard}>
           {setupHeading(2, "Are students using their phones?", true)}
           {!activeClassId ? (
-            <p style={{ ...setupNote, marginBottom: 0 }}>Some games can be played on phones. You'll get a code to scan when you start one. If you load a class's saved teams, students scan just once for the whole lesson.</p>
+            <p style={{ ...setupNote, marginBottom: 0 }}>Some games can be played on phones. When you start one, you'll get a game code for students to scan. They scan just once for the whole lesson.</p>
           ) : !classSessionCode ? (
             <>
-              <p style={setupNote}>Students scan one code now, with no account needed. Their phones then follow you from game to game.</p>
-              <button type="button" onClick={handleStartClassCheckIn} style={setupButton}><Icon name="phone" size={16} /> Show the phone code</button>
+              <p style={setupNote}>Students scan one game code now, with no account needed. Their phones then follow you from game to game.</p>
+              <button type="button" onClick={handleStartClassCheckIn} style={setupButton}><Icon name="phone" size={16} /> Show the game code</button>
             </>
           ) : (
             <>
-              <p style={setupNote}>Students scan this or type the code, just once. Their phones follow you from game to game.</p>
+              <p style={setupNote}>Students scan this or type the game code, just once. Their phones follow you from game to game.</p>
               <PhoneJoinPanel
                 sessionCode={classSessionCode}
                 joinUrl={`${window.location.origin}${window.location.pathname}?classJoin=${classSessionCode}`}

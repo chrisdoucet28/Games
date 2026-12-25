@@ -1,27 +1,21 @@
 import { WARDROBE_BY_ID, headFor, type Equipped } from "../../data/studentWardrobe";
+import { MascotIcon } from "../shared/MascotArt";
+import { MASCOT_ICON_BY_EMOJI } from "../shared/TeamIcon";
+import { WardrobePiece } from "./WardrobeArt";
 
-// The student's mascot with whatever they are wearing: the background colour, a hat above, glasses
-// on the face, and something held at the side. All emoji layered by position, so any size works.
+// The student's mascot (the same drawn characters the games use) with whatever they are wearing. One
+// SVG in the mascot's own 24x24 units, so an outfit lands on the same spot at any size.
 export function StudentAvatar({ mascot, equipped, size }: { mascot: string; equipped: Equipped; size: number }) {
   const bg = equipped.bg ? WARDROBE_BY_ID.get(equipped.bg) : undefined;
-  const hat = equipped.hat ? WARDROBE_BY_ID.get(equipped.hat) : undefined;
-  const face = equipped.face ? WARDROBE_BY_ID.get(equipped.face) : undefined;
-  const held = equipped.held ? WARDROBE_BY_ID.get(equipped.held) : undefined;
-  const head = headFor(mascot);
-  const hatSize = size * 0.36;
-  const layer: React.CSSProperties = { position: "absolute", lineHeight: 1, pointerEvents: "none" };
+  const name = MASCOT_ICON_BY_EMOJI[mascot] ?? "fox";
+  const { hat, face } = headFor(name);
   return (
-    <div style={{ position: "relative", width: size, height: size }}>
-      <div style={{
-        position: "absolute", inset: 0, borderRadius: "50%", overflow: "hidden",
-        background: bg?.colors ? `linear-gradient(160deg,${bg.colors[0]},${bg.colors[1]})` : "#FFFFFF",
-        display: "flex", alignItems: "center", justifyContent: "center", fontSize: size * 0.5,
-      }}>
-        <span style={{ lineHeight: 1 }}>{mascot}</span>
-      </div>
-      {face?.emoji && <span style={{ ...layer, left: `${head.x}%`, top: `${head.eyes}%`, transform: "translate(-50%,-50%)", fontSize: size * 0.27 }}>{face.emoji}</span>}
-      {hat?.emoji && <span style={{ ...layer, left: `${head.x}%`, top: size * head.top / 100 - hatSize * 0.82, transform: `translateX(-50%) rotate(${head.tilt ?? -8}deg)`, fontSize: hatSize }}>{hat.emoji}</span>}
-      {held?.emoji && <span style={{ ...layer, right: -size * 0.08, bottom: -size * 0.04, fontSize: size * 0.34 }}>{held.emoji}</span>}
-    </div>
+    <svg width={size} height={size} viewBox="-4.5 -5.2 33 33" aria-hidden="true"
+      style={{ display: "block", overflow: "visible", borderRadius: "50%", background: bg?.colors ? `linear-gradient(160deg,${bg.colors[0]},${bg.colors[1]})` : "#FFFFFF" }}>
+      <MascotIcon name={name} size={24} />
+      {equipped.face && <g transform={`translate(${face.x},${face.y}) scale(${face.scale})`}><WardrobePiece id={equipped.face} /></g>}
+      {equipped.hat && <g transform={`translate(${hat.x},${hat.y}) scale(${hat.scale})`}><WardrobePiece id={equipped.hat} /></g>}
+      {equipped.held && <g transform="translate(23,21.5)"><WardrobePiece id={equipped.held} /></g>}
+    </svg>
   );
 }

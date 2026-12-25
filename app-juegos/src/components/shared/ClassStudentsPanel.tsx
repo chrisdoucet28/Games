@@ -4,6 +4,7 @@ import {
   type ClassMemberRow,
 } from "../../lib/classMembership";
 import { hexToRgba, type Theme } from "../../data/themes";
+import { siteAddress } from "../../lib/gameCode";
 import { Icon } from "./Icon";
 
 // The "Students" section of a class card on My Classes: the class's join code, requests waiting for
@@ -72,7 +73,7 @@ export function ClassStudentsPanel({ classId, theme, label = "Students", alwaysO
   };
 
   const handleRegenerate = async () => {
-    if (!window.confirm("Make a new code? The old code stops working for new requests. Students already in the class stay in.")) return;
+    if (!window.confirm("Make a new class code? The old code and invite link stop working. Students already in the class stay in.")) return;
     setError(null);
     try {
       setCode(await regenerateClassJoinCode(classId));
@@ -137,7 +138,7 @@ export function ClassStudentsPanel({ classId, theme, label = "Students", alwaysO
       {open && (
         <div style={{ marginTop: alwaysOpen ? 0 : "10px", display: "flex", flexDirection: "column", gap: "12px" }}>
           <div style={{ fontSize: "14px", color: "#4B5563", lineHeight: 1.45 }}>
-            Give students this code so they can join with a free account and practice at home. It's optional. They never need an account to play in class.
+            Students use this class code to join with a free account and practice at home. It's optional, and it isn't for games: those show their own game code, with no account needed.
           </div>
 
           {error && <div role="alert" style={{ background: "#FEE2E2", color: "#991B1B", borderRadius: "8px", padding: "8px 10px", fontSize: "12.5px" }}>{error}</div>}
@@ -147,9 +148,16 @@ export function ClassStudentsPanel({ classId, theme, label = "Students", alwaysO
               <span style={{ fontFamily: "'Consolas','Courier New',monospace", fontWeight: 900, fontSize: "22px", letterSpacing: "0.18em", color: "#1E1B4B", background: hexToRgba(theme.accentSolid, 0.08), border: `2px dashed ${border}`, borderRadius: "10px", padding: "4px 12px" }}>
                 {code}
               </span>
-              <button type="button" onClick={() => copy("code")} style={smallBtn}>{copied === "code" ? "Copied!" : "Copy code"}</button>
-              <button type="button" onClick={() => copy("link")} style={smallBtn}>{copied === "link" ? "Copied!" : "Copy link"}</button>
+              <button type="button" onClick={() => copy("code")} style={smallBtn}>{copied === "code" ? "Copied!" : "Copy class code"}</button>
+              <button type="button" onClick={() => copy("link")} style={smallBtn}>{copied === "link" ? "Copied!" : "Copy invite link"}</button>
               <button type="button" onClick={handleRegenerate} style={smallBtn}>New code</button>
+            </div>
+          )}
+          {code && (
+            <div style={{ fontSize: "14px", color: "#374151", lineHeight: 1.5 }}>
+              {siteAddress("/students")
+                ? <>Students go to <strong>{siteAddress("/students")}</strong>, log in or sign up, and type the class code. The invite link does the same and fills in the code for them.</>
+                : "Students open the invite link, then log in or sign up. The code is filled in for them."}
             </div>
           )}
 
@@ -197,7 +205,7 @@ export function ClassStudentsPanel({ classId, theme, label = "Students", alwaysO
               )}
 
               {members !== null && pending.length === 0 && approved.length === 0 && (
-                <div style={{ fontSize: "14px", color: "#4B5563" }}>No students yet. Share the code or link above.</div>
+                <div style={{ fontSize: "14px", color: "#4B5563" }}>No students yet. Share the class code or invite link above.</div>
               )}
             </>
           )}

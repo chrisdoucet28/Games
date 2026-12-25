@@ -156,7 +156,7 @@ export function PublicLearnIndexScreen() {
           </div>
         )}
 
-        <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "24px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}><Icon name="back" size={13} /> {isStudent ? "Back to my progress" : "Back to ClassCade"}</a>
+        <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "24px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}><Icon name="back" size={13} /> {isStudent ? "Back to my page" : "Back to ClassCade"}</a>
       </div>
     </div>
   );

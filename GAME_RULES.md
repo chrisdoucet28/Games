@@ -14,7 +14,7 @@ Rules for this file:
 ## True for every game
 
 - The **teacher judges** spoken and written answers and taps the result. Students never need an account.
-- "Screen" = everything on the teacher's screen. "Phones" = students scan a code.
+- "Screen" = everything on the teacher's screen. "Phones" = students scan a game code (or type it at /join).
 - Phones exist in 10 games: Sentence Auction, Word Whack, King of the Hill, Race Track, Rocket Fuel,
   Order Up, Bounty Board, Hot Seat, Word Relay and Spy Among Us. The other 7 are screen only:
   Battleship, Vault Heist, Hot Potato, Castle Defense, Minefield, Card Shuffle and Zombie Siege.

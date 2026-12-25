@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { TeamIcon } from "./TeamIcon";
 import { QRCodeSVG } from "qrcode.react";
 import type { Team } from "../../types";
+import { siteAddress } from "../../lib/gameCode";
 
 // The QR + code + roster block every phone-mode game shows so students can join — pulled out of
 // what used to be 4 near-identical copies (one per game, each just re-skinned with that game's own
@@ -39,13 +40,15 @@ function isLightBackground(bg: string): boolean {
 
 export function PhoneJoinPanel({ sessionCode, joinUrl, teams, connectedTeamIds, accent, panelBg, borderColor, children, footer, phoneCountByTeam }: PhoneJoinPanelProps) {
   const light = isLightBackground(panelBg);
+  const typeAt = siteAddress("/join");
   return (
     <div style={{ background: panelBg, border: `2px solid ${borderColor}`, borderRadius: "20px", padding: "20px", maxWidth: "360px", marginLeft: "auto", marginRight: "auto", marginBottom: "22px", color: light ? "#1F2937" : "white" }}>
-      <div style={{ fontWeight: "800", fontSize: "14px", color: accent, marginBottom: "12px" }}>📱 Scan to join, or go to the site and enter this code:</div>
+      <div style={{ fontWeight: "800", fontSize: "14px", color: accent, marginBottom: "12px" }}>📱 Scan to join the game</div>
       <div style={{ background: "white", borderRadius: "12px", padding: "12px", display: "inline-block", ...(light ? { boxShadow: "0 1px 4px rgba(0,0,0,0.12)" } : {}) }}>
         <QRCodeSVG value={joinUrl} size={160} />
       </div>
-      <div style={{ fontSize: "28px", fontWeight: "900", letterSpacing: "0.1em", color: light ? accent : "white", margin: "12px 0" }}>{sessionCode}</div>
+      {typeAt && <div style={{ fontSize: "14px", lineHeight: 1.45, marginTop: "12px" }}>Can't scan? Go to <strong>{typeAt}</strong> and type this game code:</div>}
+      <div style={{ fontSize: "28px", fontWeight: "900", letterSpacing: "0.1em", color: light ? accent : "white", margin: typeAt ? "4px 0 12px" : "12px 0" }}>{sessionCode}</div>
       {children}
       <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "10px" }}>
         {teams.map(t => (
