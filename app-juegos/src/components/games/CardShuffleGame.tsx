@@ -10,6 +10,8 @@ import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
 import { GameTitle, GameSteps } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
@@ -65,6 +67,9 @@ function SpotlightBackdrop() {
 // Slot index maps directly to a 2x2 grid quadrant (see slotPos below) — used to give each card a
 // callable position label ("TOP LEFT" etc.) so students can shout out which one they want without
 // pointing, even mid-shuffle since the label follows whichever card currently occupies that slot.
+// Playing alone: how long each swap takes, compared with the classroom speed.
+const SELF_PACE = { easy: 1.5, medium: 1.15, hard: 0.85 };
+
 const SLOT_LABELS = ["TOP LEFT", "TOP RIGHT", "BOTTOM LEFT", "BOTTOM RIGHT"];
 
 // Diagonal big-top canvas stripes — a subtle, low-opacity texture layer.
@@ -92,7 +97,7 @@ function validateCardShuffleSnapshot(raw: unknown): CardShuffleSnapshot | undefi
 
 const START_COLORS = darkStart("#FCD34D", "#FEE2E2", { panel: "rgba(0,0,0,0.28)" });
 
-export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
+export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, selfPlay }: GameProps) {
   const resumed = useRef(validateCardShuffleSnapshot(initialGameState)).current;
   const TURN_SECONDS = 25;
   const NUM_CARDS = 4;
@@ -110,7 +115,7 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
     const start = roundIdx * NUM_CARDS;
     const pool = Array.from({ length: NUM_CARDS }, (_, i) => shuffledQs[(start + i) % shuffledQs.length]);
     const starIdx = Math.floor(Math.random() * NUM_CARDS);
-    return pool.map((q, i) => ({ cid: i, isStar: i === starIdx, task: q.task || q.question || q.word || String(q) }));
+    return pool.map((q, i) => ({ cid: i, isStar: i === starIdx, question: q, task: q.task || q.question || q.word || String(q) }));
   }, [shuffledQs]);
 
   const [roundCount, setRoundCount] = useState(() => resumed?.roundCount ?? 0);
@@ -118,7 +123,7 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
   const [cardSlots, setCardSlots] = useState([0, 1, 2, 3]);
   const [cardPos, setCardPos] = useState(() => [0, 1, 2, 3].map(slotPos));
   // A resumed game skips the intro and drops straight into "preview" for a freshly-drawn round.
-  const [phase, setPhase] = useState<"intro" | "preview" | "shuffling" | "picking" | "answering" | "reveal" | "final">(() => resumed ? "preview" : "intro");
+  const [phase, setPhase] = useState<"intro" | "preview" | "shuffling" | "picking" | "answering" | "reveal" | "final">(() => resumed || selfPlay ? "preview" : "intro");
 
   useEffect(() => {
     if (phase === "final") { playSound("roundComplete"); stopMusic(); }
@@ -197,10 +202,11 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
     const lerp = (a: number, b: number) => Math.round(a + (b - a) * t);
     const jitter = () => Math.floor(rng() * 3) - 1; // -1, 0, or 1
 
-    const slowDur = lerp(620, 500);
-    const medDur = lerp(380, 300);
-    const fastDur = lerp(280, 150);
-    const blurDur = lerp(160, 85);
+    const pace = selfPlay ? SELF_PACE[selfPlay.level] : 1;
+    const slowDur = lerp(620, 500) * pace;
+    const medDur = lerp(380, 300) * pace;
+    const fastDur = lerp(280, 150) * pace;
+    const blurDur = lerp(160, 85) * pace;
 
     const slowCount = Math.max(1, lerp(6, 2) + jitter());
     const medCount = Math.max(1, lerp(4, 2) + jitter());
@@ -353,6 +359,11 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
     setPhase("preview");
   };
 
+  useSelfFinish(selfPlay, phase === "final", () => {
+    const stars = starHitsByTeam[teams[0].id] ?? 0;
+    return { won: stars * 2 >= maxRounds, headline: stars === 0 ? "The show is over!" : `You won ${stars} ${stars === 1 ? "star" : "stars"}!`, result: `You got ${gameScoreByTeam[teams[0].id] ?? 0} points in ${maxRounds} rounds.` };
+  });
+
   const currentTeam = teams[answeringTeamIdx];
   const myPickSlot = phase === "answering" ? teamPicks[currentTeam?.id]?.slot : undefined;
   const pickedCard = myPickSlot !== undefined ? cards[slotToCard(myPickSlot)] : null;
@@ -440,7 +451,7 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
             </div>
           </div>
           <button onClick={dismissTimeoutNotice} className="cs-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#FCD34D", color: "#450A0A", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
-            {timeoutNotice.retried ? <><Icon name="refresh" size={18} /> Try Again!</> : <><Icon name="next" size={18} /> Next Team</>}
+            {timeoutNotice.retried ? <><Icon name="refresh" size={18} /> Try Again!</> : <><Icon name="next" size={18} /> {selfPlay ? "Go on" : "Next Team"}</>}
           </button>
         </div>
       </div>
@@ -460,13 +471,13 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
             {phase === "preview" && <><Icon name="star" size={14} /> Remember which card is the star — then we shuffle!</>}
             {phase === "shuffling" && <><Icon name="eye" size={14} /> Watch carefully — track the star!</>}
             {phase === "picking" && <><TeamIcon team={currentTeam} color="white" /> {currentTeam.name} — step right up and pick a card!</>}
-            {phase === "answering" && <><TeamIcon team={currentTeam} color="white" /> {currentTeam.name} — the crowd awaits your performance!</>}
+            {phase === "answering" && <><TeamIcon team={currentTeam} color="white" /> {currentTeam.name} — {selfPlay ? "answer to win the card!" : "the crowd awaits your performance!"}</>}
             {phase === "reveal" && <><Icon name="party" size={14} /> Ta-da! Time for the big reveal!</>}
           </span>
           {phase === "picking" && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
         </div>
 
-        <div style={{ position: "relative", height: `${GRID_H}px`, width: `${GRID_W}px`, margin: "0 auto", marginBottom: "16px" }}>
+        <div style={{ display: selfPlay && phase === "answering" ? "none" : undefined, position: "relative", height: `${GRID_H}px`, width: `${GRID_W}px`, margin: "0 auto", marginBottom: "16px" }}>
           {cards.map((card, cardIdx) => {
             const pos = cardPos[cardIdx];
             const slot = cardSlots[cardIdx];
@@ -504,7 +515,7 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
                   {revealed && (
                     <>
                       {card.isStar && <div style={{ marginBottom: "4px" }}><Icon name="star" size={32} color="#B91C1C" /></div>}
-                      <div style={{ fontSize: "10px", fontWeight: "800", color: card.isStar ? "#450A0A" : "#78350F", textAlign: "center", lineHeight: 1.4, padding: "0 4px" }}>{card.task}</div>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: card.isStar ? "#450A0A" : "#78350F", textAlign: "center", lineHeight: 1.4, padding: "0 4px" }}>{selfPlay ? !card.isStar && <Icon name="tent" size={30} /> : card.task}</div>
                       {pickerTeams.length > 0 && (
                         <div style={{ position: "absolute", top: "-10px", right: "-10px", display: "flex", flexDirection: "column", gap: "2px" }}>
                           {pickerTeams.map(t => {
@@ -548,11 +559,14 @@ export function CardShuffleGame({ questions, teams, onUpdateScore, onEnd, forceF
 
         {phase === "picking" && (
           <div style={{ background: "rgba(255,255,255,0.08)", border: `3px solid ${currentTeam.color.bg}`, borderRadius: "14px", padding: "14px", textAlign: "center", marginTop: "8px" }}>
-            <div style={{ fontWeight: "900", fontSize: "16px", color: "white", marginBottom: "4px" }}>{currentTeam.name} — pick a card to get your task!</div>
+            <div style={{ fontWeight: "900", fontSize: "16px", color: "white", marginBottom: "4px" }}>{currentTeam.name} — pick a card to get your {selfPlay ? "question" : "task"}!</div>
           </div>
         )}
 
-        {phase === "answering" && pickedCard && (
+        {selfPlay && phase === "answering" && pickedCard && (
+          <SelfAnswer key={roundCount} question={pickedCard.question} onAnswered={ok => selfPlay.onAnswer(pickedCard.question, ok)} onDone={resolveAnswer} />
+        )}
+        {!selfPlay && phase === "answering" && pickedCard && (
           <div style={{ marginTop: "8px" }}>
             <div style={{ position: "relative", background: "#FEF3C7", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "16px", padding: "20px", textAlign: "center", marginBottom: "14px" }}>
               <div style={{ position: "absolute", top: "10px", right: "10px" }}>

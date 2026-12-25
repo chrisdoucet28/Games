@@ -11,6 +11,8 @@ import { RankBadge } from "../shared/RankBadge";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
@@ -22,6 +24,7 @@ const GM = GAME_MODES.find(g => g.id === "castle")!;
 const CPU_THINK_MS = 900;
 const CPU_ANSWER_MS = 900;
 const CPU_SUCCESS_CHANCE = 0.75;
+const SELF_CPU_SUCCESS = { easy: 0.5, medium: 0.68, hard: 0.85 };
 
 // Levels are uncapped: each level needs more XP than the last (gap grows by XP_STEP per level),
 // and damage multiplier keeps climbing forever — there is no "max level".
@@ -254,7 +257,7 @@ function DiceRoller({ rolling, result }: { rolling: boolean, result: number | nu
 
 const START_COLORS = darkStart("#6EE7B7", "#D1FAE5");
 
-export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
+export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, selfPlay }: GameProps) {
   const TURN_SECONDS = 25;
 
   // Solo play makes the second castle a real alternating-turn participant — either a CPU or a
@@ -300,7 +303,7 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
   const [showAns, setShowAns] = useState(false);
   // A resumed battle skips the intro screen and drops straight into a fresh action choice for
   // whichever team was up.
-  const [phase, setPhase] = useState<Phase>(() => resumed ? "select-action" : "intro");
+  const [phase, setPhase] = useState<Phase>(() => resumed || selfPlay ? "select-action" : "intro");
   const [diceRoll, setDiceRoll] = useState<number | null>(null);
   const [rolling, setRolling] = useState(false);
   const [lastEvent, setLastEvent] = useState<LastEvent | null>(null);
@@ -353,6 +356,8 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
         });
       }
     });
+    // Nobody can listen to a speaking task when a student plays alone, so Magic finishes a sentence instead.
+    if (selfPlay) map["speaking task"] = questions.filter(q => q.type === "finish the sentence");
     Object.keys(map).forEach(t => {
       if (map[t].length === 0) map[t] = questions.map(q => ({ ...q, type: t }));
       map[t] = [...map[t]].sort(() => Math.random() - 0.5);
@@ -361,6 +366,13 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
   }
 
   const activeTeam = teams[activeTeamIdx];
+  const myTurn = activeTeam.id === propTeams[0].id;
+  useSelfFinish(selfPlay, phase === "gameover", () => {
+    const won = rpg[propTeams[0].id].hp > 0;
+    return won
+      ? { won, headline: "Your castle won!", result: `You beat the computer with ${Math.round(rpg[propTeams[0].id].hp)} HP left.` }
+      : { won, headline: "Your castle has fallen!", result: `The computer had ${Math.round(rpg[cpuRef.current!.id].hp)} HP left.` };
+  });
   const actionDef = selectedAction ? ACTION_DEFS.find(a => a.id === selectedAction) ?? null : null;
   const pool = actionDef ? (qByType.current?.[actionDef.type] ?? []) : [];
   const q = pool.length && actionDef ? pool[(typeIdx[actionDef.type] ?? 0) % pool.length] : null;
@@ -487,7 +499,7 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
   useEffect(() => {
     if (!isSolo || phase !== "answer" || activeTeam.id !== cpuRef.current?.id) return;
     const timer = setTimeout(() => {
-      if (Math.random() < CPU_SUCCESS_CHANCE) handleCorrect(); else handleWrong();
+      if (Math.random() < (selfPlay ? SELF_CPU_SUCCESS[selfPlay.level] : CPU_SUCCESS_CHANCE)) handleCorrect(); else { if (selfPlay) spawnFloat(activeTeam.id, "Missed!", "#FCA5A5"); handleWrong(); }
     }, CPU_ANSWER_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -659,7 +671,7 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
             </div>
           </div>
           <button onClick={dismissTimeoutNotice} className="castle-next-btn" style={{ background: "#059669", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
-            {timeoutNotice.retried ? <><Icon name="refresh" size={17} /> Try Again!</> : <><Icon name="next" size={17} /> Next Team</>}
+            {timeoutNotice.retried ? <><Icon name="refresh" size={17} /> Try Again!</> : <><Icon name="next" size={17} /> {selfPlay ? "Go on" : "Next Team"}</>}
           </button>
         </div>
       </div>
@@ -894,10 +906,13 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
 
         <div style={{ background: activeTeam.color.bg, border: "3px solid #1A1A2E", borderRadius: "14px", padding: "10px 16px", marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", boxShadow: "4px 4px 0 #1A1A2E" }}>
           <span style={{ color: "white", fontWeight: "900", fontSize: "16px", textShadow: "0 1px 3px rgba(0,0,0,0.4)", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="castle" size={16} /> {activeTeam.name} — {phaseHeaderText()}</span>
-          {(phase === "pick-target" || phase === "select-action") && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
+          {(phase === "pick-target" || phase === "select-action") && (!selfPlay || myTurn) && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
         </div>
 
-        {phase === "select-action" && (
+        {selfPlay && !myTurn && (phase === "select-action" || phase === "answer") && (
+          <div style={{ textAlign: "center", fontWeight: 800, color: "#D1FAE5", padding: "14px 0" }}><Icon name="robot" size={28} /><br />{phase === "answer" && actionDef ? `${activeTeam.name} tries to ${actionDef.verb}…` : `${activeTeam.name} is thinking…`}</div>
+        )}
+        {phase === "select-action" && (!selfPlay || myTurn) && (
           <div style={{ textAlign: "center" }}>
             <p style={{ fontWeight: "700", color: "#E5E7EB", marginBottom: "12px" }}>Choose your action:</p>
             <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
@@ -925,7 +940,10 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
           </div>
         )}
 
-        {phase === "answer" && (
+        {selfPlay && myTurn && phase === "answer" && q && (
+          <SelfAnswer key={`${actionDef?.id}-${typeIdx[actionDef?.type ?? ""]}`} question={q} onAnswered={ok => selfPlay.onAnswer(q, ok)} onDone={ok => { if (ok) handleCorrect(); else handleWrong(); }} />
+        )}
+        {!selfPlay && phase === "answer" && (
           <>
             <QuestionCard question={q} showAnswer={showAns} onReveal={handleReveal} gameId="castle" />
             {q && (showAns || q?.type === "speaking task") && (

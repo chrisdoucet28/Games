@@ -6,6 +6,8 @@ import { ScoreBoard } from "../shared/ScoreBoard";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
@@ -87,6 +89,15 @@ function roundReadPauseSeconds(round: number): number {
 
 // Bumped from 4/2 — per teacher feedback that a wave could clear before a prompt change really
 // registered with the class; more zombies per wave means each prompt sticks around longer.
+// Playing alone: a short start, and waves that get harder sooner, because one student answers all the time
+// and there is no class to wait for.
+type SelfLevel = NonNullable<GameProps["selfPlay"]>["level"];
+const SELF_READ_PAUSE_SECONDS = 5;
+const SELF_SPAWN: Record<SelfLevel, { chance: number; perRound: number }> = {
+  easy: { chance: 0.05, perRound: 0.018 }, medium: { chance: 0.065, perRound: 0.02 }, hard: { chance: 0.09, perRound: 0.03 },
+};
+const SELF_RECHARGE_SECONDS = 35;
+
 const ROUND_QUOTA_BASE = 6; // zombies in round 1's wave, at the 3-team baseline
 const ROUND_QUOTA_GROWTH = 3; // extra zombies added to the wave each subsequent round, at the 3-team baseline
 const SPAWN_CHANCE_BASE = 0.12; // per-tick chance the next queued zombie in this round's wave actually spawns, at the 3-team baseline
@@ -269,7 +280,8 @@ function advanceTick(
   state: SiegeState,
   aliveTeamIds: (string | number)[],
   teamCount: number,
-  nextZombieId: () => number
+  nextZombieId: () => number,
+  selfLevel?: SelfLevel
 ): { next: SiegeState; events: TickEvent[] } {
   const events: TickEvent[] = [];
   const barricades = {} as Record<EntryPointId, BarricadeItem[]>;
@@ -300,8 +312,10 @@ function advanceTick(
   // 1. Spawn — gated by the read pause (nothing spawns while the class is still reading the new
   // prompt) and capped by this round's wave quota. A random entry point, pure chance, no targeting.
   const quota = roundZombieQuota(round, teamCount);
-  const spawningAllowed = roundElapsedSeconds > roundReadPauseSeconds(round) && zombiesSpawnedThisRound < quota;
-  if (spawningAllowed && Math.random() < spawnChanceForRound(round, teamCount)) {
+  const readPause = selfLevel ? SELF_READ_PAUSE_SECONDS : roundReadPauseSeconds(round);
+  const spawnChance = selfLevel ? Math.min(SPAWN_CHANCE_CAP, SELF_SPAWN[selfLevel].chance + (round - 1) * SELF_SPAWN[selfLevel].perRound) : spawnChanceForRound(round, teamCount);
+  const spawningAllowed = roundElapsedSeconds > readPause && zombiesSpawnedThisRound < quota;
+  if (spawningAllowed && Math.random() < spawnChance) {
     const ep = ENTRY_POINTS[Math.floor(Math.random() * ENTRY_POINTS.length)];
     zombies.push({ id: nextZombieId(), entryPointId: ep.id, status: "approaching", progress: 0, lane: Math.random() * 2 - 1, kind: pickZombieKind(round), attackCooldown: 0 });
     zombiesSpawnedThisRound += 1;
@@ -434,6 +448,8 @@ const STYLE_TAG = (
     .zs-btn:active:not(:disabled){transform:translate(3px,3px) !important;box-shadow:0 0 0 #1A1A2E !important}
     .zs-btn:disabled{opacity:0.4;cursor:not-allowed}
     /* Map on the left, prompt and team buttons on the right, so it all fits a laptop without scrolling. */
+    .zs-map-compact{max-width:430px}
+    @media (max-width: 760px){.zs-map-compact{max-width:38vh}}
     .zs-play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
     @media (max-width: 760px){.zs-play{grid-template-columns:minmax(0,1fr)}}
   `}</style>
@@ -482,10 +498,10 @@ const FOREST: { x: number; y: number; size: number }[] = Array.from({ length: 22
   return { x: clampPct(50 + Math.cos(angle) * radius), y: clampPct(50 + Math.sin(angle) * radius), size: 14 + (i % 4) * 3 };
 });
 
-function HouseScene({ siege, teams }: { siege: SiegeState; teams: Team[] }) {
+function HouseScene({ siege, teams, compact }: { siege: SiegeState; teams: Team[]; compact?: boolean }) {
   return (
-    <div style={{
-      position: "relative", width: "100%", maxWidth: "430px", aspectRatio: "3 / 2", margin: "0 auto",
+    <div className={compact ? "zs-map-compact" : undefined} style={{
+      position: "relative", width: "100%", maxWidth: compact ? undefined : "430px", aspectRatio: "3 / 2", margin: "0 auto",
       borderRadius: "14px", overflow: "hidden", border: "2px solid #365314",
       background: "radial-gradient(circle at 50% 50%, #16240F 0%, #0A1408 70%, #050A05 100%)",
     }}>
@@ -698,7 +714,7 @@ function validateZombieSiegeSnapshot(raw: unknown, teams: { id: string | number 
 
 const START_COLORS = darkStart("#BEF264", "#D9F99D");
 
-export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, paused, onTogglePause, serializeStateRef, initialGameState }: GameProps) {
+export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, paused, onTogglePause, serializeStateRef, initialGameState, selfPlay }: GameProps) {
   const isSolo = teams.length === 1;
   // The teacher as an optional second defender — an ally standing alongside the student, not a
   // stand-in occupying a "2nd team" slot (unlike this rollout's other teacher-as-opponent games).
@@ -706,7 +722,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   const teacherRef = useRef(isSolo ? makeTeacherTeam() : null);
   const resumed = useRef(validateZombieSiegeSnapshot(initialGameState, teams, isSolo)).current;
 
-  const [phase, setPhase] = useState<Phase>(resumed ? "playing" : "intro");
+  const [phase, setPhase] = useState<Phase>(resumed || selfPlay ? "playing" : "intro");
   const [withTeacherAlly, setWithTeacherAlly] = useState<boolean>(() => resumed?.withTeacherAlly ?? false);
   // A ref (not just the `paused` prop) so the tick interval's closure always reads the latest
   // value without needing to tear down and rebuild the interval every time pause is toggled.
@@ -747,7 +763,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
     // fix already applied to Castle Defense's `rpg` state and Battleship's `allPossibleTeamIds` for
     // their own teacher-as-opponent additions. Sits inert, never read, if they pick "Play Alone".
     persons: Object.fromEntries([
-      ...teams.map(t => [t.id, { bullets: BULLET_CAP_START, bulletCap: BULLET_CAP_START, axes: MAX_AXES, alive: true, rechargeSeconds: BULLET_RECHARGE_SECONDS, secondsSinceRecharge: 0 }] as const),
+      ...teams.map(t => [t.id, { bullets: BULLET_CAP_START, bulletCap: BULLET_CAP_START, axes: MAX_AXES, alive: true, rechargeSeconds: selfPlay ? SELF_RECHARGE_SECONDS : BULLET_RECHARGE_SECONDS, secondsSinceRecharge: 0 }] as const),
       ...(isSolo ? [[TEACHER_ID, { bullets: BULLET_CAP_START, bulletCap: BULLET_CAP_START, axes: MAX_AXES, alive: true, rechargeSeconds: BULLET_RECHARGE_SECONDS, secondsSinceRecharge: 0 }] as const] : []),
     ]),
     elapsedSeconds: 0,
@@ -764,7 +780,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   // the "wave cleared, waiting for the teacher" breather, which goes silent instead (see the effect
   // below): a genuine lull before the next wave's siege horn hits, not music continuing underneath.
   const isUnderSiege = phase === "playing" && !siege.awaitingNextWave
-    && siege.roundElapsedSeconds > roundReadPauseSeconds(siege.round);
+    && siege.roundElapsedSeconds > (selfPlay ? SELF_READ_PAUSE_SECONDS : roundReadPauseSeconds(siege.round));
   useEffect(() => {
     if (isUnderSiege) setMusicContext("tension");
     else if (siege.awaitingNextWave) stopMusic();
@@ -772,6 +788,15 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
     return () => setMusicContext("gameplay");
   }, [isUnderSiege, siege.awaitingNextWave]);
   const [currentQuestion, setCurrentQuestion] = useState<QuestionData | null>(null);
+  const selfLevel = selfPlay?.level;
+  // Playing alone: the zombies wait while the student reads the right answer after a mistake.
+  const selfReadingRef = useRef(false);
+  const selfUsedRef = useRef(new Set<QuestionData>());
+  const [promptNo, setPromptNo] = useState(0);
+  useSelfFinish(selfPlay, phase === "gameover", () => {
+    const cleared = siege.round - 1, stats = statsByTeam[teams[0].id];
+    return { won: cleared >= 3, headline: cleared === 0 ? "The house has fallen!" : `You cleared ${cleared} ${cleared === 1 ? "wave" : "waves"}!`, result: `You held out for ${formatClock(siege.elapsedSeconds)} and stopped ${stats?.kills ?? 0} zombies.` };
+  });
   const [roundPhase, setRoundPhase] = useState<RoundPhase>("reveal");
   const [fx, setFx] = useState<SiegeFx[]>([]);
   const [elimBanner, setElimBanner] = useState<ElimBanner | null>(null);
@@ -841,6 +866,14 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   const [spokenIds, setSpokenIds] = useState<(string | number)[]>([]);
   const pickNextQuestion = useCallback((roundNumber: number): QuestionData | null => {
     if (!pool.length) return null;
+    if (selfPlay) {
+      // Finish a sentence in the first two waves, then every kind. Nothing comes back until all have been used.
+      if (pool.every(q => selfUsedRef.current.has(q))) selfUsedRef.current.clear();
+      const unused = pool.filter(q => !selfUsedRef.current.has(q));
+      const next = (roundNumber <= 2 ? unused.find(q => q.type === "finish the sentence") : undefined) ?? unused[0];
+      selfUsedRef.current.add(next);
+      return next;
+    }
     const halfSentenceItems = pool.filter(q => q.type === "finish the sentence");
     const speakingTaskItems = pool.filter(q => q.type === "speaking task");
     const normalItems = pool.filter(q => q.type !== "finish the sentence" && q.type !== "speaking task");
@@ -857,7 +890,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
     const chosen = source[Math.floor(Math.random() * source.length)];
     lastTopicRef.current = chosen.crewmateTopic;
     return chosen;
-  }, [pool]);
+  }, [pool, selfPlay]);
 
   // A new prompt is drawn once per round, not once per answer — everyone gets
   // roundReadPauseSeconds(roundNumber) to read it before the credit buttons unlock and the room
@@ -874,6 +907,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
     answeredTeamIdsRef.current = new Set();
     setSpokenIds([]);
     setCurrentQuestion(question);
+    setPromptNo(n => n + 1);
     if (breakTimeoutRef.current) clearTimeout(breakTimeoutRef.current);
     if (opts?.skipPrep) {
       setRoundPhase("active");
@@ -904,12 +938,12 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   useEffect(() => {
     if (phase !== "playing") return;
     const id = setInterval(() => {
-      if (pausedRef.current) return;
+      if (pausedRef.current || selfReadingRef.current) return;
       // activeRoster (not teams) — the teacher, when present, has a real body in the house and
       // needs to be in the auto-shoot/breach-targeting pool. teams.length (2nd arg, difficulty
       // scaling) stays real-team-count on purpose: the teacher is a pure buff, not a bigger horde.
       const aliveTeamIds = activeRoster.map(t => t.id);
-      const { next, events } = advanceTick(siegeRef.current, aliveTeamIds, teams.length, () => zombieIdRef.current++);
+      const { next, events } = advanceTick(siegeRef.current, aliveTeamIds, teams.length, () => zombieIdRef.current++, selfLevel);
       setSiege(next);
       events.forEach(ev => {
         // A stack item only breaks once its hp is fully depleted (not every tick), so this doesn't
@@ -941,7 +975,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
       if (!stillAlive) setPhase("gameover");
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [phase, teams, activeRoster, pushFx, showElimination, bumpStat]);
+  }, [phase, teams, activeRoster, pushFx, showElimination, bumpStat, selfLevel]);
 
   useEffect(() => {
     if (phase === "playing" && !currentQuestion) startRound(pickNextQuestion(siegeRef.current.round), siegeRef.current.round);
@@ -1256,16 +1290,24 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
                 );
               })}
             </div>
-            <HouseScene siege={siege} teams={activeRoster} />
+            <HouseScene siege={siege} teams={activeRoster} compact={!!selfPlay} />
             <div style={{ display: "flex", gap: "5px", justifyContent: "center", flexWrap: "wrap", marginTop: "8px" }}>
               {activeRoster.map(t => <PersonChip key={t.id} team={t} person={siege.persons[t.id]} />)}
             </div>
           </div>
 
         <div style={{ width: "100%" }}>
-          <SiegeQuestionCard question={currentQuestion} />
+          {selfPlay ? currentQuestion && (
+            <SelfAnswer key={promptNo} question={currentQuestion} quick
+              onAnswered={ok => { selfPlay.onAnswer(currentQuestion, ok); if (!ok) selfReadingRef.current = true; }}
+              onDone={ok => {
+                selfReadingRef.current = false;
+                if (ok) handleCorrectAnswer(teams[0].id);
+                else startRound(pickNextQuestion(siege.round), siege.round, { skipPrep: true });
+              }} />
+          ) : <SiegeQuestionCard question={currentQuestion} />}
 
-          {roundPhase === "reveal" ? (
+          {selfPlay ? null : roundPhase === "reveal" ? (
             <div style={{ textAlign: "center", marginTop: "8px" }}>
               <div style={{ fontSize: "12px", color: "#A3B899", fontWeight: "700", marginBottom: "6px", display: "inline-flex", alignItems: "center", gap: "5px" }}>
                 <Icon name="bookOpen" size={12} /> Read the prompt... get ready!

@@ -12,6 +12,8 @@ import { RankBadge } from "../shared/RankBadge";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones, CpuOrTeacher } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
@@ -45,6 +47,9 @@ const CPU_ATTACK_PREFERENCE_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 
 // replacing the real teacher's Attacker/Defender/Neither judgment in solo. Same difficulty scaling
 // direction as the attack preference above: easy gives more time to think, hard gives less.
 const CONTEST_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 25, medium: 20, hard: 14 };
+// Playing alone: tapping letters takes longer than saying the word, and the computer can miss a free zone.
+const SELF_CONTEST_SECONDS: Record<Difficulty, number> = { easy: 40, medium: 30, hard: 20 };
+const SELF_CPU_CLAIM: Record<Difficulty, number> = { easy: 0.6, medium: 0.8, hard: 1 };
 
 type ZoneDef = { id: string; icon: IconName; pts: number; label?: string; prefix?: string };
 
@@ -202,7 +207,7 @@ function validateHillSnapshot(raw: unknown, teamCount: number): HillSnapshot | u
 
 const START_COLORS = darkStart("#F9A8D4", "#FCE7F3", { title: "#FFFFFF", panel: "rgba(0,0,0,0.3)" });
 
-export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, selfPlay }: GameProps) {
   const TURN_SECONDS = 20;
 
   // Solo play makes the second team a real dice-rolled turn participant — "just another team,"
@@ -222,7 +227,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   const effectiveTeamCount = isSolo ? 2 : propTeams.length;
   const resumed = useRef(validateHillSnapshot(initialGameState, effectiveTeamCount)).current;
   const [opponentType, setOpponentType] = useState<"cpu" | "teacher">(() => resumed?.opponentType ?? "cpu");
-  const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? "medium");
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? selfPlay?.level ?? "medium");
   // Both constructed unconditionally (not gated on opponentType) — a useRef's initializer only
   // ever runs once at mount, so gating either on opponentType would freeze whichever wasn't picked
   // as the default at null forever, even after switching. Cheap plain objects either way; every
@@ -280,7 +285,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
 
   // A resumed match skips the intro and this round's dice roll — turn order is already known —
   // and drops straight into "pick" for whichever team was up.
-  const [phase, setPhase] = useState<"intro" | "rolling" | "pick" | "answer" | "contested" | "round-end" | "final">(() => resumed ? "pick" : "intro");
+  const [phase, setPhase] = useState<"intro" | "rolling" | "pick" | "answer" | "contested" | "round-end" | "final">(() => resumed ? "pick" : selfPlay ? "rolling" : "intro");
 
   // "Play on Phones" — lets the attacker/defender in a contested duel buzz in from their seats
   // instead of the teacher guessing who answered first by ear. Gated to propTeams.length > 1 (not
@@ -402,6 +407,13 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
 
   const activeTeamRealIdx = turnOrder[activeTeamIdx];
   const activeTeam = teams[activeTeamRealIdx];
+  const myTurn = activeTeam.id === propTeams[0].id;
+  // Playing alone, the question takes the place of the board while the student answers.
+  const selfAnswering = !!selfPlay && ((phase === "answer" && myTurn) || (phase === "contested" && contest?.step === "simultaneous" && contestReady));
+  useSelfFinish(selfPlay, phase === "final", () => {
+    const mine = gameScores[propTeams[0].id] ?? 0, theirs = gameScores[cpuRef.current!.id] ?? 0;
+    return { won: mine > theirs, headline: mine > theirs ? "You are the King of the Hill!" : mine === theirs ? "A tie!" : "The computer took the hill!", result: `You got ${mine} points. The computer got ${theirs}.` };
+  });
 
   // Refs the phone-mode broadcaster reads synchronously, so opening/closing the realtime channel
   // only happens when phone mode itself toggles on/off, not on every phase/contest change — same
@@ -615,7 +627,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   useEffect(() => {
     if (!isSolo || phase !== "answer" || activeTeam.id !== cpuRef.current?.id) return;
     const timer = setTimeout(() => {
-      resolveUncontested(true);
+      resolveUncontested(!selfPlay || Math.random() < SELF_CPU_CLAIM[selfPlay.level]);
     }, CPU_ANSWER_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -646,7 +658,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   // button below) — only the countdown-vs-judged resolution mechanic is solo-exclusive.
   const contestIsSoloDuel = isSolo && phase === "contested" && contest?.step === "simultaneous";
   const soloOpponentRef = opponentType === "teacher" ? teacherRef : cpuRef;
-  const contestSeconds = CONTEST_SECONDS_BY_DIFFICULTY[difficulty];
+  const contestSeconds = (selfPlay ? SELF_CONTEST_SECONDS : CONTEST_SECONDS_BY_DIFFICULTY)[difficulty];
   const { timeLeft: contestTimeLeft, stop: stopContestTimer } = useTurnTimer(
     contestSeconds,
     contestIsSoloDuel && contestReady,
@@ -654,7 +666,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     // capturing (resolveContest's attacker branch), it plays "hill" immediately after, landing right
     // on top of the buzzer. Same short delay as OrderUpGame's session-timer/"roundComplete" fix, just
     // to give the buzzer room before the capture fanfare.
-    () => { setTimeout(() => { if (contest) resolveContest(soloOpponentRef.current!.id); }, 700); },
+    () => { selfPlay?.onAnswer(q, false); setTimeout(() => { if (contest) resolveContest(soloOpponentRef.current!.id); }, 700); },
     contest?.zoneId ?? "none"
   );
 
@@ -897,7 +909,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
           </div>
           <button onClick={dismissTimeoutNotice} className="ko-btn" style={{ background: "#DB2777", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
-            {timeoutNotice.retried ? <><Icon name="refresh" size={17} /> Try Again!</> : <><Icon name="next" size={17} /> Next Team</>}
+            {timeoutNotice.retried ? <><Icon name="refresh" size={17} /> Try Again!</> : <><Icon name="next" size={17} /> {selfPlay ? "Go on" : "Next Team"}</>}
           </button>
         </div>
       </div>
@@ -943,7 +955,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     const owner = ownerId !== undefined ? teams.find(t => t.id === ownerId) : null;
     const isChosen = chosenZone === zId;
     const isContested = contest?.zoneId === zId;
-    const canPick = phase === "pick";
+    const canPick = phase === "pick" && (!selfPlay || myTurn);
     return (
       <div key={zId} onClick={() => canPick && pickZone(zId)} className="ko-zone" style={{
         position: "relative", overflow: "hidden",
@@ -1035,7 +1047,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 <span style={{ fontWeight: "900", fontSize: "15px", color: "white" }}>Round {round}/{TOTAL_ROUNDS}</span>
                 <span style={{ fontSize: "14px", color: "#FBCFE8", fontWeight: "700" }}>Each zone gives points every round</span>
               </div>
-              {phase === "pick" && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
+              {phase === "pick" && (!selfPlay || myTurn) && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px", justifyContent: "center" }}>
               {teams.map(team => {
@@ -1052,7 +1064,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 zones for larger team counts (see zonesForTeamCount); otherwise they're the same
                 empty placeholder cells this grid has always had, so a 2-team game looks identical
                 to before. */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", maxWidth: ZONES.length > 5 ? "620px" : "560px", margin: "0 auto 14px" }}>
+            <div style={{ display: selfAnswering ? "none" : "grid", gridTemplateColumns: "repeat(3,1fr)", gap: "8px", maxWidth: ZONES.length > 5 ? "620px" : "560px", margin: "0 auto 14px" }}>
               {renderCell("NW")}{renderCell("North")}{renderCell("NE")}
               {renderCell("West")}{renderCell("Center")}{renderCell("East")}
               {renderCell("SW")}{renderCell("South")}{renderCell("SE")}
@@ -1064,7 +1076,14 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
               </div>
             )}
 
-            {phase === "answer" && (
+            {selfPlay && phase === "pick" && (
+              <div style={{ textAlign: "center", fontWeight: 800, color: "#FBCFE8" }}>{myTurn ? "Tap a zone to take it." : `${activeTeam.name} is choosing…`}</div>
+            )}
+            {selfPlay && phase === "answer" && (myTurn
+              ? <SelfAnswer key={qi} question={q} onAnswered={ok => selfPlay.onAnswer(q, ok)} onDone={resolveUncontested} />
+              : <div style={{ textAlign: "center", fontWeight: 800, color: "#FBCFE8" }}>{activeTeam.name} wants {chosenZone}…</div>
+            )}
+            {!selfPlay && phase === "answer" && (
               <>
                 <QuestionCard question={q} showAnswer={showAns} onReveal={() => { stop(); setShowAns(true); }} gameId="hill" />
                 {(showAns || q?.type === "speaking task") && (
@@ -1081,10 +1100,10 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 <div style={{ background: "#4C0519", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "12px", padding: "14px", marginBottom: "12px", textAlign: "center", animation: "koDuelPulse 1.6s ease-in-out infinite" }}>
                   <div style={{ fontWeight: "900", fontSize: "18px", color: "#FCA5A5", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="sword" size={17} /> Battle for {contest.zoneId}!</div>
                   <div style={{ fontSize: "13px", color: "#F3E8FF", fontWeight: "700", lineHeight: 1.5 }}>
-                    {attacker?.name} is attacking a claimed zone. Both teams face the same question, and only one can control it.
+                    {selfPlay ? (myTurn ? "This zone belongs to the computer. Answer in time to take it." : "The computer wants your zone. Answer in time to keep it.") : <>{attacker?.name} is attacking a claimed zone. Both teams face the same question, and only one can control it.</>}
                   </div>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
+                <div style={{ display: selfAnswering ? "none" : "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginBottom: "12px" }}>
                   <div style={{ background: attacker?.color.dark, border: "3px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "12px", padding: "10px", textAlign: "center" }}>
                     <div style={{ marginBottom: "2px" }}><Icon name="sword" size={26} color="white" /></div>
                     <div style={{ fontWeight: "900", fontSize: "18px", color: "white" }}>{attacker?.name}</div>
@@ -1103,15 +1122,20 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                   <div style={{ textAlign: "center", marginTop: "4px" }}>
                     <div style={{ fontWeight: "700", fontSize: "14px", color: "#F9A8D4", marginBottom: "14px" }}>
                       {contestIsSoloDuel
-                        ? `Take a second to look at the board — the ${contestSeconds}s clock only starts once you're ready.`
+                        ? selfPlay ? `You get ${contestSeconds} seconds. The clock starts when you tap the button.` : `Take a second to look at the board — the ${contestSeconds}s clock only starts once you're ready.`
                         : "Take a second to look at the board — the question only appears once you're ready."}
                     </div>
                     <button onClick={() => setContestReady(true)} className="ko-btn" style={{ background: "#DB2777", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "14px 28px", cursor: "pointer", fontWeight: "800", fontSize: "16px", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="play" size={15} /> I'm Ready!</button>
                   </div>
+                ) : selfPlay ? (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "center", marginBottom: "10px" }}><TurnTimerBar timeLeft={contestTimeLeft} totalSeconds={contestSeconds} /></div>
+                    <SelfAnswer key={qi} question={q} onAnswered={ok => { stopContestTimer(); selfPlay.onAnswer(q, ok); }} onDone={ok => resolveContest(ok ? propTeams[0].id : cpuRef.current!.id)} />
+                  </>
                 ) : (
                   <QuestionCard question={q} showAnswer={showAns} onReveal={() => { stop(); if (contestIsSoloDuel) stopContestTimer(); setShowAns(true); }} gameId="hill" />
                 )}
-                {contestReady && (contestIsSoloDuel ? (
+                {contestReady && !selfPlay && (contestIsSoloDuel ? (
                   <div style={{ textAlign: "center", marginTop: "14px" }}>
                     <div style={{ display: "flex", justifyContent: "center", marginBottom: "10px" }}>
                       <TurnTimerBar timeLeft={contestTimeLeft} totalSeconds={contestSeconds} />
@@ -1170,6 +1194,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 }}>
                   <div style={{ animation: "koCrownPop 0.5s ease-out" }}>{contest.reason === "neither" ? <Icon name="handshake" size={32} /> : <Icon name="crown" size={32} />}</div>
                   {contest.reason === "attacker" && <div style={{ fontWeight: "900", fontSize: "16px", color: "white" }}>{attacker?.name} captured {contest.zoneId}! +30 pts</div>}
+                  {selfPlay && contest.winner !== propTeams[0].id && <div style={{ fontWeight: 700, color: "#F3E8FF", marginTop: 6 }}>The answer was: {q?.answer}</div>}
                   {contest.reason === "defender" && <div style={{ fontWeight: "900", fontSize: "16px", color: "white" }}>{defender?.name} defended {contest.zoneId}! +20 bonus pts</div>}
                   {contest.reason === "neither" && <div style={{ fontWeight: "900", fontSize: "16px", color: "white" }}>Neither wins — {contest.zoneId} stays with {defender?.name}!</div>}
                 </div>

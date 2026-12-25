@@ -4,7 +4,8 @@ import { useRoundReward } from "../../hooks/useRoundReward";
 import { useStudentSession } from "../../hooks/useStudentSession";
 import { setMetaDescription } from "../../lib/pageMeta";
 import { PLAY_DESCRIPTION, PLAY_TITLE } from "../../lib/seo";
-import { getSoloQuestions, MAX_SOLO_TOPICS, saveBest, soloGame, soloUrl, type SoloGameId, type SoloLevel, type SoloOutcome, type SoloQuestions } from "../../lib/soloGames";
+import { getSoloQuestions, MAX_SOLO_TOPICS, saveBest, soloGame, soloUrl, type SoloGameId, type SoloLevel, type SoloGameProps, type SoloOutcome, type SoloQuestions } from "../../lib/soloGames";
+import { setMusicEnabled, stopMusic } from "../../lib/music";
 import { isSoundEnabled, playSound, setSoundEnabled } from "../../lib/sounds";
 import { getWardrobe } from "../../lib/studentWardrobe";
 import type { PracticeItem } from "../../lib/practiceContent";
@@ -15,6 +16,7 @@ import { Icon } from "../shared/Icon";
 import { MissedList, RewardBox } from "../shared/RoundSummary";
 import { darkStart } from "../shared/startColors";
 import { SoloAuction } from "./SoloAuction";
+import { SoloClassroom } from "./SoloClassroom";
 import { SoloPicker } from "./SoloPicker";
 import { SoloRace } from "./SoloRace";
 import { SoloWhack } from "./SoloWhack";
@@ -24,7 +26,7 @@ import { bigButton } from "./soloStyles";
 // same XP as for a quiz, because a finished game is saved as a practice round.
 const INK = "#0C1E3D";
 const SKY = "#0369A1";
-const GAMES = { whack: SoloWhack, auction: SoloAuction, racetrack: SoloRace };
+const OWN: Partial<Record<SoloGameId, React.ComponentType<SoloGameProps>>> = { whack: SoloWhack, auction: SoloAuction, racetrack: SoloRace };
 const MASCOT_KEY = "classcade.studentMascot";
 // The practice_rounds table takes at most 50 questions per round.
 const MAX_SAVED = 50;
@@ -69,13 +71,16 @@ export function SoloScreen() {
   // Freshly shuffled for every game, so playing again is not the same questions in the same order.
   const topicKey = topics.join(",");
   useEffect(() => {
-    if (phase !== "ready" || !topicKey) return;
+    if (phase !== "ready" || !topicKey || !gameId) return;
     let cancelled = false;
-    getSoloQuestions(topicKey.split(","))
+    getSoloQuestions(gameId, topicKey.split(","))
       .then(q => { if (!cancelled) { setQuestions(q); setLoadFailed(false); } })
       .catch(err => { console.error("Solo game questions failed to load", err); if (!cancelled) setLoadFailed(true); });
     return () => { cancelled = true; };
-  }, [phase, topicKey]);
+  }, [phase, topicKey, gameId]);
+  // The classroom games bring their own music, which would play on after the game.
+  useEffect(() => { if (phase !== "play") stopMusic(); }, [phase]);
+  useEffect(() => stopMusic, []);
 
   const toStartPage = () => { setQuestions(null); setPhase("ready"); window.scrollTo(0, 0); };
   const choose = (g: SoloGameId, t: string[]) => {
@@ -102,16 +107,16 @@ export function SoloScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId, level]);
 
-  const Game = gameId ? GAMES[gameId] : null;
+  const Own = gameId ? OWN[gameId] : undefined;
   const page: React.CSSProperties = { minHeight: "100vh", fontFamily: "'Segoe UI',system-ui,sans-serif", colorScheme: "light" };
   const topBar = (label: string, onClick: () => void) => (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "10px 14px", background: "rgba(0,0,0,.28)" }}>
       <button type="button" onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,.16)", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 40, padding: "8px 14px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name="back" size={13} /> {label}</button>
-      <button type="button" aria-pressed={soundOn} onClick={() => { setSoundEnabled(!soundOn); setSoundOn(!soundOn); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,.16)", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 40, padding: "8px 14px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name={soundOn ? "soundOn" : "soundOff"} size={15} /> Sound {soundOn ? "on" : "off"}</button>
+      <button type="button" aria-pressed={soundOn} onClick={() => { setSoundEnabled(!soundOn); setMusicEnabled(!soundOn); setSoundOn(!soundOn); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,.16)", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 40, padding: "8px 14px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name={soundOn ? "soundOn" : "soundOff"} size={15} /> Sound {soundOn ? "on" : "off"}</button>
     </div>
   );
 
-  if (phase === "pick" || !game || !Game) return (
+  if (phase === "pick" || !game || !gameId) return (
     <div style={{ ...page, background: "#F0F9FF" }}>
       <BackBar isStudent={isStudent} />
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 45%,#0EA5E9 100%)", padding: "30px 20px 26px", textAlign: "center" }}>
@@ -164,12 +169,13 @@ export function SoloScreen() {
   }
 
   const colors = darkStart(game.accent, game.muted);
-  const thin = questions !== null && (questions.mcq.length === 0 || questions.sentences.length === 0);
+  const thin = questions !== null && !questions.enough;
+  const props = { level, mascot, onFinish: finish, onLeave: toStartPage };
   return (
     <div style={{ ...page, background: game.bg, color: "#FFFFFF" }}>
       {topBar(phase === "play" ? "Leave game" : "Other games", phase === "play" ? toStartPage : backToPick)}
-      <div style={{ maxWidth: phase === "play" && gameId !== "whack" ? "860px" : "620px", margin: "0 auto", padding: phase === "play" ? "12px 8px 40px" : "14px 14px 40px" }}>
-        {phase === "play" && questions ? <Game key={round} questions={questions} level={level} mascot={mascot} onFinish={finish} onLeave={toStartPage} /> : (
+      <div style={{ maxWidth: phase === "play" && gameId !== "whack" ? "860px" : "620px", margin: "0 auto", padding: phase !== "play" ? "14px 14px 40px" : Own ? "12px 8px 40px" : "0 0 40px" }}>
+        {phase === "play" && questions ? Own ? <Own key={round} questions={questions} {...props} /> : <SoloClassroom key={round} gameId={gameId} questions={questions} {...props} /> : (
           <div style={{ textAlign: "center" }}>
             <GameTitle icon={game.icon} name={game.name} colors={colors} />
             {/* One line per step, so the Start button fits on a phone screen. */}

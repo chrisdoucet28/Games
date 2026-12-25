@@ -41,22 +41,23 @@ export function SoloPicker({ classes = [], startLevel = "", initialGame = null, 
   return (
     <div style={{ color: INK }}>
       <h2 style={h2}>1. Choose a game</h2>
-      <div role="radiogroup" aria-label="Choose a game" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", gap: "12px", marginBottom: "26px" }}>
+      <div role="radiogroup" aria-label="Choose a game" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(145px,1fr))", gap: "10px", marginBottom: "10px" }}>
         {SOLO_GAMES.map(g => {
           const on = game === g.id;
           return (
             <button key={g.id} type="button" role="radio" aria-checked={on} onClick={() => setGame(g.id)}
-              style={{ display: "flex", alignItems: "center", gap: "12px", textAlign: "left", background: g.bg, color: "#FFFFFF", border: `4px solid ${on ? "#F59E0B" : INK}`, borderRadius: "18px", padding: "14px", cursor: "pointer", fontFamily: "inherit", boxShadow: on ? "0 0 0 3px #FDE68A" : `4px 4px 0 ${INK}`, minHeight: "92px" }}>
-              <span style={{ color: g.accent, flexShrink: 0 }}><Icon name={on ? "check" : g.icon} size={34} /></span>
+              style={{ display: "flex", alignItems: "center", gap: "10px", textAlign: "left", background: g.bg, color: "#FFFFFF", border: `4px solid ${on ? "#F59E0B" : INK}`, borderRadius: "16px", padding: "10px", cursor: "pointer", fontFamily: "inherit", boxShadow: on ? "0 0 0 3px #FDE68A" : `3px 3px 0 ${INK}`, minHeight: "74px" }}>
+              <span style={{ color: g.accent, flexShrink: 0 }}><Icon name={on ? "check" : g.icon} size={26} /></span>
               <span>
-                <span style={{ display: "block", fontWeight: 900, fontSize: "18px" }}>{g.name}</span>
-                <span style={{ display: "block", fontSize: "14px", lineHeight: 1.4, color: g.muted, marginTop: "2px" }}>{g.blurb}</span>
-                <span style={{ display: "block", fontSize: "13px", fontWeight: 800, color: g.accent, marginTop: "4px" }}>About {g.minutes}</span>
+                <span style={{ display: "block", fontWeight: 900, fontSize: "16px", lineHeight: 1.2 }}>{g.name}</span>
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 800, color: g.accent, marginTop: "3px" }}>{g.minutes}</span>
               </span>
             </button>
           );
         })}
       </div>
+
+      <p aria-live="polite" style={{ margin: "0 0 22px", minHeight: "22px", fontSize: "15px", fontWeight: 700, color: SKY }}>{SOLO_GAMES.find(g => g.id === game)?.blurb ?? "Tap a game to see what you do in it."}</p>
 
       <h2 style={h2}>2. Choose what to practice</h2>
       {covered.map(c => {

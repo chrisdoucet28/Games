@@ -30,6 +30,17 @@ Separate, shorter versions for one student. The computer marks everything, so th
   Medium has 30 seconds (60 for ordering words), Hard 18 (40), Easy no clock.
 - **Sentence Auction:** 10 sentences, 200 coins, bets 25/50/100, ALL IN once, against two computer players. Nobody drops below 25.
 - **Word Whack:** 90 seconds, like the classroom phone. On a phone it starts once the phone is sideways.
+- **The nine below are the classroom games themselves**, run with one student ("Player 1") against the computer. The student
+  answers on the screen and the computer marks it: choose, put words in order, or spell with letter tiles.
+  - **Battleship:** 4x4 sea, 5 ships each. Easy fires anywhere, Medium and Hard sometimes aim at a ship.
+  - **Vault Heist:** put the sentence in order. 75, 55 or 40 seconds. The first open vault ends the game.
+  - **King of the Hill:** spell the missing word. Duels last 40, 30 or 20 seconds.
+  - **Castle Defense:** sword = choose, shield = correct the mistake, focus = spell, magic = finish the sentence.
+  - **Hot Potato:** 5 rounds of 60 seconds. 30, 24 or 17 seconds a question. Secret awards stay.
+  - **Minefield:** same 5x5 board and 7 mines, but each column is a kind of question (Choose, Fix, Fill in, Build, Finish).
+  - **Zombie Siege:** finish the sentence in waves 1-2, then mixed. The zombies wait while a mistake is explained.
+  - **Card Shuffle:** 5 rounds, no computer player. Star card 120, any other 30.
+  - **Order Up:** 4 minutes. An order is one sentence to build: up to 6 words = 1 dish, 7-9 = 2, 10+ = 3.
 - Everything below is about the classroom versions.
 
 ## Summary

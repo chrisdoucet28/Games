@@ -70,7 +70,17 @@ export interface TeamColor {
     sourceTopic?: string;
   }
   
+  // Set only when a student plays a classroom game alone at /play. The game then skips its start page,
+  // always plays against the computer, and checks answers itself (components/solo/SelfAnswer.tsx).
+  export interface SelfPlay {
+    level: "easy" | "medium" | "hard";
+    onAnswer: (question: QuestionData, correct: boolean) => void;
+    // `best` is the number to beat next time; left out, it is the score.
+    onFinish: (outcome: { won: boolean; headline: string; result: string; best?: { value: number; unit: string; lowerIsBetter?: boolean } | null }) => void;
+  }
+
   export interface GameProps {
+    selfPlay?: SelfPlay;
     questions: QuestionData[];
     teams: Team[];
     // `silent` skips the shared correct/wrong feedback sound — for a game whose own Tier 2 sound

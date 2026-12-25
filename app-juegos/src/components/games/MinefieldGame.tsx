@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { TeamIcon, MascotSprite } from "../shared/TeamIcon";
 import { Icon } from "../shared/Icon";
-import type { GameProps } from "../../types";
+import type { GameProps, QuestionData } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
@@ -39,6 +41,16 @@ const MINE_COUNT = 7;
 const CPU_THINK_MS = 1300;
 const CPU_JUDGE_MS = 1500;
 const CPU_SUCCESS_CHANCE = 0.65;
+// Playing alone there's no teacher to judge a spoken sentence, so each column is one kind of question the computer can mark.
+const SELF_KINDS = [
+  { label: "Choose", type: "choose correct grammar" },
+  { label: "Fix", type: "correct grammar mistakes" },
+  { label: "Fill in", type: "fill in the blank" },
+  { label: "Build", type: "rewrite sentences" },
+  { label: "Finish", type: "finish the sentence" },
+];
+const SELF_GRID: MinefieldGrid[] = [{ topic: "", instructions: "", colLabels: SELF_KINDS.map(k => k.label), rowLabels: ["1", "2", "3", "4", "5"] }];
+const SELF_CPU_SUCCESS = { easy: 0.5, medium: 0.65, hard: 0.85 };
 // How long the mine explosion banner holds the screen before anything else can happen — see
 // afterJudge below. Matches the boom animation's own setTimeout duration further down, so the
 // visual and the actual turn-lock release together.
@@ -88,8 +100,8 @@ function validateMinefieldSnapshot(raw: unknown, teamCount: number, gridCount: n
 
 const START_COLORS = lightStart("#6D28D9", "#2E1065", { muted: "#4B5563", panel: "#F5F3FF", selected: "#EDE9FE", border: "#DDD6FE" });
 
-export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
-  const grids = (Array.isArray(gridData) ? gridData : gridData ? [gridData] : []) as MinefieldGrid[];
+export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
+  const grids = selfPlay ? SELF_GRID : (Array.isArray(gridData) ? gridData : gridData ? [gridData] : []) as MinefieldGrid[];
 
   // Solo has no rival team to split mine risk with — either a CPU or a live teacher takes real
   // turns on the same shared board exactly like a second human team would. Neither one actually
@@ -132,7 +144,7 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
   const [revealed, setRevealed] = useState<Set<number>>(() => resumed ? new Set(resumed.revealed) : new Set());
   const [activeTeam, setActiveTeam] = useState(() => resumed?.activeTeam ?? 0);
   // A resumed board skips the intro and drops straight into tile selection.
-  const [phase, setPhase] = useState<"intro" | "pick" | "speaking" | "judging" | "topicComplete" | "final">(() => resumed ? "pick" : "intro");
+  const [phase, setPhase] = useState<"intro" | "pick" | "speaking" | "judging" | "topicComplete" | "final">(() => resumed || selfPlay ? "pick" : "intro");
   // No shared countdown hook (untimed, teacher-paced speaking) — this is still the "a team is
   // actively answering" moment, so it gets the same tension cue useTurnTimer sets elsewhere.
   useEffect(() => {
@@ -155,6 +167,21 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
     return () => { if (forceFinalRef) forceFinalRef.current = null; };
   }, [forceFinalRef, phase]);
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
+  const [selfQuestion, setSelfQuestion] = useState<QuestionData | null>(null);
+  const selfUsed = useRef(new Set<QuestionData>());
+  // The next unused question of that column's kind; a topic without that kind gives any other one.
+  const nextSelfQuestion = (col: number) => {
+    const free = questions.filter(q => !selfUsed.current.has(q));
+    if (free.length === 0) selfUsed.current.clear();
+    const from = free.length > 0 ? free : questions;
+    const next = from.find(q => q.type === SELF_KINDS[col].type) ?? from[0];
+    selfUsed.current.add(next);
+    return next;
+  };
+  useSelfFinish(selfPlay, phase === "final", () => {
+    const mine = gameScoreByTeam[propTeams[0].id] ?? 0, theirs = gameScoreByTeam[cpuRef.current!.id] ?? 0;
+    return { won: mine > theirs, headline: mine > theirs ? "You cleared the field!" : mine === theirs ? "A tie!" : "The computer cleared the field!", result: `You got ${mine} points. The computer got ${theirs}.` };
+  });
   const [boom, setBoom] = useState<boolean | null>(null);
   const [lastResult, setLastResult] = useState<{ correct: boolean; isMine: boolean; col: string; row: string; teamName: string } | null>(null);
   // Correct sentences / mines hit per team — the only things worth surfacing on a results screen
@@ -221,7 +248,7 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
   useEffect(() => {
     if (!isSolo || phase !== "speaking" || t?.id !== cpuRef.current?.id) return;
     const timer = setTimeout(() => {
-      afterJudgeRef.current(Math.random() < CPU_SUCCESS_CHANCE);
+      afterJudgeRef.current(Math.random() < (selfPlay ? SELF_CPU_SUCCESS[selfPlay.level] : CPU_SUCCESS_CHANCE));
     }, CPU_JUDGE_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -272,6 +299,7 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
     if (revealed.has(idx) || phase !== "pick") return;
     setSelectedTile(idx);
     setLastResult(null);
+    if (selfPlay && t.id === propTeams[0].id) setSelfQuestion(nextSelfQuestion(idx % COLS));
     setPhase("speaking");
   };
   pickTileRef.current = pickTile;
@@ -423,17 +451,17 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
   return (
     <div>
       <style>{`.mf-btn:hover:not(:disabled){filter:brightness(1.08)} .mf-btn:active:not(:disabled){transform:translate(4px,4px) !important;box-shadow:0 0 0 #1A1A2E !important}`}</style>
-      <div style={{ background: "#6D28D9", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "14px", padding: "12px 18px", marginBottom: "14px", textAlign: "center" }}>
+      {!selfPlay && <div style={{ background: "#6D28D9", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "14px", padding: "12px 18px", marginBottom: "14px", textAlign: "center" }}>
         <div style={{ color: "#DDD6FE", fontWeight: "900", fontSize: "15px", marginBottom: "4px" }}>
           {topicRotation ? `Topic ${gridIndex + 1}/${grids.length}: ` : ""}{topic}
         </div>
         <div style={{ color: "#C4B5FD", fontSize: "13px", lineHeight: 1.5 }}>{instructions}</div>
-      </div>
+      </div>}
 
       <div style={{ background: t.color.bg, border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", marginBottom: "14px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
         <span style={{ color: "white", fontWeight: "900", fontSize: "17px" }}>
           {(phase === "pick" || phase === "topicComplete") && <><TeamIcon team={t} color="white" /> {t.name} - Pick a square!</>}
-          {phase === "speaking" && <><TeamIcon team={t} color="white" /> {t.name} - Say the sentence!</>}
+          {phase === "speaking" && <><TeamIcon team={t} color="white" /> {t.name} - {selfPlay ? (isSoloOpponentTurn ? "Thinking…" : "Answer!") : "Say the sentence!"}</>}
           {phase === "judging" && "Teacher - Judge the sentence"}
         </span>
         <div style={{ background: "rgba(255,255,255,0.2)", borderRadius: "20px", padding: "4px 12px", color: "white", fontWeight: "700", fontSize: "13px" }}>
@@ -466,7 +494,7 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
         <div style={{ textAlign: "center", background: "#7F1D1D", border: "3px solid #EF4444", borderRadius: "14px", padding: "14px", marginBottom: "14px", animation: "boomPulse 0.3s ease-out" }}>
           <div style={{ fontWeight: "900", fontSize: "20px", color: "#FCA5A5" }}>BOOM! Mine hit!</div>
           <div style={{ color: "#FCA5A5", fontWeight: "700", fontSize: "14px", marginTop: "2px" }}>
-            "{lastResult.col} + {lastResult.row}..." - {lastResult.teamName} loses 110 pts
+            {!selfPlay && <>"{lastResult.col} + {lastResult.row}..." - </>}{lastResult.teamName} loses 110 pts
           </div>
         </div>
       )}
@@ -478,14 +506,17 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
           borderRadius: "12px", padding: "10px 16px", marginBottom: "12px", textAlign: "center", fontSize: "13px", fontWeight: "700",
           color: lastResult.correct && !lastResult.isMine ? "#14532D" : lastResult.isMine ? "#991B1B" : "#7C2D12"
         }}>
-          {lastResult.isMine ? `Mine! ${lastResult.teamName} loses 110 pts` : lastResult.correct ? `Great sentence! ${lastResult.teamName} gets +75 pts` : `Incorrect - ${lastResult.teamName} gets no points, square stays open`}
+          {lastResult.isMine ? `Mine! ${lastResult.teamName} loses 110 pts` : lastResult.correct ? `${selfPlay ? "Right!" : "Great sentence!"} ${lastResult.teamName} gets +75 pts` : `Incorrect - ${lastResult.teamName} gets no points, square stays open`}
         </div>
       )}
 
       {/* Boom's own banner above already says everything there is to say about this pick --
           suppressed here (and in the judging card below) so a mine hit shows ONLY that message,
           not a lingering judging card/button left over from before the hold started. */}
-      {phase === "speaking" && selData && !boom && !isSoloOpponentTurn && (
+      {selfPlay && phase === "speaking" && selectedTile !== null && selfQuestion && !boom && !isSoloOpponentTurn && (
+        <SelfAnswer key={selectedTile} question={selfQuestion} onAnswered={ok => selfPlay.onAnswer(selfQuestion, ok)} onDone={afterJudge} />
+      )}
+      {!selfPlay && phase === "speaking" && selData && !boom && !isSoloOpponentTurn && (
         <div style={{ background: "#FDE68A", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "16px", padding: "20px", marginBottom: "14px", textAlign: "center" }}>
           <div style={{ fontSize: "13px", fontWeight: "700", color: "#92400E", marginBottom: "10px", textTransform: "uppercase", letterSpacing: "0.05em" }}>
             {t.name} - Combine these and complete the sentence:
@@ -525,21 +556,21 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
         </div>
       )}
 
-      <div style={{ position: "relative", marginBottom: "8px" }}>
+      <div style={{ position: "relative", marginBottom: "8px", display: selfPlay && phase === "speaking" && !boom && !isSoloOpponentTurn ? "none" : undefined }}>
         <div ref={gridScrollRef} style={{ overflowX: "auto" }}>
-        <table style={{ borderCollapse: "separate", borderSpacing: `${GAP}px`, margin: "0 auto" }}>
+        <table style={{ borderCollapse: "separate", borderSpacing: `${GAP}px`, margin: "0 auto", ...(selfPlay ? { tableLayout: "fixed", width: "100%", maxWidth: 620 } : {}) }}>
           <thead>
             <tr>
-              <th style={{ width: "110px" }}></th>
+              <th style={{ width: selfPlay ? "24px" : "110px" }}></th>
               {colLabels.map((label: string, ci: number) => (
-                <th key={ci} style={{ background: "linear-gradient(135deg,#4C1D95,#7C3AED)", color: "white", fontWeight: "800", fontSize: "11px", padding: "8px 6px", borderRadius: "10px", textAlign: "center", lineHeight: 1.35, width: "90px", maxWidth: "90px", wordBreak: "break-word", whiteSpace: "normal" }}>{label}</th>
+                <th key={ci} style={{ background: "linear-gradient(135deg,#4C1D95,#7C3AED)", color: "white", fontWeight: "800", fontSize: selfPlay ? "13px" : "11px", padding: selfPlay ? "8px 2px" : "8px 6px", borderRadius: "10px", textAlign: "center", lineHeight: 1.35, width: selfPlay ? undefined : "90px", maxWidth: "90px", wordBreak: "break-word", whiteSpace: "normal" }}>{label}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rowLabels.map((rowLabel: string, ri: number) => (
               <tr key={ri}>
-                <td style={{ background: "linear-gradient(135deg,#0E7490,#0891B2)", color: "white", fontWeight: "800", fontSize: "11px", padding: "8px 10px", borderRadius: "10px", textAlign: "center", lineHeight: 1.35, wordBreak: "break-word", whiteSpace: "normal" }}>{rowLabel}</td>
+                <td style={{ background: "linear-gradient(135deg,#0E7490,#0891B2)", color: "white", fontWeight: "800", fontSize: selfPlay ? "14px" : "11px", padding: selfPlay ? 0 : "8px 10px", borderRadius: "10px", textAlign: "center", lineHeight: 1.35, wordBreak: "break-word", whiteSpace: "normal" }}>{rowLabel}</td>
                 {colLabels.map((_: string, ci: number) => {
                   const idx = ri * COLS + ci;
                   const isRev = revealed.has(idx);
@@ -566,7 +597,7 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
 
                   return (
                     <td key={ci} style={{ padding: 0 }}>
-                      <button onClick={() => pickTile(idx)} disabled={disabled} style={{ width: "90px", height: `${TILE_H}px`, border: "none", borderRadius: "12px", fontSize: isRev ? 18 : 13, fontWeight: "900", cursor, transition: "all 0.15s", transform: isSel ? "scale(1.1)" : (phase !== "pick" && !isRev) ? "scale(0.95)" : "scale(1)", background: bg, color: "white", boxShadow: isSel ? "0 0 18px #FCD34D90" : isRev ? (isMine ? "0 2px 8px #EF444460" : "0 2px 8px #22C55E60") : "0 2px 6px rgba(99,102,241,0.35)", opacity: (phase !== "pick" && !isRev && !isSel) ? 0.6 : 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <button onClick={() => pickTile(idx)} disabled={disabled} style={{ width: selfPlay ? "100%" : "90px", height: `${TILE_H}px`, border: "none", borderRadius: "12px", fontSize: isRev ? 18 : 13, fontWeight: "900", cursor, transition: "all 0.15s", transform: isSel ? "scale(1.1)" : (phase !== "pick" && !isRev) ? "scale(0.95)" : "scale(1)", background: bg, color: "white", boxShadow: isSel ? "0 0 18px #FCD34D90" : isRev ? (isMine ? "0 2px 8px #EF444460" : "0 2px 8px #22C55E60") : "0 2px 6px rgba(99,102,241,0.35)", opacity: (phase !== "pick" && !isRev && !isSel) ? 0.6 : 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
                         {label}
                       </button>
                     </td>
@@ -584,7 +615,7 @@ export function MinefieldGame({ gridData, teams: propTeams, onUpdateScore, onEnd
         )}
       </div>
       <div style={{ textAlign: "center", fontSize: "12px", color: "#9CA3AF", fontWeight: "600", marginTop: "6px" }}>
-        {minesLeft} mine{minesLeft === 1 ? "" : "s"} still hidden - click a square, say the sentence, then the teacher judges
+        {minesLeft} mine{minesLeft === 1 ? "" : "s"} still hidden{!selfPlay && " - click a square, say the sentence, then the teacher judges"}
       </div>
       <style>{`@keyframes boomPulse { 0% { transform: scale(0.92); opacity: 0.6; } 60% { transform: scale(1.04); } 100% { transform: scale(1); opacity: 1; } }`}</style>
     </div>

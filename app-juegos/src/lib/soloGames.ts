@@ -1,16 +1,22 @@
 import { getPracticeQuestions, type PracticeItem } from "./practiceContent";
+import { getSoloPool, type SoloPoolGame } from "./soloTasks";
+import type { QuestionData } from "../types";
 import type { IconName } from "../components/shared/Icon";
 
-// Solo games: small versions of the classroom games that one student plays alone at /play. Nobody is
-// there to judge an answer, so they only use questions the computer can check for certain:
-// multiple choice, right-or-wrong sentences, and rebuilding a corrected sentence from its own words.
-export type SoloGameId = "whack" | "auction" | "racetrack";
+// Solo games: the classroom games, played by one student alone at /play. Nobody is there to judge an
+// answer, so they only use questions the computer can check for certain (see lib/soloTasks.ts).
+// Word Whack, Sentence Auction and Race Track have their own solo component; the others run the real
+// classroom component through components/solo/SoloClassroom.tsx.
+export type SoloGameId = "whack" | "auction" | "racetrack" | SoloPoolGame;
 export type SoloLevel = "easy" | "medium" | "hard";
 
 export type McqItem = Extract<PracticeItem, { kind: "mcq" }>;
 export type SentenceItem = Extract<PracticeItem, { kind: "auction" }>;
 export type FixItem = Extract<PracticeItem, { kind: "reveal" }>;
-export type SoloQuestions = { mcq: McqItem[]; sentences: SentenceItem[]; fixes: FixItem[] };
+// `pool` is for the games that run the classroom component, the other three lists for the rest.
+export type SoloQuestions = { mcq: McqItem[]; sentences: SentenceItem[]; fixes: FixItem[]; pool: QuestionData[]; enough: boolean };
+const OWN_COMPONENT = ["whack", "auction", "racetrack"];
+const MIN_POOL = 10;
 
 export type SoloAnswer = { item: PracticeItem; correct: boolean };
 export type SoloOutcome = {
@@ -62,6 +68,105 @@ export const SOLO_GAMES: {
     levelQuestion: "How hard is the race?",
     levels: [{ id: "easy", title: "Easy", body: "No clock, slow rivals." }, { id: "medium", title: "Medium", body: "A clock on each question." }, { id: "hard", title: "Hard", body: "Less time, fast rivals." }],
   },
+  {
+    id: "battleship", name: "Battleship", icon: "anchor", blurb: "Correct mistakes to sink the computer's ships.", minutes: "8 min",
+    accent: "#93C5FD", muted: "#DBEAFE", bg: "radial-gradient(ellipse at 50% -10%,#1E40AF 0%,#0C1B3A 45%,#020617 100%)",
+    steps: [
+      { title: "Aim", body: "Tap a square on the computer's sea." },
+      { title: "Answer", body: "Correct the mistake. A right answer scores double when you hit a ship." },
+      { title: "Sink", body: "Find all 5 ships before the computer finds yours." },
+    ],
+    levelQuestion: "How good is the computer?",
+    levels: [{ id: "easy", title: "Easy", body: "It fires anywhere." }, { id: "medium", title: "Medium", body: "It sometimes finds a ship." }, { id: "hard", title: "Hard", body: "It finds ships often." }],
+  },
+  {
+    id: "vault", name: "Vault Heist", icon: "safe", blurb: "Build sentences to open five locks first.", minutes: "5 min",
+    accent: "#E8C766", muted: "#E8DDC4", bg: "radial-gradient(circle at 30% 0%,#292116 0%,#0F0B05 55%,#050302 100%)",
+    steps: [
+      { title: "Look", body: "The lock tells you what kind of sentence it needs." },
+      { title: "Build", body: "Put the words in order. Right: a lock opens and you go again." },
+      { title: "Careful", body: "A wrong answer closes your last lock. Open all 5 first to win." },
+    ],
+    levelQuestion: "How hard is the heist?",
+    levels: [{ id: "easy", title: "Easy", body: "Lots of time." }, { id: "medium", title: "Medium", body: "Less time." }, { id: "hard", title: "Hard", body: "Not much time, clever computer." }],
+  },
+  {
+    id: "hill", name: "King of the Hill", icon: "crown", blurb: "Fill in the blank to take hills and keep them.", minutes: "7 min",
+    accent: "#FCD34D", muted: "#FDE68A", bg: "radial-gradient(ellipse at 50% -10%,#DB2777 0%,#831843 45%,#1F0A1F 100%)",
+    steps: [
+      { title: "Choose", body: "Pick a hill. The big ones are worth more points." },
+      { title: "Spell", body: "Tap the letters to fill in the blank. Right: the hill is yours." },
+      { title: "Defend", body: "Take a hill from the computer in a race against the clock." },
+    ],
+    levelQuestion: "How hard is the computer?",
+    levels: [{ id: "easy", title: "Easy", body: "It attacks less." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "It attacks a lot. Less time." }],
+  },
+  {
+    id: "castle", name: "Castle Defense", icon: "castle", blurb: "Attack, defend and cast magic. Last castle standing wins.", minutes: "8 min",
+    accent: "#6EE7B7", muted: "#D1FAE5", bg: "radial-gradient(circle at 30% 0%,#1E3A2F 0%,#0B0B1F 55%,#050510 100%)",
+    steps: [
+      { title: "Choose", body: "Attack, cast magic, raise a shield or focus." },
+      { title: "Answer", body: "Every move has its own kind of question." },
+      { title: "Act", body: "Right: your move works. Wrong: your turn ends." },
+    ],
+    levelQuestion: "How strong is the computer?",
+    levels: [{ id: "easy", title: "Easy", body: "It misses a lot." }, { id: "medium", title: "Medium", body: "It misses sometimes." }, { id: "hard", title: "Hard", body: "It almost never misses." }],
+  },
+  {
+    id: "hotpotato", name: "Hot Potato", icon: "potato", blurb: "Quick questions! Pass the potato before it explodes.", minutes: "7 min",
+    accent: "#FED7AA", muted: "#FFEDD5", bg: "linear-gradient(160deg,#9A3412 0%,#7C2D12 60%,#431407 100%)",
+    steps: [
+      { title: "Answer", body: "You have the potato? Answer fast." },
+      { title: "Pass", body: "Right: the computer gets it. Wrong or too slow: you keep it." },
+      { title: "Boom", body: "Don't be holding it when the round ends!" },
+    ],
+    levelQuestion: "How fast is the game?",
+    levels: [{ id: "easy", title: "Easy", body: "More time to answer." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Less time, fast computer." }],
+  },
+  {
+    id: "minefield", name: "Minefield", icon: "mine", blurb: "Pick a tile, do the challenge, watch out for mines.", minutes: "7 min",
+    accent: "#BBF7D0", muted: "#D1FAE5", bg: "linear-gradient(160deg,#365314 0%,#1A2E05 100%)",
+    steps: [
+      { title: "Pick", body: "The top of the board tells you what kind of challenge it is." },
+      { title: "Answer", body: "Right: the tile is safe and you get points." },
+      { title: "Boom", body: "7 tiles hide a mine. Nobody knows where!" },
+    ],
+    levelQuestion: "How good is the computer?",
+    levels: [{ id: "easy", title: "Easy", body: "It makes mistakes." }, { id: "medium", title: "Medium", body: "Usually right." }, { id: "hard", title: "Hard", body: "Almost always right." }],
+  },
+  {
+    id: "zombie", name: "Zombie Siege", icon: "skull", blurb: "Make sentences to stop the zombies.", minutes: "5 min",
+    accent: "#BEF264", muted: "#ECFCCB", bg: "radial-gradient(circle at 50% 0%,#1A2E1A 0%,#0D1A0D 55%,#050805 100%)",
+    steps: [
+      { title: "Read", body: "The zombies are coming. You get a sentence to finish." },
+      { title: "Build", body: "Put the words in order to push them back." },
+      { title: "Survive", body: "Stay alive for as many waves as you can." },
+    ],
+    levelQuestion: "How fast are the zombies?",
+    levels: [{ id: "easy", title: "Easy", body: "Slow." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Fast." }],
+  },
+  {
+    id: "cards", name: "Card Shuffle", icon: "cardTilt", blurb: "Follow the star card, then do its challenge.", minutes: "4 min",
+    accent: "#FDE047", muted: "#FEE2E2", bg: "radial-gradient(ellipse at 50% -10%,#DC2626 0%,#7F1D1D 48%,#2A0505 100%)",
+    steps: [
+      { title: "Watch", body: "One card has a star. Watch it while the cards move." },
+      { title: "Pick", body: "Tap the card you think has the star." },
+      { title: "Answer", body: "Do the challenge on the card. The star card is worth more." },
+    ],
+    levelQuestion: "How fast do the cards move?",
+    levels: [{ id: "easy", title: "Easy", body: "Slow." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Fast." }],
+  },
+  {
+    id: "orderup", name: "Order Up", icon: "plate", blurb: "Customers are waiting! Build their sentences.", minutes: "4 min",
+    accent: "#FBCFE8", muted: "#FCE7F3", bg: "linear-gradient(160deg,#9D174D 0%,#500724 100%)",
+    steps: [
+      { title: "Take it", body: "Tap an order to start it." },
+      { title: "Cook", body: "Put the words in order to make the sentence." },
+      { title: "Serve", body: "Serve it before the customer leaves. Longer sentences are worth more." },
+    ],
+    levelQuestion: "How patient are the customers?",
+    levels: [{ id: "easy", title: "Easy", body: "Very patient." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "In a hurry." }],
+  },
 ];
 
 export const soloGame = (id: string | null) => SOLO_GAMES.find(g => g.id === id) ?? null;
@@ -82,13 +187,15 @@ function isBuildable(item: PracticeItem): item is FixItem {
   return !/[()/|→\n]|\bor\b|—/.test(answer) && n >= 3 && n <= 12;
 }
 
-export async function getSoloQuestions(topicIds: string[]): Promise<SoloQuestions> {
+export async function getSoloQuestions(game: SoloGameId, topicIds: string[]): Promise<SoloQuestions> {
+  if (!OWN_COMPONENT.includes(game)) {
+    const pool = await getSoloPool(game as SoloPoolGame, topicIds);
+    return { mcq: [], sentences: [], fixes: [], pool, enough: pool.length >= MIN_POOL };
+  }
   const all = await getPracticeQuestions(topicIds);
-  return {
-    mcq: all.filter((i): i is McqItem => i.kind === "mcq"),
-    sentences: all.filter((i): i is SentenceItem => i.kind === "auction"),
-    fixes: all.filter(isBuildable),
-  };
+  const mcq = all.filter((i): i is McqItem => i.kind === "mcq");
+  const sentences = all.filter((i): i is SentenceItem => i.kind === "auction");
+  return { mcq, sentences, fixes: all.filter(isBuildable), pool: [], enough: mcq.length > 0 && sentences.length > 0 };
 }
 
 export function shuffled<T>(items: T[]): T[] {

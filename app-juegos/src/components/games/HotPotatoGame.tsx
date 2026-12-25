@@ -6,6 +6,8 @@ import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { makeSoloCpuTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { playSound } from "../../lib/sounds";
@@ -17,6 +19,10 @@ const GM = GAME_MODES.find(g => g.id === "hotpotato")!;
 
 const TURN_SECONDS_OPTIONS = [15, 20, 25, 30];
 const ROUND_SECONDS_MULT = 4;
+// Playing alone: longer to answer (tapping is slower than speaking), but a computer that doesn't keep you waiting.
+const SELF_TURN_SECONDS = { easy: 30, medium: 24, hard: 17 };
+const SELF_ROUND_SECONDS = 60;
+const SELF_CPU_SECONDS = 9;
 const TOTAL_ROUNDS = 5;
 // When a round ends, every team EXCEPT the one holding the potato gets that round's points, and
 // they grow each round. Nobody loses points: the old version (start with 150, lose 45) meant a team
@@ -136,7 +142,7 @@ function validateHotPotatoSnapshot(raw: unknown, teamCount: number): HotPotatoSn
 
 const START_COLORS = lightStart("#9A3412", "#431407", { panel: "rgba(255,255,255,0.88)", title: "#431407" });
 
-export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEnd, level, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
+export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEnd, level, forceFinalRef, serializeStateRef, initialGameState, selfPlay }: GameProps) {
   // Solo play makes the CPU a real second holder — a genuine participant in the pass cycle, not
   // a passive prop. It can't actually answer a real question, so it just holds the potato for a
   // randomized, realistic stretch before passing it back (see the effect below).
@@ -184,12 +190,12 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
     award?.winners.forEach(w => updateScore(w.team.id, award.points, { silent: true }));
   };
 
-  const [turnSeconds, setTurnSeconds] = useState(resumed?.turnSeconds ?? TURN_SECONDS_OPTIONS[0]);
-  const [cpuDifficulty, setCpuDifficulty] = useState<Difficulty>(() => resumed?.cpuDifficulty ?? "medium");
+  const [turnSeconds, setTurnSeconds] = useState(resumed?.turnSeconds ?? (selfPlay ? SELF_TURN_SECONDS[selfPlay.level] : TURN_SECONDS_OPTIONS[0]));
+  const [cpuDifficulty, setCpuDifficulty] = useState<Difficulty>(() => resumed?.cpuDifficulty ?? selfPlay?.level ?? "medium");
   const Q_SECONDS = turnSeconds;
-  const ROUND_SECONDS = turnSeconds * ROUND_SECONDS_MULT;
+  const ROUND_SECONDS = selfPlay ? SELF_ROUND_SECONDS : turnSeconds * ROUND_SECONDS_MULT;
 
-  const [phase, setPhase] = useState<"intro" | "play" | "exploding" | "roundend" | "awards" | "gameover">(resumed ? (resumed.finished ? "awards" : "play") : "intro");
+  const [phase, setPhase] = useState<"intro" | "play" | "exploding" | "roundend" | "awards" | "gameover">(resumed ? (resumed.finished ? "awards" : "play") : selfPlay ? "play" : "intro");
   const goToEnd = () => setPhase(awardsGivenRef.current < getAwards().length ? "awards" : "gameover");
   // Reuses Word Whack's own tracks (see GAME_OVERRIDES in lib/music.ts) — same frantic, silly
   // carnival energy, not a distinct Suno pair of its own.
@@ -283,7 +289,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   useEffect(() => {
     if (!isSolo || phase !== "play" || teams[holderIdx]?.id !== cpuRef.current?.id) return;
     const t = CPU_HOLD_FRACTION_BY_DIFFICULTY[cpuDifficulty];
-    const qSecMs = Q_SECONDS * 1000;
+    const qSecMs = (selfPlay ? SELF_CPU_SECONDS : Q_SECONDS) * 1000;
     const rawHoldMs = Math.random() < t.stumbleChance
       ? qSecMs * (t.stumbleMin + Math.random() * (t.stumbleMax - t.stumbleMin))
       : qSecMs * (t.min + Math.random() * (t.max - t.min));
@@ -408,7 +414,8 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   const CIRCLE_R = 88, CX = 128, CY = 128, SVG_SIZE = 256;
   const n = teams.length;
   const teamPos = teams.map((_, i) => {
-    const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    // Side by side when playing alone, so the question fits under them on a phone.
+    const a = (selfPlay ? -Math.PI : -Math.PI / 2) + (2 * Math.PI * i) / n;
     return { x: CX + CIRCLE_R * Math.cos(a), y: CY + CIRCLE_R * Math.sin(a) };
   });
   const potatoX = passing ? teamPos[(holderIdx + 1) % n].x : teamPos[holderIdx].x;
@@ -428,6 +435,15 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   const q = questions[qi % Math.max(questions.length, 1)];
 
   const [showQPreview, setShowQPreview] = useState(false);
+  const selfTimeUp = !!selfPlay && phase === "play" && !cpuIsHolding && !passing && showAnswer && qTimeLeft <= 0;
+  useEffect(() => {
+    if (selfTimeUp && q) selfPlay?.onAnswer(q, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selfTimeUp]);
+  useSelfFinish(selfPlay, phase === "gameover", () => {
+    const mine = statsRef.current[propTeams[0].id].earned, theirs = statsRef.current[cpuRef.current!.id].earned;
+    return { won: mine > theirs, headline: mine > theirs ? "You won the game!" : mine === theirs ? "A tie!" : "Too hot! The computer won.", result: `You got ${mine} points. The computer got ${theirs}.` };
+  });
 
   const arenaStyle: React.CSSProperties = {
     margin: "-20px", padding: "20px", borderRadius: "20px", position: "relative", overflow: "hidden",
@@ -666,9 +682,9 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           </div>
         </div>
 
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: "26px", marginTop: "56px", position: "relative" }}>
-          <svg width={SVG_SIZE} height={SVG_SIZE} style={{ overflow: "visible" }}>
-            <circle cx={CX} cy={CY} r={CIRCLE_R} fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2" strokeDasharray="6 4" />
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: selfPlay ? "10px" : "26px", marginTop: selfPlay ? "0" : "56px", position: "relative" }}>
+          <svg width={SVG_SIZE} height={selfPlay ? 146 : SVG_SIZE} viewBox={selfPlay ? `0 ${CY - 88} ${SVG_SIZE} 146` : undefined} style={{ overflow: "visible" }}>
+            <circle cx={CX} cy={CY} r={selfPlay ? 0 : CIRCLE_R} fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth="2" strokeDasharray="6 4" />
             {teams.map((_, i) => {
               const from = teamPos[i], to = teamPos[(i + 1) % n];
               const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2;
@@ -734,7 +750,31 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
           </svg>
         </div>
 
-        <div style={{ background: "white", border: "2px solid #FED7AA", borderRadius: "16px", padding: "18px", marginBottom: "14px", boxShadow: "0 6px 20px rgba(124,45,18,0.15)" }}>
+        {selfPlay && (isExploding || passing || cpuIsHolding ? (
+          <div style={{ textAlign: "center", color: "white", fontWeight: 900, fontSize: 18, minHeight: 60, textShadow: "0 2px 6px rgba(124,45,18,0.6)" }}>
+            {isExploding ? "BOOM!" : passing ? "Pass it!" : <><Icon name="robot" size={20} style={{ animation: "cpuThinkPulse 1.1s ease-in-out infinite" }} /> {holder.name} has the potato. Get ready!</>}
+          </div>
+        ) : (
+          <>
+            {!showAnswer && (
+              <div style={{ background: "#1A1A2E", borderRadius: 999, padding: 3, marginBottom: 10 }} role="timer" aria-label={`${qTimeLeft} seconds`}>
+                <div style={{ width: `${Math.max(qTimePct, 12)}%`, background: qColor, borderRadius: 999, color: "white", fontWeight: 900, fontSize: 14, textAlign: "right", padding: "1px 10px", boxSizing: "border-box", transition: "width 1s linear" }}>{qTimeLeft}</div>
+              </div>
+            )}
+            {selfTimeUp ? (
+              <div style={{ background: "white", border: "4px solid #1A1A2E", borderRadius: 20, padding: 16, textAlign: "center", color: "#1A1A2E" }}>
+                <div style={{ fontWeight: 900, fontSize: 20, color: "#B91C1C" }}><Icon name="hourglass" size={18} /> Time's up! You keep the potato.</div>
+                <div style={{ fontWeight: 800, margin: "10px 0 4px" }}>{q?.prompt}</div>
+                <div style={{ fontWeight: 900, fontSize: 18, color: "#15803D", marginBottom: 14 }}>{q?.answer}</div>
+                <button onClick={confirmKeep} className="hp-btn" style={{ width: "100%", background: "#FCD34D", color: "#150F00", border: "3px solid #1A1A2E", borderRadius: 12, padding: 13, fontSize: 17, fontWeight: 900, fontFamily: "inherit", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}>Go on <Icon name="next" size={14} /></button>
+              </div>
+            ) : (
+              <SelfAnswer key={`${round}-${qi}`} question={q} quick onAnswered={ok => { selfPlay.onAnswer(q, ok); revealAnswer(); }} onDone={ok => { if (ok) confirmPass(); else confirmKeep(); }} />
+            )}
+          </>
+        ))}
+
+        {!selfPlay && <div style={{ background: "white", border: "2px solid #FED7AA", borderRadius: "16px", padding: "18px", marginBottom: "14px", boxShadow: "0 6px 20px rgba(124,45,18,0.15)" }}>
           {!showAnswer && (
             <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "14px" }}>
               <div style={{ position: "relative", width: "48px", height: "48px", flexShrink: 0 }}>
@@ -776,9 +816,9 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
               <div style={{ fontWeight: "800", color: "#0C4A6E", fontSize: "16px" }}>{q?.answer}</div>
             </div>
           )}
-        </div>
+        </div>}
 
-        {!showAnswer ? (
+        {selfPlay ? null : !showAnswer ? (
           <button onClick={revealAnswer} className="hp-btn" style={{ width: "100%", background: "white", color: "#4338CA", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "13px", fontSize: "15px", fontWeight: "800", cursor: "pointer", boxShadow: "3px 3px 0 #1A1A2E" }}>
             <Icon name="eye" size={14} /> Reveal answer early
           </button>

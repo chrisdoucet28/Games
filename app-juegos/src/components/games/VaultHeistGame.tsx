@@ -12,6 +12,8 @@ import { TOPIC_OPTIONS } from "../../data/topicOptions";
 import { makeSoloCpuTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
@@ -41,6 +43,8 @@ const LOCK_COUNT = 5;
 // 25s was the only speed on offer, and felt too tight as a default — kept as the "hard" option,
 // with easy/medium giving slower-writing teams more room. Chosen on the intro screen before rolling.
 const TURN_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 40, medium: 30, hard: 25 };
+// Tapping words into order takes longer than writing on a mini whiteboard.
+const SELF_SECONDS: Record<Difficulty, number> = { easy: 75, medium: 55, hard: 40 };
 const REVEAL_MS = 3000;
 // Each lock is worth more than the one before. A lock pays only the FIRST time a team opens it, so
 // losing a lock and opening it again can't earn the same points twice.
@@ -207,7 +211,7 @@ function LockRow({ cracked, total, justChanged }: { cracked: number; total: numb
 
 const START_COLORS = darkStart("#E8C766", "#E8DDC4");
 
-export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
+export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, selfPlay }: GameProps) {
   // Solo play makes the CPU a real dice-rolled turn participant — "just another team, but it's
   // a CPU" — cracking its own vault on its own turn in the same rolled order. The one thing it
   // can't do is answer a real question, so its own turn auto-resolves via a cpuDifficulty-tuned
@@ -278,12 +282,12 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
 
   // A resumed vault skips the intro/roll screens entirely and drops straight into "reveal" for
   // whichever team was up — bootstrapped once below, after finishOrderRef is seeded.
-  const [phase, setPhase] = useState<Phase>(() => resumed ? (resumed.finished ? "awards" : "reveal") : "intro");
+  const [phase, setPhase] = useState<Phase>(() => resumed ? (resumed.finished ? "awards" : "reveal") : selfPlay ? "rolling" : "intro");
   const goToEnd = () => setPhase(awardsGivenRef.current < getAwards().length ? "awards" : "gameover");
-  const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? "medium");
+  const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? selfPlay?.level ?? "medium");
   // Solo-only dial, independent of `difficulty` above: how accurate the CPU is, not how much time
   // anyone gets. Unused whenever a real second team is playing instead of a CPU.
-  const [cpuDifficulty, setCpuDifficulty] = useState<Difficulty>(() => resumed?.cpuDifficulty ?? "medium");
+  const [cpuDifficulty, setCpuDifficulty] = useState<Difficulty>(() => resumed?.cpuDifficulty ?? selfPlay?.level ?? "medium");
   const [currentCategory, setCurrentCategory] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<QuestionData | null>(null);
   // Bumped once per beginReveal call so the vault-door swing below can key off it and replay its
@@ -333,6 +337,14 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   }, []);
 
   const activeTeam = teams[turnOrder[orderPos]];
+  const myTurn = activeTeam.id === propTeams[0].id;
+  useSelfFinish(selfPlay, phase === "gameover", () => {
+    const won = finishOrderRef.current[0] === propTeams[0].id;
+    const locks = vaultLocks[propTeams[0].id] ?? 0;
+    return won
+      ? { won, headline: "You cracked the vault!", result: `You opened all ${LOCK_COUNT} locks first and got ${statsRef.current[propTeams[0].id].earned} points.` }
+      : { won, headline: "The computer was faster!", result: `You opened ${locks} of ${LOCK_COUNT} locks and got ${statsRef.current[propTeams[0].id].earned} points.` };
+  });
 
   // Many topics end up with an uneven mix of category pool sizes (some grammar points only
   // support one or two distinct transform tags). Picking uniformly at random over categories
@@ -511,7 +523,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     }
   }, [phase, runOrderRoll, teams]);
 
-  const turnSeconds = TURN_SECONDS_BY_DIFFICULTY[difficulty];
+  const turnSeconds = (selfPlay ? SELF_SECONDS : TURN_SECONDS_BY_DIFFICULTY)[difficulty];
 
   // Time running out used to just call advanceTurn() directly — the team never saw what they were
   // supposed to write, the card just vanished into the next team's reveal. Now it resolves like a
@@ -523,6 +535,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   };
   const handleTimeout = () => {
     if (!currentCategory) { advanceTurn(); return; }
+    if (selfPlay && myTurn && currentQuestion) selfPlay.onAnswer(currentQuestion, false);
     countMiss();
     setShowAns(true);
     setLastOutcome({ correct: false, timedOut: true, category: currentCategory, locksNow: vaultLocks[activeTeam.id] ?? 0 });
@@ -566,7 +579,8 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
       updateScore(activeTeam.id, bonus, { silent: true });
       if (rank === 1) setConfettiActive(true);
       showWin(activeTeam.name, activeTeam.color.bg, rank, bonus);
-      if (finishOrderRef.current.length >= teams.length) {
+      // Alone, nobody wants to watch the computer finish, so the first open vault ends the game.
+      if (selfPlay || finishOrderRef.current.length >= teams.length) {
         // Only if nobody pressed End Game first, which already moved on from the result screen.
         setTimeout(() => setPhase(p => (p !== "result" ? p : awardsGivenRef.current < getAwards().length ? "awards" : "gameover")), GAMEOVER_DELAY_MS);
       }
@@ -606,7 +620,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   // keepGoing/advanceTurn a human clicking "Keep Going!"/"Next Team" would trigger.
   useEffect(() => {
     if (!isSolo || phase !== "result" || activeTeam.id !== cpuRef.current?.id || !lastOutcome) return;
-    if (finishOrderRef.current.length >= teams.length) return; // gameover already scheduled elsewhere
+    if (finishOrderRef.current.length >= (selfPlay ? 1 : teams.length)) return; // gameover already scheduled elsewhere
     const justFinished = lastOutcome.correct && lastOutcome.locksNow >= LOCK_COUNT;
     const timer = setTimeout(() => {
       if (lastOutcome.correct && !justFinished) keepGoing(); else advanceTurn();
@@ -936,8 +950,11 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
                 </div>
               </div>
             )}
-            <QuestionCard question={currentQuestion} showAnswer={showAns} onReveal={handleReveal} gameId="vault" />
-            {currentQuestion && (showAns || currentQuestion?.type === "speaking task") && (
+            {selfPlay ? (myTurn && currentQuestion
+              ? <SelfAnswer key={revealNonce} question={currentQuestion} onAnswered={ok => { handleReveal(); selfPlay.onAnswer(currentQuestion, ok); }} onDone={ok => { if (ok) handleCorrect(); else handleWrong(); }} />
+              : <div style={{ textAlign: "center", fontWeight: 800, color: "#E8D8AE", padding: "18px 0" }}><Icon name="robot" size={30} /><br />{activeTeam.name} is working on the lock…</div>
+            ) : <QuestionCard question={currentQuestion} showAnswer={showAns} onReveal={handleReveal} gameId="vault" />}
+            {!selfPlay && currentQuestion && (showAns || currentQuestion?.type === "speaking task") && (
               <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
                 <button onClick={handleCorrect} className="vault-next-btn" style={{ background: "#22C55E", color: "white", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer" }}><Icon name="check" size={15} /> Correct — Crack it!</button>
                 <button onClick={handleWrong} className="vault-next-btn" style={{ background: "#EF4444", color: "white", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer" }}><Icon name="close" size={13} /> Wrong</button>
@@ -948,7 +965,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
 
         {phase === "result" && lastOutcome && (() => {
           const justFinished = lastOutcome.correct && lastOutcome.locksNow >= LOCK_COUNT;
-          const allFinished = finishOrderRef.current.length >= teams.length;
+          const allFinished = finishOrderRef.current.length >= (selfPlay ? 1 : teams.length);
           return (
             <div style={{ marginTop: "4px", textAlign: "center" }}>
               {lastOutcome.timedOut ? (
@@ -968,7 +985,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
                 <div style={{ background: "rgba(120,53,15,0.35)", border: "2px solid #D4AF37", borderRadius: "14px", padding: "14px", marginBottom: "10px", backdropFilter: "blur(4px)" }}>
                   <div style={{ fontWeight: "900", fontSize: "17px", color: "#FCD34D", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><Icon name="unlocked" size={16} /> {activeTeam.name} cracked lock {lastOutcome.locksNow}/{LOCK_COUNT}!</div>
                   <div style={{ color: "#E8D8AE", fontWeight: "700", fontSize: "13px", marginTop: "4px" }}>
-                    {lastOutcome.points ? `+${lastOutcome.points} points! ` : "Open again! "}{justFinished ? "The vault is open!" : "Same team, next lock."}
+                    {lastOutcome.points ? `+${lastOutcome.points} points! ` : "Open again! "}{justFinished ? "The vault is open!" : selfPlay ? "Next lock." : "Same team, next lock."}
                   </div>
                 </div>
               ) : (
@@ -977,11 +994,11 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
                   <div style={{ color: "#FCA5A5", fontWeight: "700", fontSize: "13px", marginTop: "4px" }}>Now at {lastOutcome.locksNow}/{LOCK_COUNT} locks — turn passes.</div>
                 </div>
               )}
-              {!allFinished && (
+              {!allFinished && (!selfPlay || myTurn) && (
                 lastOutcome.correct && !justFinished ? (
                   <button onClick={keepGoing} className="vault-next-btn" style={{ background: "#D4AF37", color: "#1F1608", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="unlocked" size={15} /> Keep Going!</button>
                 ) : (
-                  <button onClick={advanceTurn} className="vault-next-btn" style={{ background: "#6366F1", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="next" size={15} /> Next Team</button>
+                  <button onClick={advanceTurn} className="vault-next-btn" style={{ background: "#6366F1", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="next" size={15} /> {selfPlay ? "Go on" : "Next Team"}</button>
                 )
               )}
             </div>

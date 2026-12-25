@@ -13,6 +13,8 @@ import { setMusicGame, stopMusic } from "../../lib/music";
 import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
+import { SelfAnswer } from "../solo/SelfAnswer";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 
 const GM = GAME_MODES.find(g => g.id === "battleship")!;
@@ -25,6 +27,8 @@ const CPU_FIRE_MS = 900;
 // ship — a wrong answer always goes wide regardless of what's actually at that coordinate, so a
 // low value here reads as the CPU "missing ships it should've hit." Kept high so that rarely happens.
 const CPU_HIT_CHANCE = 0.9;
+// Playing alone: how often the computer already knows where a ship is, by level.
+const SELF_CPU_AIM = { easy: 0, medium: 0.12, hard: 0.3 };
 
 type ColDef = { letter: string; label: string };
 
@@ -189,7 +193,7 @@ function validateBattleshipSnapshot(raw: unknown, teamIds: (string | number)[], 
 
 const START_COLORS = darkStart("#93C5FD", "#DBEAFE");
 
-export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState }: GameProps) {
+export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, selfPlay }: GameProps) {
   const TURN_SECONDS = 25;
   const gameTitle = "Battleship";
 
@@ -229,7 +233,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
     else { onUpdateScore(id, delta, opts); }
   };
 
-  const boardSize = resumed?.boardSize ?? boardSizeFor(teamCount);
+  const boardSize = resumed?.boardSize ?? (selfPlay ? 4 : boardSizeFor(teamCount));
   const COLS = useMemo(() => BATTLESHIP_COLS.slice(0, boardSize), [boardSize]);
   const ROWS = COLS.map((_, i) => i + 1);
 
@@ -243,10 +247,12 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
   // A resumed battle skips the intro screen and drops straight into target/coordinate selection
   // for whichever team was up, same as a fresh turn handoff would.
   const [phase, setPhase] = useState<"intro" | "pick-target" | "pick-coord" | "answer" | "gameover">(() => {
+    if (selfPlay) return "pick-coord";
     if (!resumed) return "intro";
     return teams.length === 2 ? "pick-coord" : "pick-target";
   });
   const [targetTeamId, setTargetTeamId] = useState<string | number | null>(() => {
+    if (selfPlay) return cpuRef.current!.id;
     if (!resumed || teams.length !== 2) return null;
     const activeId = teams[resumed.activeTeamIdx].id;
     return teams.find(t => t.id !== activeId)?.id ?? null;
@@ -267,6 +273,17 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
 
   const activeTeam = teams[activeTeamIdx];
   const currentQ = (pendingCoord && targetTeamId !== null) ? coordMap[targetTeamId]?.[pendingCoord] : null;
+
+  // Playing alone, the question takes the place of the boards while the student answers.
+  const myTurn = activeTeam.id === propTeams[0].id;
+  const selfAnswering = !!selfPlay && phase === "answer" && myTurn && !missile;
+  useSelfFinish(selfPlay, phase === "gameover", () => {
+    const left = (id: string | number) => fleets[id].length - (hits[id] || []).length;
+    const won = left(propTeams[0].id) > 0;
+    return won
+      ? { won, headline: "You won the battle!", result: `You sank every ship. ${left(propTeams[0].id)} of yours ${left(propTeams[0].id) === 1 ? "is" : "are"} still afloat.` }
+      : { won, headline: "Your ships are sunk!", result: `The computer had ${left(cpuRef.current!.id)} ${left(cpuRef.current!.id) === 1 ? "ship" : "ships"} left.` };
+  });
 
   const spawnCellFx = (teamId: string | number, coord: string, kind: "hit" | "miss") => {
     const key = fxIdRef.current++;
@@ -465,7 +482,9 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
     const available = COLS.flatMap(c => ROWS.map(r => c.letter + r)).filter(coord => !already.has(coord));
     if (available.length === 0) return;
     const timer = setTimeout(() => {
-      pickCoord(available[Math.floor(Math.random() * available.length)]);
+      const ships = selfPlay && Math.random() < SELF_CPU_AIM[selfPlay.level] ? available.filter(c => fleets[targetTeamId].includes(c)) : [];
+      const from = ships.length > 0 ? ships : available;
+      pickCoord(from[Math.floor(Math.random() * from.length)]);
     }, CPU_THINK_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -634,7 +653,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
           </div>
           <button onClick={dismissTimeoutNotice} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#2563EB", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
-            {timeoutNotice.retried ? <><Icon name="refresh" size={18} /> Try Again!</> : <><Icon name="next" size={18} /> Next Team</>}
+            {timeoutNotice.retried ? <><Icon name="refresh" size={18} /> Try Again!</> : <><Icon name="next" size={18} /> {selfPlay ? "Go on" : "Next Team"}</>}
           </button>
         </div>
       </div>
@@ -654,7 +673,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
           animation: "bshipBannerIn 3.2s ease-in-out forwards",
         }}>
           <span style={{ color: "white", fontWeight: "900", fontSize: "16px", textShadow: "0 1px 3px rgba(0,0,0,0.5)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Icon name="skull" size={18} /> {elimBanner.teamName}'s fleet is SUNK — eliminated!
+            <Icon name="skull" size={18} /> {elimBanner.teamName}'s fleet is SUNK{selfPlay ? "!" : " — eliminated!"}
           </span>
         </div>
       )}
@@ -712,7 +731,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
             .cc-bship-boards > * { grid-column: auto !important; }
           }
         `}</style>
-        <div className="cc-bship-boards" style={{ display: "grid", gridTemplateColumns: teams.length === 5 ? "repeat(6, 1fr)" : teamsGridCols(teams.length), gap: "12px", marginBottom: "14px" }}>
+        <div className="cc-bship-boards" style={{ display: selfAnswering ? "none" : "grid", gridTemplateColumns: teams.length === 5 ? "repeat(6, 1fr)" : teamsGridCols(teams.length), gap: "12px", marginBottom: "14px" }}>
           {teams.map((team, boardIdx) => {
             const teamHits = hits[team.id] || [];
             const teamMisses = misses[team.id] || [];
@@ -763,7 +782,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
                           const isMiss = teamMisses.includes(coord);
                           const isPending = pendingCoord === coord && isTarget;
                           const isMissileHere = missile !== null && missile.teamId === team.id && missile.coord === coord;
-                          const canFire = phase === "pick-coord" && isTarget && !isHit && !isMiss && !eliminated && !isActive;
+                          const canFire = phase === "pick-coord" && (!selfPlay || myTurn) && isTarget && !isHit && !isMiss && !eliminated && !isActive;
                           const fx = cellFx && cellFx.teamId === team.id && cellFx.coord === coord ? cellFx : null;
                           return (
                             <button key={coord} onClick={() => canFire && pickCoord(coord)} className="bship-cell" style={{
@@ -808,7 +827,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
           })}
         </div>
 
-        {phase === "answer" && currentQ && pendingCoord && (
+        {phase === "answer" && currentQ && pendingCoord && (!selfPlay || myTurn) && (
           <div style={{ marginTop: "4px" }}>
             <div style={{ textAlign: "center", marginBottom: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", flexWrap: "wrap" }}>
               <div style={{ background: colColor(pendingCoord[0]), color: "white", borderRadius: "10px", padding: "5px 14px", fontWeight: "900", fontSize: "14px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
@@ -826,6 +845,9 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
                 </div>
                 <div style={{ fontWeight: "900", color: "#FCD34D", fontSize: "16px", marginTop: "6px" }}>Incoming!</div>
               </div>
+            ) : selfPlay ? (myTurn
+              ? <SelfAnswer key={pendingCoord} question={currentQ} onAnswered={ok => selfPlay.onAnswer(currentQ, ok)} onDone={launchMissile} />
+              : null
             ) : isSpeakingTask ? (
               <div style={{ background: "#0F2440", border: "3px solid #60A5FA", borderRadius: "16px", padding: "20px", textAlign: "center" }}>
                 <div style={{ fontSize: "12px", fontWeight: "700", color: "#93C5FD", marginBottom: "8px", textTransform: "uppercase", letterSpacing: "0.05em", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="mic" size={13} /> Speaking Challenge</div>
