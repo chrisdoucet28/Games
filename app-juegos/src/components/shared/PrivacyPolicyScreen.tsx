@@ -33,7 +33,7 @@ export function PrivacyPolicyScreen() {
           <li><strong>Profile info</strong> — your display name, chosen theme, and an avatar or school logo if you upload one.</li>
           <li><strong>Class and game data</strong> — class names, school name, class level, team names/colors/mascots, scores, saved in-progress games, and which topics you've selected.</li>
           <li><strong>Account type</strong> — whether you told us you're a teacher or a student.</li>
-          <li><strong>Student progress</strong> — if you use a student account, which lessons you've marked finished and the results of your practice quiz rounds (the topics practiced, and how many answers were correct). Your level, XP and badges are worked out from this.</li>
+          <li><strong>Student progress</strong> — if you use a student account, which lessons you've marked finished and the results of your practice quizzes and solo games (the topics practiced, and how many answers were correct). Your level, XP and badges are worked out from this.</li>
           <li><strong>Class membership</strong> — if you use a student account to join a teacher's class, the name you type when you ask to join, whether the teacher has approved you, the saved team you pick when you play in class on your phone while logged in, and the days you played. Only your teacher's view of the class shows your typed name (never your email address); your team and class days are not shown to your teacher. Joining a class is always optional.</li>
           <li><strong>Email update preference</strong> — whether you receive our occasional ClassCade update emails. Teacher accounts are signed up to these by default when the account is created, and you can turn them off anytime with the unsubscribe link in any email or in My Profile.</li>
           <li><strong>Feedback</strong> — anything you submit through the in-app Feedback button or a game's flag button.</li>
@@ -45,7 +45,7 @@ export function PrivacyPolicyScreen() {
         <p>
           Students don't need an account to use ClassCade. When a class plays a game using the "Play
           on Phones" feature, a student's phone only sends the team they tapped and what they do in the game, such as the
-          answers they type — no name, email, or other personal data is collected. The public Learn lessons and Practice quiz
+          answers they type — no name, email, or other personal data is collected. The public Learn lessons, solo games and Practice quiz
           also work without any account, and nothing is stored about you unless you choose to log in
           with a student account. Even then, a student who never joins a teacher's class shares nothing
           with any teacher.

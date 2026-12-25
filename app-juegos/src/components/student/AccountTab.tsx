@@ -46,7 +46,7 @@ export function AccountTab({ login, cardStyle, onSwitchToTeacher, switchError }:
       <div style={cardStyle}>
         <h2 style={title}>What your teacher can see</h2>
         <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.55, color: MUTED }}>
-          Only the name you typed when you joined the class. They can't see your email, quiz scores, XP or badges. If they suggest a topic, they see how many students finished it, but not who.
+          Only the name you typed when you joined the class. They can't see your email, quiz or solo game scores, XP or badges. If they suggest a topic, they see how many students finished it, but not who.
         </p>
         <p style={{ margin: "10px 0 0", fontSize: "14px" }}><a href="/privacy" style={{ color: SKY, fontWeight: 800 }}>Privacy Policy, and how to delete your account</a></p>
       </div>

@@ -39,6 +39,10 @@ export const PRACTICE_TITLE = "Free English Practice Quiz: Grammar & Vocabulary 
 export const PRACTICE_DESCRIPTION =
   "Practice English grammar and vocabulary on your own with an instant self-check quiz — no account needed, works great on your phone.";
 
+export const PLAY_TITLE = "Play English Games on Your Own: Grammar & Vocabulary | ClassCade";
+export const PLAY_DESCRIPTION =
+  "Free English games for one player: Word Whack, Sentence Auction and Race Track, with grammar and vocabulary from A1 to C1. No account needed.";
+
 export const ABOUT_TITLE = "Our Story — Why a Teacher Built ClassCade";
 export const ABOUT_DESCRIPTION =
   "Why a teacher built ClassCade: the story behind the games, from classrooms in Korea to ESL classrooms everywhere.";

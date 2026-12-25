@@ -21,6 +21,16 @@ Rules for this file:
 - Theme topics (food, travel...) have mostly speaking content, so games that want a grammar question
   fall back to speaking tasks there.
 
+## Solo games (students playing alone, `/play`)
+
+Separate, shorter versions for one student. The computer marks everything, so there is no speaking or free writing.
+- **Word Whack:** one 90-second turn, same moles and points as in class.
+- **Sentence Auction:** 10 sentences against two computer players. Start with 200, bet 25, 50, 100 or All in (once).
+  Nobody drops below 25.
+- **Race Track:** 29 spaces against two computer players. Spaces 0-9 choose the word, 10-19 correct or mistake, 20+ put
+  the words of the corrected sentence in order. Right = roll. Easy has no clock.
+- Everything below is about the classroom versions.
+
 ## Summary
 
 | Game | Students do | Question type | Phones | How it ends |

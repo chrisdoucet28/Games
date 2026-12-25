@@ -22,7 +22,7 @@ import { menuGroups, prevNext, relatedLessons, focusAnchor, focusIndexHref, focu
 import {
   SITE, HOME_TITLE, HOME_H1, homeDescription, homeJsonLd,
   LEARN_TITLE, LEARN_H1, LEARN_DESCRIPTION, learnIndexJsonLd,
-  PRACTICE_TITLE, PRACTICE_DESCRIPTION, ABOUT_TITLE, ABOUT_DESCRIPTION,
+  PRACTICE_TITLE, PRACTICE_DESCRIPTION, PLAY_TITLE, PLAY_DESCRIPTION, ABOUT_TITLE, ABOUT_DESCRIPTION,
   lessonTitle, lessonDescription, lessonJsonLd, lessonPath, kindForFocus,
 } from "../src/lib/seo.ts";
 import { OUR_STORY, OUR_STORY_HEADING, OUR_STORY_SIGNATURE } from "../src/data/ourStory.ts";
@@ -194,6 +194,7 @@ const pages: Page[] = [
   { route: "/", title: HOME_TITLE, description: homeDescription(), body: homeBody(), jsonLd: homeJsonLd() },
   { route: "/learn", title: LEARN_TITLE, description: LEARN_DESCRIPTION, body: learnIndexBody(), jsonLd: learnIndexJsonLd() },
   { route: "/practice", title: PRACTICE_TITLE, description: PRACTICE_DESCRIPTION, body: practiceBody(), jsonLd: [] },
+  { route: "/play", title: PLAY_TITLE, description: PLAY_DESCRIPTION, body: simple(PLAY_DESCRIPTION, "Play English Games on Your Own"), jsonLd: [] },
   { route: "/about", title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, body: aboutBody(), jsonLd: [] },
   { route: "/privacy", title: "Privacy Policy - ClassCade", description: "The privacy policy for ClassCade, the free classroom game website for English teachers: what data is collected and how it is used.", body: simple("The privacy policy for ClassCade, the free classroom game website for English teachers.", "Privacy Policy"), jsonLd: [] },
   { route: "/terms", title: "Terms of Service - ClassCade", description: "The terms of service for ClassCade, the free classroom game website for English teachers: accounts, plans and billing, your content, and ending your account.", body: simple("The terms of service for using ClassCade, the free classroom game website for English teachers.", "Terms of Service"), jsonLd: [] },

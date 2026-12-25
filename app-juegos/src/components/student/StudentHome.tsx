@@ -15,6 +15,8 @@ import { Confetti } from "../shared/Confetti";
 import { MyClassesSection } from "./MyClassesSection";
 import { ProgressTab } from "./ProgressTab";
 import { AccountTab } from "./AccountTab";
+import { SoloPicker } from "../solo/SoloPicker";
+import { soloUrl } from "../../lib/soloGames";
 import { CoveredForYouCard, type CoveredClass } from "./CoveredForYouCard";
 import { SuggestedForYouCard } from "./SuggestedForYouCard";
 import { getMyClasses, getClassCoverage, getClassSuggestions } from "../../lib/classMembership";
@@ -61,10 +63,11 @@ const writeSeenBadges = (ids: string[]) => {
   try { localStorage.setItem(SEEN_BADGES_KEY, JSON.stringify(ids)); } catch { /* storage blocked */ }
 };
 
-type Tab = "home" | "class" | "progress" | "badges" | "account";
+type Tab = "home" | "play" | "class" | "progress" | "badges" | "account";
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "home", label: "Home", icon: "house" },
-  { id: "class", label: "My class", icon: "school" },
+  { id: "play", label: "Play", icon: "controller" },
+  { id: "class", label: "Class", icon: "school" },
   { id: "progress", label: "Progress", icon: "chart" },
   { id: "badges", label: "Badges", icon: "medal" },
   { id: "account", label: "Account", icon: "gear" },
@@ -390,7 +393,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
                 <div style={{ fontSize: "13px", color: MUTED }}>
                   {goalMet
                     ? "Anything extra this week is a bonus."
-                    : `Study on ${goal - daysDone} more day${goal - daysDone === 1 ? "" : "s"} this week. A lesson, a quiz or a class game on your phone counts.`}
+                    : `Study on ${goal - daysDone} more day${goal - daysDone === 1 ? "" : "s"} this week. A lesson, a quiz or a game counts.`}
                 </div>
               </div>
             </div>
@@ -460,8 +463,11 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,200px),1fr))", gap: "12px" }}>
-          <a href="/practice" style={{ ...door, fontSize: "16px", minHeight: "56px", background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "#FFFFFF", border: `3px solid ${INK}` }}>
-            <Icon name="target" size={18} color="#FFFFFF" /> Practice quiz
+          <button type="button" onClick={() => { openTab("play"); window.scrollTo(0, 0); }} style={{ ...door, fontSize: "16px", minHeight: "56px", fontFamily: "inherit", cursor: "pointer", background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "#FFFFFF", border: `3px solid ${INK}` }}>
+            <Icon name="controller" size={18} color="#FFFFFF" /> Play a game
+          </button>
+          <a href="/practice" style={{ ...door, fontSize: "16px", minHeight: "56px", background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
+            <Icon name="target" size={18} /> Practice quiz
           </a>
           <a href="/learn" style={{ ...door, fontSize: "16px", minHeight: "56px", background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
             <Icon name="learn" size={18} /> Browse lessons
@@ -471,6 +477,16 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
           </a>
         </div>
         </>}
+
+        {tab === "play" && (
+          <div style={card}>
+            <SoloPicker classes={coveredClasses} startLevel={studentLevel} onStart={(game, topics) => {
+              // A teacher looking at the preview keeps it open; the game opens beside it.
+              if (isPreview) window.open(soloUrl(game, topics), "_blank", "noopener");
+              else window.location.href = soloUrl(game, topics);
+            }} />
+          </div>
+        )}
 
         {tab === "class" && (isPreview
           ? <div style={{ ...card, fontSize: "14px", lineHeight: 1.5, color: MUTED }}>Here students type your class code, see the team they play on, and see every topic the class has covered.</div>

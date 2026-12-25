@@ -13,7 +13,7 @@ const SKY = "#0369A1";
 export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; onTeacherSite: () => void }) {
   useEffect(() => {
     document.title = "ClassCade for Students: Free English Practice, Lessons and Badges";
-    setMetaDescription("Practice English on your phone for free: quick quizzes, short lessons from A1 to C1, daily streaks and badges. Make a free student account to save your progress.");
+    setMetaDescription("Practice English on your phone for free: games, quick quizzes, short lessons from A1 to C1, daily streaks and badges. Make a free student account to save your progress.");
   }, []);
 
   const door: React.CSSProperties = {
@@ -31,7 +31,7 @@ export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; 
           Practice English. Level up.
         </h1>
         <p style={{ color: "#BAE6FD", fontSize: "15px", lineHeight: 1.55, margin: "12px auto 0", maxWidth: "400px" }}>
-          Quick quizzes and short lessons from A1 to C1. Free, and made for your phone.
+          Games, quick quizzes and short lessons from A1 to C1. Free, and made for your phone.
         </p>
       </div>
 
@@ -42,6 +42,9 @@ export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; 
           </button>
           <a href="/join" style={{ ...door, background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
             <Icon name="phone" size={20} /> Join a game in class
+          </a>
+          <a href="/play" style={{ ...door, background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
+            <Icon name="controller" size={20} /> Play on your own
           </a>
           <a href="/practice" style={{ ...door, background: "#FFFFFF", color: SKY, border: `3px solid ${SKY}` }}>
             <Icon name="target" size={20} /> Try a practice quiz

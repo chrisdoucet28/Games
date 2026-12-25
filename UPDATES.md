@@ -27,6 +27,9 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 25) Games students can play alone.** Word Whack, Sentence Auction and Race Track now have one-player versions
+  in a new Play tab on the student page, and at playclasscade.com/play without an account. Students pick a topic or what
+  their class covered. Games earn XP and coins like quizzes, and show every question they got wrong.
 - **(Dec 25) Students can type the game code.** If a phone can't scan, students go to playclasscade.com/join and
   type the 5-character game code on the teacher's screen. No account needed.
 - **(Dec 25) Clear names for the two codes.** The *game code* is for playing in class and is new each lesson. The

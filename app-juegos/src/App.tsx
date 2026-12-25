@@ -21,6 +21,7 @@ import { OurStoryScreen } from './components/shared/OurStoryScreen';
 import { PublicLearnIndexScreen } from './components/shared/PublicLearnIndexScreen';
 import { PublicLearnLessonScreen } from './components/shared/PublicLearnLessonScreen';
 import { PracticeScreen } from './components/shared/PracticeScreen';
+import { SoloScreen } from './components/solo/SoloScreen';
 import { RoleChooserScreen } from './components/shared/RoleChooserScreen';
 import { StudentHome } from './components/student/StudentHome';
 import { StudentLanding } from './components/student/StudentLanding';
@@ -190,6 +191,8 @@ function App() {
   // no Supabase/auth state either. A single screen (no /practice/<id> sub-routes) since a practice
   // session isn't standalone shareable content the way a /learn/<id> lesson page is.
   if (window.location.pathname === '/practice') return <PracticeScreen />;
+  // Solo versions of the classroom games, also open to everyone.
+  if (window.location.pathname === '/play') return <><SoloScreen /><Analytics /></>;
   // Where a student types the game code when they can't scan it (PhoneJoinPanel sends them here).
   if (window.location.pathname === '/join') return <><JoinGameScreen /><Analytics /></>;
   if (!isSupabaseConfigured) return <ConfigErrorScreen />;

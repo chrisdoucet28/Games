@@ -90,9 +90,12 @@ type UseMoleGameParams = {
   // a plain number, so it doesn't need to be a hook dependency that would tear down/rebuild the
   // spawn loop every single second.
   turnTimeLeftRef: React.MutableRefObject<number>;
+  // Told about every mole that gets hit (not the ones that hid in time). Only the solo game needs it,
+  // to show the student which questions they missed.
+  onAnswer?: (item: ParsedMCQ, correct: boolean) => void;
 };
 
-export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey, turnTimeLeftRef }: UseMoleGameParams) {
+export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey, turnTimeLeftRef, onAnswer }: UseMoleGameParams) {
   const [moles, setMoles] = useState<Mole[]>([]);
   const [prompt, setPrompt] = useState("");
   const [combo, setCombo] = useState(0);
@@ -102,6 +105,7 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
   const [playedRounds, setPlayedRounds] = useState<ParsedMCQ[]>([]);
 
   const fxIdRef = useRef(0);
+  const currentRef = useRef<ParsedMCQ | null>(null);
   const roundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const roundIdxRef = useRef(startRoundIdx);
   const comboRef = useRef(0);
@@ -120,6 +124,7 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
     const idx = roundIdxRef.current % pool.length;
     roundIdxRef.current += 1;
     const item = pool[idx];
+    currentRef.current = item;
     const holeIndices = Array.from({ length: TOTAL_HOLES }, (_, i) => i).sort(() => Math.random() - 0.5).slice(0, item.choices.length);
     const newMoles: Mole[] = holeIndices.map((holeIdx, i) => ({ holeIdx, text: item.choices[i], isCorrect: i === item.correctIdx, key: fxIdRef.current++ }));
     setMoles(newMoles);
@@ -174,6 +179,7 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
     // spam-clicking — the combo reset alone wasn't enough, since the base points per hit still
     // came through at a much higher rate than reading-then-clicking ever could.
     if (roundTimerRef.current) clearTimeout(roundTimerRef.current);
+    if (currentRef.current) onAnswer?.(currentRef.current, mole.isCorrect);
     if (mole.isCorrect) {
       const bonus = Math.min(MAX_COMBO_BONUS, comboRef.current * COMBO_STEP);
       turnScoreRef.current += BASE_HIT_PTS + bonus;

@@ -6,8 +6,8 @@ import { getPracticeQuestions, type PracticeItem } from "../../lib/practiceConte
 import { setMetaDescription } from "../../lib/pageMeta";
 import { PRACTICE_TITLE, PRACTICE_DESCRIPTION } from "../../lib/seo";
 import { useStudentSession } from "../../hooks/useStudentSession";
-import { getStudentStats, recordPracticeRound } from "../../lib/studentProgress";
-import { BADGES, earnedBadgeIds, levelInfo, xpForRound, xpFromStats, type StudentStats } from "../../data/studentRewards";
+import { useRoundReward, type RoundReward } from "../../hooks/useRoundReward";
+import { MissedList, RewardBox } from "./RoundSummary";
 import { PracticeQuizCard } from "./PracticeQuizCard";
 import { Icon } from "./Icon";
 
@@ -38,13 +38,6 @@ function scoreMessage(correct: number, total: number): string {
   return "Keep practicing, you've got this!";
 }
 
-// What a signed-in student gets back after a finished round — computed by comparing their totals
-// from just before and just after it was recorded.
-type RoundReward =
-  | { status: "saving" }
-  | { status: "error" }
-  | { status: "saved"; xp: number; level: number; leveledUp: boolean; newBadgeNames: string[] };
-
 export function PracticeScreen() {
   useEffect(() => {
     document.title = PRACTICE_TITLE;
@@ -55,13 +48,8 @@ export function PracticeScreen() {
   // exactly as it always has. `?topic=<id>` (used by the lesson page's "Practice this topic" link)
   // just preselects that topic.
   const { isStudent, loggedIn } = useStudentSession();
-  const [statsBefore, setStatsBefore] = useState<StudentStats | null>(null);
-  const [reward, setReward] = useState<RoundReward | null>(null);
+  const { reward, report, reset: resetReward, retry: retrySave } = useRoundReward(isStudent);
   const roundIdRef = useRef("");
-  useEffect(() => {
-    if (!isStudent) return;
-    getStudentStats().then(setStatsBefore).catch(() => {});
-  }, [isStudent]);
 
   const [screen, setScreen] = useState<"picker" | "quiz" | "summary">("picker");
   const [levelFilter, setLevelFilter] = useState("all");
@@ -104,7 +92,7 @@ export function PracticeScreen() {
   // The same questions they just got wrong, as a new round.
   const retryMissed = () => {
     roundIdRef.current = crypto.randomUUID();
-    setReward(null);
+    resetReward();
     setItems(missed);
     setMissed([]);
     setCurrentIndex(0);
@@ -116,7 +104,7 @@ export function PracticeScreen() {
   const startQuiz = async () => {
     setLoading(true);
     setScreen("quiz");
-    setReward(null);
+    resetReward();
     // Generated when the round STARTS so recording it twice (a re-render, a retry) can't double the XP.
     roundIdRef.current = crypto.randomUUID();
     // The pool is already shuffled (and interleaved across topics), so the first N is a fair random
@@ -148,28 +136,9 @@ export function PracticeScreen() {
   // Called from handleNext (not an effect on the summary screen) because React StrictMode runs
   // effects twice in dev — this must fire exactly once per finished round. Topics come from the
   // questions actually asked, since the round is a random slice and may not touch every topic picked.
-  const reportRound = async () => {
-    const topics = [...new Set(items.map(i => i.sourceTopic))];
-    setReward({ status: "saving" });
-    try {
-      const before = statsBefore ?? (await getStudentStats());
-      await recordPracticeRound({ id: roundIdRef.current, topics, correct: correctCount, total: items.length });
-      const after = await getStudentStats();
-      const beforeBadges = new Set(earnedBadgeIds(before));
-      const beforeLevel = levelInfo(xpFromStats(before)).level;
-      const afterLevel = levelInfo(xpFromStats(after)).level;
-      setStatsBefore(after);
-      setReward({
-        status: "saved",
-        xp: xpForRound(correctCount, items.length),
-        level: afterLevel,
-        leveledUp: afterLevel > beforeLevel,
-        newBadgeNames: BADGES.filter(b => earnedBadgeIds(after).includes(b.id) && !beforeBadges.has(b.id)).map(b => b.name),
-      });
-    } catch {
-      setReward({ status: "error" });
-    }
-  };
+  const reportRound = () => report({
+    id: roundIdRef.current, topics: [...new Set(items.map(i => i.sourceTopic))], correct: correctCount, total: items.length,
+  });
 
   const handleNext = () => {
     if (currentIndex + 1 >= items.length) {
@@ -243,6 +212,7 @@ export function PracticeScreen() {
             isStudent={isStudent}
             loggedIn={loggedIn}
             reward={reward}
+            onRetrySave={retrySave}
             missed={missed}
             onRetryMissed={retryMissed}
             onPracticeAgain={startQuiz}
@@ -441,19 +411,12 @@ function PracticeQuiz({ loading, loadFailed, items, currentIndex, correctCount, 
 
 interface PracticeSummaryProps {
   correctCount: number; total: number;
-  isStudent: boolean; loggedIn: boolean; reward: RoundReward | null;
+  isStudent: boolean; loggedIn: boolean; reward: RoundReward | null; onRetrySave: () => void;
   missed: PracticeItem[]; onRetryMissed: () => void;
   onPracticeAgain: () => void; onChangeTopics: () => void;
 }
 
-// A missed question and its answer, for the list after a round.
-function missedText(item: PracticeItem): { question: string; answer: string } {
-  if (item.kind === "mcq") return { question: item.prompt, answer: item.choices[item.correctIdx] };
-  if (item.kind === "auction") return { question: item.sentence, answer: item.explanation ?? (item.isCorrect ? "This sentence is correct." : "This sentence has a mistake.") };
-  return { question: String(item.question.question ?? ""), answer: String(item.question.answer ?? "") };
-}
-
-function PracticeSummary({ correctCount, total, isStudent, loggedIn, reward, missed, onRetryMissed, onPracticeAgain, onChangeTopics }: PracticeSummaryProps) {
+function PracticeSummary({ correctCount, total, isStudent, loggedIn, reward, onRetrySave, missed, onRetryMissed, onPracticeAgain, onChangeTopics }: PracticeSummaryProps) {
   const pct = total === 0 ? 0 : Math.round((correctCount / total) * 100);
   return (
     <div style={{ textAlign: "center", background: "white", border: `3px solid ${INK}`, borderRadius: "18px", boxShadow: `5px 5px 0 ${INK}`, padding: "32px 24px" }}>
@@ -462,45 +425,14 @@ function PracticeSummary({ correctCount, total, isStudent, loggedIn, reward, mis
       <div style={{ fontSize: "14px", color: "#6B7280", fontWeight: 700, marginBottom: "6px" }}>{pct}% correct</div>
       <p style={{ fontSize: "16px", fontWeight: 800, color: SKY, margin: "10px 0 16px" }}>{scoreMessage(correctCount, total)}</p>
 
-      {isStudent && reward && (
-        <div style={{ background: "#FEF3C7", border: "2px solid #F59E0B", borderRadius: "14px", padding: "12px 14px", margin: "0 0 20px", fontSize: "14px", color: INK }}>
-          {reward.status === "saving" && <span style={{ fontWeight: 700 }}>Saving your progress…</span>}
-          {reward.status === "error" && <span style={{ fontWeight: 700, color: "#991B1B" }}>Couldn't save this round's progress — check your connection and try another round.</span>}
-          {reward.status === "saved" && (
-            <>
-              <div style={{ fontSize: "20px", fontWeight: 900, color: "#B45309" }}>+{reward.xp} XP</div>
-              <div style={{ fontWeight: 800, marginTop: "2px" }}>{reward.leveledUp ? `Level up! You're now level ${reward.level}` : `Level ${reward.level}`}</div>
-              {reward.newBadgeNames.map(name => (
-                <div key={name} style={{ fontWeight: 800, color: "#15803D", marginTop: "6px" }}>New badge: {name}</div>
-              ))}
-              <a href="/" style={{ display: "inline-block", marginTop: "8px", color: SKY, fontWeight: 800, fontSize: "13px", textDecoration: "none" }}>See my progress →</a>
-            </>
-          )}
-        </div>
-      )}
+      {isStudent && reward && <RewardBox reward={reward} onRetry={onRetrySave} />}
       {!loggedIn && (
         <p style={{ fontSize: "13px", color: "#4B5563", margin: "0 0 20px", lineHeight: 1.5 }}>
           Want to earn XP, levels and badges? <a href="/students" style={{ color: SKY, fontWeight: 800 }}>Log in as a student</a> to keep track of your progress.
         </p>
       )}
       {loggedIn && !isStudent && <div style={{ marginBottom: "8px" }} />}
-      {missed.length > 0 && (
-        <div style={{ textAlign: "left", marginBottom: "20px" }}>
-          <div style={{ fontWeight: 900, fontSize: "16px", color: INK, marginBottom: "8px" }}>Look at these again</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {missed.map((item, i) => {
-              const m = missedText(item);
-              return (
-                <div key={i} style={{ border: "2px solid #E0F2FE", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", lineHeight: 1.45 }}>
-                  <div style={{ color: "#374151" }}>{m.question}</div>
-                  <div style={{ color: "#15803D", fontWeight: 800, marginTop: "4px" }}>{m.answer}</div>
-                  <a href={`/learn/${item.sourceTopic}`} style={{ color: SKY, fontWeight: 800, fontSize: "13px" }}>Read the lesson: {TOPIC_LABEL_BY_ID[item.sourceTopic] ?? item.sourceTopic}</a>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      <MissedList items={missed} />
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         {missed.length > 0 && (
           <button onClick={onRetryMissed} style={{ background: SKY, color: "white", border: `3px solid ${INK}`, borderRadius: "14px", padding: "14px", fontSize: "15px", fontWeight: 900, cursor: "pointer", minHeight: "50px" }}>

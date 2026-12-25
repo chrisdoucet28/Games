@@ -54,7 +54,7 @@ export function ProgressTab({ stats, doneIds, history, cardStyle }: {
 
   const tiles: { icon: IconName; value: number; label: string }[] = [
     { icon: "learn", value: stats.lessonsDone, label: "lessons finished" },
-    { icon: "target", value: stats.rounds, label: "quizzes done" },
+    { icon: "target", value: stats.rounds, label: "quizzes and games" },
     { icon: "check", value: stats.correctAnswers, label: "right answers" },
     { icon: "school", value: stats.classCheckins, label: "days played in class" },
     { icon: "controller", value: stats.classGames ?? 0, label: "class games" },
@@ -67,7 +67,7 @@ export function ProgressTab({ stats, doneIds, history, cardStyle }: {
       <span style={{ background: s.latest < REVIEW_BELOW ? "#FEF3C7" : "#DCFCE7", color: s.latest < REVIEW_BELOW ? "#92400E" : "#166534", borderRadius: "999px", padding: "2px 10px", fontSize: "13px", fontWeight: 900 }}>{s.latest}%</span>
       <span style={{ flex: "1 1 150px", minWidth: 0 }}>
         <span style={{ display: "block", fontWeight: 800, fontSize: "14px" }}>{s.title}</span>
-        {s.rounds > 1 && <span style={{ fontSize: "12.5px", color: MUTED }}>Best: {s.best}% in {s.rounds} quizzes</span>}
+        {s.rounds > 1 && <span style={{ fontSize: "12.5px", color: MUTED }}>Best: {s.best}% in {s.rounds} tries</span>}
       </span>
       {s.latest < REVIEW_BELOW && <a href={`/learn/${s.id}`} style={{ color: SKY, fontWeight: 900, fontSize: "14px", textDecoration: "none" }}>Lesson</a>}
       <a href={`/practice?topic=${s.id}`} style={{ color: SKY, fontWeight: 900, fontSize: "14px", textDecoration: "none" }}>Try again</a>
@@ -88,15 +88,15 @@ export function ProgressTab({ stats, doneIds, history, cardStyle }: {
 
       {history !== undefined && (
         <div style={cardStyle}>
-          <h2 style={title}>My quiz scores</h2>
+          <h2 style={title}>My scores</h2>
           {history === null ? <div style={{ color: MUTED, fontSize: "14px" }}>Loading…</div>
             : history.length === 0 ? (
               <div style={{ color: MUTED, fontSize: "14px", lineHeight: 1.5 }}>
-                Your scores show here after your first quiz. <a href="/practice" style={{ color: SKY, fontWeight: 800 }}>Take a quiz</a>
+                Your scores show here after your first quiz or solo game. <a href="/practice" style={{ color: SKY, fontWeight: 800 }}>Take a quiz</a>
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {scores.length === 0 && <div style={{ color: MUTED, fontSize: "14px", lineHeight: 1.5 }}>Take a quiz on just one topic to see how well you know it.</div>}
+                {scores.length === 0 && <div style={{ color: MUTED, fontSize: "14px", lineHeight: 1.5 }}>Take a quiz or play a solo game on just one topic to see how well you know it.</div>}
                 {review.length > 0 && <div style={{ fontWeight: 900, fontSize: "14px" }}>Good to review</div>}
                 {review.map(scoreRow)}
                 {good.length > 0 && <div style={{ fontWeight: 900, fontSize: "14px", marginTop: review.length ? "8px" : 0 }}>Going well</div>}
@@ -104,11 +104,11 @@ export function ProgressTab({ stats, doneIds, history, cardStyle }: {
                 {good.length > shownGood.length && (
                   <button type="button" onClick={() => setAllScores(true)} style={{ background: "none", border: "none", color: SKY, fontWeight: 800, fontSize: "14px", cursor: "pointer", padding: "6px", fontFamily: "inherit" }}>Show all {good.length}</button>
                 )}
-                <div style={{ fontWeight: 900, fontSize: "14px", marginTop: "10px" }}>Last quizzes</div>
+                <div style={{ fontWeight: 900, fontSize: "14px", marginTop: "10px" }}>Last quizzes and games</div>
                 {history.slice(0, 5).map(r => (
                   <div key={r.created_at} style={{ display: "flex", justifyContent: "space-between", gap: "10px", fontSize: "14px", borderBottom: "1px solid #E5E7EB", paddingBottom: "6px" }}>
                     <span style={{ color: MUTED, flexShrink: 0 }}>{shortDate(r.created_at)}</span>
-                    <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{r.topics.length === 1 ? (TOPIC_BY_ID.get(r.topics[0])?.lesson.title ?? "Quiz") : `Mixed quiz, ${r.topics.length} topics`}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontWeight: 700 }}>{r.topics.length === 1 ? (TOPIC_BY_ID.get(r.topics[0])?.lesson.title ?? "Quiz") : `Mixed, ${r.topics.length} topics`}</span>
                     <span style={{ fontWeight: 900, flexShrink: 0 }}>{r.correct}/{r.total}</span>
                   </div>
                 ))}
@@ -157,8 +157,8 @@ export function ProgressTab({ stats, doneIds, history, cardStyle }: {
         <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "14px" }}>
           {([
             ["Finish a lesson", XP_PER_LESSON],
-            ["Each right answer in a quiz", XP_PER_CORRECT_ANSWER],
-            [`Every answer right in a quiz of ${PERFECT_ROUND_MIN_QUESTIONS} or more`, XP_PER_PERFECT_ROUND],
+            ["Each right answer in a quiz or solo game", XP_PER_CORRECT_ANSWER],
+            [`Every answer right, with ${PERFECT_ROUND_MIN_QUESTIONS} or more questions`, XP_PER_PERFECT_ROUND],
             ["A day you play in class on your phone", XP_PER_CLASS_CHECKIN],
             ["Each class game your team finishes", XP_PER_CLASS_GAME],
           ] as const).map(([what, xp]) => (

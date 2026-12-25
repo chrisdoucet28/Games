@@ -34,7 +34,7 @@ export function WardrobeModal({ wardrobe, mascot, coins, earnedBadges, readOnly,
     if (readOnly) { setMessage("Preview only: nothing can be changed here."); return; }
     if (isAvailable(item, wardrobe, earnedBadges)) { toggleEquip(item); return; }
     if (item.unlockBadge) { setMessage(`Unlocked by the ${badgeName(item.unlockBadge)} badge.`); return; }
-    if (coins < item.price) { setMessage(`You need ${item.price - coins} more coins for the ${item.name}. Lessons and quizzes earn coins.`); return; }
+    if (coins < item.price) { setMessage(`You need ${item.price - coins} more coins for the ${item.name}. Lessons, quizzes and solo games earn coins.`); return; }
     const equipped = { ...wardrobe.equipped, [item.slot]: item.id };
     onChange({ ...wardrobe, owned: [...wardrobe.owned, item.id], spent: wardrobe.spent + item.price, equipped });
     setMessage(`You bought the ${item.name}!`);

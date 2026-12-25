@@ -37,16 +37,21 @@ export function CoveredForYouCard({ classes, doneIds, cardStyle, onSeeAll }: { c
                     <div key={t.id} style={{ display: "flex", alignItems: "center", gap: "10px", border: "2px solid #E0F2FE", borderRadius: "12px", padding: "10px 12px", flexWrap: "wrap" }}>
                       <span style={{ background: LEVEL_COLOR[t.meta.level ?? ""] ?? SKY, color: "#FFFFFF", borderRadius: "999px", padding: "1px 9px", fontSize: "11px", fontWeight: 800 }}>{t.meta.level}</span>
                       <span style={{ flex: "1 1 140px", fontWeight: 800, fontSize: "14px", color: INK }}>{t.lesson.title}</span>
+                      <span style={{ display: "inline-flex", gap: "16px", flexWrap: "wrap" }}>
                       <a href={`/learn/${t.id}`} style={{ color: SKY, fontWeight: 900, fontSize: "13px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                         <Icon name="learn" size={14} /> Review
                       </a>
                       <a href={`/practice?topic=${t.id}`} style={{ color: SKY, fontWeight: 900, fontSize: "13px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}>
                         <Icon name="target" size={14} /> Quiz
                       </a>
+                      <a href={`/play?topics=${t.id}`} style={{ color: SKY, fontWeight: 900, fontSize: "13px", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        <Icon name="controller" size={14} /> Play
+                      </a>
+                      </span>
                     </div>
                   ))}
                   {todo.length > shown.length && (onSeeAll
-                    ? <button type="button" onClick={onSeeAll} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: "4px 0", color: SKY, fontSize: "14px", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>See {todo.length - shown.length} more in My class</button>
+                    ? <button type="button" onClick={onSeeAll} style={{ alignSelf: "flex-start", background: "none", border: "none", padding: "4px 0", color: SKY, fontSize: "14px", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>See {todo.length - shown.length} more in Class</button>
                     : <div style={{ fontSize: "13px", color: "#4B5563", fontWeight: 700 }}>and {todo.length - shown.length} more</div>)}
                 </div>
               )}
