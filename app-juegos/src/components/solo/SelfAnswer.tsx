@@ -16,14 +16,17 @@ const LABEL: Record<string, string> = {
   "finish the sentence": "Finish the sentence",
   "fill in the blank": "Write the missing word",
   "quick question": "Quick question",
+  "open prompt": "Add to the prompt",
   "speaking task": "Speaking",
   minefield: "Say one full sentence",
 };
 
-export function SelfAnswer({ question, onAnswered, onDone, quick = false, label }: {
+export function SelfAnswer({ question, onAnswered, onStop, onDone, quick = false, label }: {
   question: QuestionData;
   // As soon as the student answers, for example to stop the clock.
   onAnswered?: (correct: boolean) => void;
+  // While the student compares their answer with the class answer: the clock should wait.
+  onStop?: () => void;
   // After the student has seen the right answer.
   onDone: (correct: boolean) => void;
   // Games against the clock: a right answer goes straight on, only a mistake stops to show the answer.
@@ -33,6 +36,7 @@ export function SelfAnswer({ question, onAnswered, onDone, quick = false, label 
   const task = useMemo(() => soloTask(question), [question]);
   const [result, setResult] = useState<boolean | null>(null);
   const [said, setSaid] = useState("");
+  const [comparing, setComparing] = useState(false);
   if (!task) return null;
 
   const mark = (correct: boolean, text = "") => {
@@ -43,32 +47,56 @@ export function SelfAnswer({ question, onAnswered, onDone, quick = false, label 
     playSound(correct ? "correct" : "wrong");
     setResult(correct);
   };
-  const open = task.kind === "open";
-  const answer = task.kind === "choose" ? task.choices[task.correctIdx] : task.kind === "type" ? task.accepted[0] : task.sample;
+  const open = task.kind === "open" && !task.compare;
+  // A computer can only be sure when the answer is the same. If not, the student decides, looking at the class answer.
+  const compare = task.kind === "open" ? task.compare : undefined;
+  const submit = (ok: boolean, text: string) => {
+    if (!ok || !compare || sameAsClass(text, compare)) { mark(ok, text); return; }
+    setSaid(text);
+    setComparing(true);
+    onStop?.();
+  };
+  const answer = compare !== undefined ? compare : task.kind === "choose" ? task.choices[task.correctIdx] : task.kind === "type" ? task.accepted[0] : task.kind === "open" ? task.sample : undefined;
 
   return (
     <div style={{ background: "#FFFFFF", color: SOLO_INK, border: `4px solid ${SOLO_INK}`, borderRadius: 20, boxShadow: `4px 4px 0 ${SOLO_INK}`, padding: "12px 12px 16px", textAlign: "center", maxWidth: 640, margin: "0 auto", boxSizing: "border-box" }}>
       <div style={{ display: "inline-block", border: `2px solid ${SOLO_INK}`, borderRadius: 8, padding: "2px 10px", color: "#0369A1", fontWeight: 900, fontSize: 13, marginBottom: 8 }}>{label ?? LABEL[question.type ?? ""] ?? "Question"}</div>
       {task.kind === "type" && task.label && <div style={{ fontWeight: 900, fontSize: 15, color: "#7C2D12", marginBottom: 4 }}>{task.label}</div>}
+      {question.type === "open prompt" && question.crewmateTopic && <div style={{ fontWeight: 900, fontSize: 17, marginBottom: 4 }}>{question.crewmateTopic}</div>}
       <div style={{ fontSize: "clamp(17px,2.6vw,22px)", lineHeight: 1.35, fontWeight: 800, marginBottom: 10, overflowWrap: "break-word" }}>{task.prompt}</div>
+      {question.type === "finish the sentence" && question.hint && result === null && <div style={{ fontSize: 14, fontStyle: "italic", color: "#4B5563", margin: "-4px 0 10px" }}>{question.hint}</div>}
       {result !== null ? (
         <div role="status">
           <div style={{ border: `3px solid ${result ? "#22C55E" : "#EF4444"}`, borderRadius: 14, padding: "10px 12px", marginBottom: 12 }}>
             <div style={{ fontWeight: 900, fontSize: 18, color: result ? "#15803D" : "#B91C1C" }}><Icon name={result ? "check" : "close"} size={16} /> {open ? (result ? "Good, you said it!" : "Skipped") : result ? "Right!" : "Not quite"}</div>
             {said && (open || !result) && <div style={{ fontSize: 16, fontWeight: 700, marginTop: 4, overflowWrap: "break-word" }}>{open ? "You said: " : "You wrote: "}{said}</div>}
-            {answer && <div style={{ fontWeight: 900, fontSize: 18, marginTop: 4, color: "#15803D", overflowWrap: "break-word" }}>{open ? "One way to say it: " : ""}{answer}</div>}
+            {answer && <div style={{ fontWeight: 900, fontSize: 18, marginTop: 4, color: "#15803D", overflowWrap: "break-word" }}>{open ? (question.type === "quick question" ? "For example: " : "One way to say it: ") : ""}{answer}</div>}
             {question.hint && !open && <div style={{ fontSize: 14, color: "#374151", marginTop: 6, lineHeight: 1.4 }}>{question.hint}</div>}
           </div>
           <button type="button" autoFocus onClick={() => onDone(result)} style={bigButton("#FCD34D")}>Go on <Icon name="next" size={14} /></button>
+        </div>
+      ) : comparing ? (
+        <div role="status">
+          <div style={{ fontSize: 16, fontWeight: 700, overflowWrap: "break-word" }}>You wrote: {said}</div>
+          <div style={{ border: "3px solid #22C55E", borderRadius: 14, padding: "8px 12px", margin: "8px 0 10px", fontWeight: 900, fontSize: 18, color: "#15803D", overflowWrap: "break-word" }}>{answer}</div>
+          <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 8 }}>Does your answer mean the same?</div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <button type="button" onClick={() => { onAnswered?.(true); onDone(true); }} style={bigButton("#86EFAC")}>Yes</button>
+            <button type="button" onClick={() => { onAnswered?.(false); onDone(false); }} style={bigButton("#FCA5A5")}>No</button>
+          </div>
         </div>
       ) : task.kind === "choose" ? (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
           {task.choices.map((c, i) => <button key={c} type="button" onClick={() => mark(i === task.correctIdx)} style={{ ...bigButton("#E0F2FE"), minHeight: 48, padding: "8px 10px" }}>{c}</button>)}
         </div>
-      ) : task.kind === "type" ? <TypeAnswer task={task} onMark={mark} /> : <SpeakAnswer task={task} onMark={mark} />}
+      ) : task.kind === "type" ? <TypeAnswer task={task} onMark={mark} /> : <SpeakAnswer task={task} onMark={submit} />}
     </div>
   );
 }
+
+const noArticle = (s: string) => s.trim().replace(/^(a|an|the)\s+/i, "");
+const sameAsClass = (text: string, answer: string) =>
+  checkTyped(noArticle(text), [answer, ...answer.split("/")].map(a => noArticle(a.replace(/\([^)]*\)/g, " "))).filter(a => /[a-z0-9]/i.test(a))) === "right";
 
 // 16px or more: iPhones zoom the whole page in on a smaller box.
 const box: React.CSSProperties = { width: "100%", boxSizing: "border-box", border: `3px solid ${SOLO_INK}`, borderRadius: 12, padding: "10px 12px", fontSize: 18, fontWeight: 700, fontFamily: "inherit", color: SOLO_INK, background: "#F8FAFC", textAlign: "center", marginBottom: 10 };
@@ -121,8 +149,8 @@ export function TypeAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "
 // Remembered while the student plays, so someone on a bus doesn't choose typing every time.
 let prefersTyping = false;
 
-function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "open" }>; onMark: (correct: boolean, text: string) => void }) {
-  const [typing, setTyping] = useState(() => prefersTyping || !canListen());
+export function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "open" }>; onMark: (correct: boolean, text: string) => void }) {
+  const [typing, setTyping] = useState(() => !!task.typing || prefersTyping || !canListen());
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
   // The microphone stops at a pause, so a second sentence is added to the first.
@@ -132,7 +160,7 @@ function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "open" 
   const { listening, problem, start, stop } = useSpeech(heard => setText(`${before.current} ${heard}`.trim()));
   const blocked = problem === "blocked";
   const showTyping = typing || blocked;
-  const choose = (t: boolean) => { prefersTyping = t; setTyping(t); setMessage(""); };
+  const choose = (t: boolean) => { if (!task.typing) prefersTyping = t; setTyping(t); setMessage(""); };
   const check = () => {
     const missing = checkOpen(text, task);
     if (missing) setMessage(missing); else onMark(true, text.trim());
@@ -147,7 +175,7 @@ function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "open" 
         </button>
       )}
       {(showTyping || text !== "") && (
-        <textarea ref={field} rows={2} aria-label="Your sentence" value={text} readOnly={listening} {...noHelp} placeholder={task.starter ? "Finish the sentence" : "Your sentence"}
+        <textarea ref={field} rows={task.typing ? 1 : 2} autoFocus={task.typing} aria-label="Your answer" value={text} readOnly={listening} {...noHelp} placeholder={task.starter ? "Finish the sentence" : task.typing ? "Your answer" : "Your sentence"}
           onChange={e => { setText(e.target.value); setMessage(""); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); check(); } }}
           style={{ ...box, resize: "none", lineHeight: 1.35, display: "block", marginTop: listening ? 12 : 0 }} />
       )}

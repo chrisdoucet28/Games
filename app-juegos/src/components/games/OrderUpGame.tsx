@@ -10,7 +10,8 @@ import { RankBadge } from "../shared/RankBadge";
 import { OrderUpItem } from "../shared/OrderUpItem";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
-import { SelfAnswer } from "../solo/SelfAnswer";
+import { PhoneOrderUpView } from "../phone/PhoneOrderUpView";
+import { checkOrder } from "../../lib/orderCheck";
 import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
@@ -60,13 +61,6 @@ const SESSION_SECONDS_BY_LENGTH: Record<string, number> = { short: 480, medium: 
 // DISH_SET_BONUS combo payout on top of normal per-ticket points (paid immediately, not saved up
 // for round-end, so it lands as a real live moment — banner and all — not a hidden final-screen
 // calculation). Keeps paying out every DISH_SET_SIZE more of the same dish, no cap.
-// Playing alone: a short shift, and customers who wait less because the notes are already on the screen.
-const SELF_SESSION_SECONDS = 300;
-const SELF_TICKET_SECONDS: Record<"easy" | "medium" | "hard", Record<number, number>> = {
-  easy: { 1: 150, 2: 180, 3: 210 },
-  medium: { 1: 100, 2: 130, 3: 160 },
-  hard: { 1: 70, 2: 90, 3: 110 },
-};
 const DISH_SET_SIZE = 3;
 const DISH_SET_BONUS = 30;
 // Only charged against a ticket's claiming team when it expires — an unclaimed ticket expiring
@@ -199,7 +193,7 @@ type TicketItem =
 // actively judged at a time (judgingBlocked) — without this, a second team finishing while the
 // teacher is still judging someone else had no way to freeze their own clock at all, the same gap
 // phone's submittedSentence fix closed for typed answers.
-type Ticket = { id: number; items: TicketItem[]; customerEmoji: string; totalSeconds: number; secondsLeft: number; claimedBy?: string | number; submittedSentence?: string; readyForJudging?: boolean; question?: QuestionData };
+type Ticket = { id: number; items: TicketItem[]; customerEmoji: string; totalSeconds: number; secondsLeft: number; claimedBy?: string | number; submittedSentence?: string; readyForJudging?: boolean };
 type JudgingState = { ticketId: number; teamId: string | number } | null;
 type Phase = "intro" | "playing" | "final";
 type Banner = { text: React.ReactNode; kind: "success" | "expired"; key: number };
@@ -300,34 +294,14 @@ function generateTicket(
   };
 }
 
-// Playing alone, an order is one sentence to write from notes. A longer sentence is a bigger order.
-function selfTicket(question: QuestionData, id: number, difficulty: TicketDifficulty): Ticket {
-  const length = String(question.answer).trim().split(/\s+/).length;
-  const dishes = length <= 6 ? 1 : length <= 9 ? 2 : 3;
-  const totalSeconds = SELF_TICKET_SECONDS[difficulty][dishes];
-  return {
-    id, question, customerEmoji: randomFrom(CUSTOMER_EMOJIS), totalSeconds, secondsLeft: totalSeconds,
-    items: Array.from({ length: dishes }, () => ({ kind: "vocab" as const, word: "", foodEmoji: randomFrom(DINER_FOOD_EMOJIS) })),
-  };
-}
-
-function SelfTicketCard({ ticket, cooking, disabled, onTake }: { ticket: Ticket; cooking: boolean; disabled: boolean; onTake: () => void }) {
-  const pct = Math.max(0, (ticket.secondsLeft / ticket.totalSeconds) * 100);
-  const urgent = pct < 25;
-  return (
-    <button type="button" disabled={disabled} onClick={onTake} className="ou-btn" style={{
-      flex: "1 1 0", minWidth: 0, maxWidth: 200, boxSizing: "border-box", padding: "8px 6px", textAlign: "center", fontFamily: "inherit", color: "#831843",
-      background: cooking ? "#FEF9C3" : "white", border: `3px solid ${urgent ? "#EF4444" : cooking ? "#F59E0B" : "#1A1A2E"}`, borderRadius: 16, cursor: disabled ? "default" : "pointer",
-      opacity: disabled && !cooking ? 0.55 : 1, animation: "ouCustomerIn 0.4s ease-out",
-    }}>
-      <span style={{ display: "block", height: 10, background: "#FBCFE8", borderRadius: 5, overflow: "hidden", marginBottom: 6 }}>
-        <span style={{ display: "block", height: "100%", width: `${pct}%`, background: urgent ? "#EF4444" : "#F43F5E", transition: "width 1s linear" }} />
-      </span>
-      <span style={{ display: "block", fontSize: 38, lineHeight: 1.1, animation: urgent ? "ouUrgentPulse 0.8s ease-in-out infinite" : "none" }}>{ticket.customerEmoji}</span>
-      <span style={{ display: "block", fontSize: 22, whiteSpace: "nowrap" }}>{ticket.items.map(i => i.foodEmoji).join("")}</span>
-      <span style={{ display: "block", fontWeight: 900, fontSize: 15 }}>{cooking ? "Cooking…" : `+${ORDER_SCORE_BY_ITEM_COUNT[ticket.items.length]}`}</span>
-    </button>
-  );
+// An order as a question, for the list at the end of a solo game. The example is one of the topic's own sentences.
+function orderQuestion(ticket: Pick<Ticket, "items">, questions: QuestionData[]): QuestionData {
+  const parts = ticket.items.map(i => (i.kind === "vocab" ? `“${i.word}”` : i.label));
+  const grammar = ticket.items.find(i => i.kind === "grammar");
+  const word = ticket.items.find(i => i.kind === "vocab");
+  const from = grammar?.kind === "grammar" ? questions.find(q => q.transform === grammar.transform) : undefined;
+  const source = from ?? questions.find(q => word?.kind === "vocab" && q.word === word.word) ?? questions[0];
+  return { type: "order", question: `One sentence with: ${parts.join(" + ")}`, answer: from?.answer?.split(/ \/ | \(/)[0] ?? "", sourceTopic: source?.sourceTopic };
 }
 
 function totalDishes(counts: DishCounts | undefined): number {
@@ -631,7 +605,6 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   const maxSlots = maxQueueSlots(teams.length);
   // One student alone still gets two customers to choose between.
   const initialSlots = selfPlay ? 2 : initialQueueSlots(teams.length);
-  const selfNextRef = useRef(0);
   const selfServedRef = useRef(0);
   useSelfFinish(selfPlay, phase === "final", () => {
     const served = selfServedRef.current;
@@ -667,7 +640,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   // On resume, seed the shared session clock from the exact seconds left when it was saved rather
   // than handing back a full fresh session (`resumed` is stable for this mount, so this stays
   // pinned to the resumed value rather than re-deriving on every sessionLength change).
-  const sessionSeconds = selfPlay ? SELF_SESSION_SECONDS : resumed ? resumed.sessionSecondsLeft : SESSION_SECONDS_BY_LENGTH[sessionLength];
+  const sessionSeconds = selfPlay ? SESSION_SECONDS_BY_LENGTH.short : resumed ? resumed.sessionSecondsLeft : SESSION_SECONDS_BY_LENGTH[sessionLength];
   const { timeLeft: sessionTimeLeft } = useTurnTimer(sessionSeconds, phase === "playing", handleSessionEnd, undefined, paused);
 
   useEffect(() => {
@@ -699,13 +672,13 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       // as any other team count, and that stays true for every ticket all game (a solo auto-claim
       // used to grab the first open order the instant it appeared, which meant a second order
       // arriving alongside it was the only one ever shown as unclaimed — feedback from live play).
-      const newTickets = Array.from({ length: needed }, () => selfPlay ? selfTicket(questions[selfNextRef.current++ % questions.length], ticketIdRef.current++, ticketDifficulty) : generateTicket(
+      const newTickets = Array.from({ length: needed }, () => generateTicket(
         grammarPool, vocabWordPool, () => ticketIdRef.current++, resolvedCountRef.current, ticketDifficulty,
         recentGrammarTagsRef.current, recentVocabWordsRef.current,
       ));
       setTickets(prev => [...prev, ...newTickets]);
     }
-  }, [phase, tickets.length, grammarPool, vocabWordPool, maxSlots, initialSlots, ticketDifficulty, questions, selfPlay]);
+  }, [phase, tickets.length, grammarPool, vocabWordPool, maxSlots, initialSlots, ticketDifficulty]);
 
   // Mirrors `tickets` for the interval below to read synchronously — the interval callback needs
   // to call onUpdateScore/pushBanner as plain statements, not from inside setTickets' own updater
@@ -749,7 +722,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         // expiring costs nobody, since no one ever committed to it.
         const claimedExpired = expiredTickets.filter(t => t.claimedBy !== undefined);
         const unclaimedCount = expiredTickets.length - claimedExpired.length;
-        if (selfPlay) claimedExpired.forEach(t => { if (t.question) selfPlay.onAnswer(t.question, false); });
+        if (selfPlay) claimedExpired.forEach(t => selfPlay.onAnswer(orderQuestion(t, questions), false));
         if (claimedExpired.length > 0) {
           const penaltyByTeam = new Map<string | number, number>();
           claimedExpired.forEach(t => {
@@ -774,7 +747,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [phase, pushBanner, teams, onUpdateScore, selfPlay]);
+  }, [phase, pushBanner, teams, onUpdateScore, selfPlay, questions]);
 
   // If the ticket currently being judged just expired out from under the teacher, drop the judge
   // view instead of leaving it pointed at a ticket that no longer exists.
@@ -831,6 +804,19 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   // judgingTicketId, not here — this function itself never needs to know about judging).
   const submitSentence = (ticketId: number, teamId: string | number, sentence: string) => {
     setTickets(prev => prev.map(t => (t.id === ticketId && t.claimedBy === teamId ? { ...t, submittedSentence: sentence } : t)));
+  };
+
+  // Playing alone: serve the order when everything on it is in the sentence, or say what is missing.
+  const [selfProblem, setSelfProblem] = useState<{ ticketId: number; text: string } | null>(null);
+  const selfExample = (t: Pick<Ticket, "items">) => orderQuestion(t, questions).answer || undefined;
+  const selfServe = (ticketId: number, sentence: string) => {
+    const ticket = tickets.find(t => t.id === ticketId);
+    if (!ticket || !selfPlay) return;
+    const missing = checkOrder(sentence, ticket.items);
+    setSelfProblem(missing ? { ticketId, text: missing } : null);
+    if (missing) return;
+    selfPlay.onAnswer(orderQuestion(ticket, questions), true);
+    serveOrder({ ticketId, teamId: teams[0].id });
   };
 
   const resolveCorrect = () => serveOrder(judging);
@@ -1228,7 +1214,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         </div>
       )}
       <div style={{ position: "relative", zIndex: 1 }}>
-        {!(selfPlay && tickets.some(t => t.claimedBy !== undefined)) && <DinerFacade />}
+        {!selfPlay && <DinerFacade />}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", margin: "0 auto 10px" }}>
           <div style={{
             display: "inline-flex", alignItems: "center", gap: "6px", padding: "5px 14px",
@@ -1253,7 +1239,7 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
           )}
         </div>
         <div style={{ textAlign: "center", color: "#BE185D", fontWeight: "900", fontSize: "19px", marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-          <Icon name="plate" size={19} /> {selfPlay ? (tickets.some(t => t.claimedBy !== undefined) ? "Cook the order!" : "Tap a customer to take their order") : <>{inputMode === "phone" ? "Type" : "Write"} one sentence with everything the customer wants</>}
+          <Icon name="plate" size={19} /> {selfPlay ? "Type one sentence with everything the customer wants" : <>{inputMode === "phone" ? "Type" : "Write"} one sentence with everything the customer wants</>}
         </div>
         {Object.keys(dishCounts).length > 0 && (
           <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap", marginBottom: "14px" }}>
@@ -1267,29 +1253,15 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             ))}
           </div>
         )}
-        {selfPlay && (() => {
-          const cooking = tickets.find(t => t.claimedBy !== undefined);
-          const me = teams[0].id;
-          return (
-            <>
-              <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 12 }}>
-                {tickets.map(t => <SelfTicketCard key={t.id} ticket={t} cooking={t === cooking} disabled={!!cooking} onTake={() => claimTicket(t.id, me)} />)}
-              </div>
-              {cooking?.question && (
-                <>
-                  <SelfAnswer key={cooking.id} question={cooking.question} quick label="Cook the sentence"
-                    onAnswered={ok => { selfPlay.onAnswer(cooking.question!, ok); if (!ok) setJudging({ ticketId: cooking.id, teamId: me }); }}
-                    onDone={ok => { if (ok) serveOrder({ ticketId: cooking.id, teamId: me }); else resolveWrong(); }} />
-                  {!judging && (
-                    <div style={{ textAlign: "center", marginTop: 10 }}>
-                      <button type="button" onClick={() => releaseClaim(cooking.id)} className="ou-btn" style={{ background: "white", color: "#831843", border: "2px solid #831843", borderRadius: 10, padding: "8px 16px", fontSize: 15, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>Choose another customer</button>
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          );
-        })()}
+        {selfPlay && phase === "playing" && (
+          // The same screen as on a student's phone in class. Only the teacher's part is different.
+          <PhoneOrderUpView
+            teamId={teams[0].id}
+            state={{ phase: "playing", roster: teams.map(t => ({ id: t.id, name: t.name, color: t.color, mascot: t.mascot })), tickets, sessionTimeLeft, scores: { [String(teams[0].id)]: teams[0].score }, connectedTeamIds: [], judgingTicketId: null, ts: 0 }}
+            onAction={a => { if (a.action === "claimTicket") claimTicket(a.ticketId, a.teamId); else selfServe(a.ticketId, a.sentence); }}
+            solo={{ problem: selfProblem, example: selfExample, onRelease: releaseClaim, onSkip: skipTicket }}
+          />
+        )}
         <div style={{ display: selfPlay ? "none" : "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
           {!selfPlay && tickets.map(t => (
             <TicketCard

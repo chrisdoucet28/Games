@@ -7,6 +7,7 @@ import { PLAY_DESCRIPTION, PLAY_TITLE } from "../../lib/seo";
 import { getSoloQuestions, MAX_SOLO_TOPICS, saveBest, soloGame, soloUrl, type SoloGameId, type SoloLevel, type SoloGameProps, type SoloOutcome, type SoloQuestions } from "../../lib/soloGames";
 import { setMusicEnabled, stopMusic } from "../../lib/music";
 import { isSoundEnabled, playSound, setSoundEnabled } from "../../lib/sounds";
+import { soloTask } from "../../lib/soloTasks";
 import { getWardrobe } from "../../lib/studentWardrobe";
 import type { PracticeItem } from "../../lib/practiceContent";
 import { BackBar } from "../shared/BackBar";
@@ -139,8 +140,8 @@ export function SoloScreen() {
   if (phase === "done" && outcome) {
     const correct = outcome.answers.filter(a => a.correct).length;
     // A question missed twice is listed once.
-    // Nobody marks a spoken answer, so those games don't say "right".
-    const spoken = ["minefield", "zombie", "cards"].includes(game.id);
+    // Nobody marks a sentence of your own, so games with only those don't say "right".
+    const spoken = outcome.answers.length > 0 && outcome.answers.every(a => a.item.kind === "reveal" && (a.item.question.type === "order" || soloTask(a.item.question)?.kind === "open"));
     const missed = [...new Set<PracticeItem>(outcome.answers.filter(a => !a.correct).map(a => a.item))];
     return (
       <div style={{ ...page, background: "#F0F9FF", color: INK }}>

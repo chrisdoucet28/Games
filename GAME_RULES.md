@@ -29,21 +29,26 @@ Separate, shorter versions for one student. Students type or say the answer, as 
   words and said enough, then shows a model answer if there is one. It does not mark the grammar.
 - They look and play as close to the classroom games as one student alone allows.
 - **Race Track:** the classroom board: 60 spaces, the same special spaces, coins and Shop, against two computer players.
-  1-15 type the correction, 16-30 choose, 31-45 true or false, 46-60 mixed. Right = roll.
-  Medium has 30 seconds (75 for typing), Hard 18 (50), Easy no clock.
+  The classroom's zones: 1-15 type the correction, 16-30 choose, 31-45 type the missing word, 46-60 speaking task. Right = roll.
+  Medium has 30 seconds to choose, 45 for a missing word and 75 for the rest; Hard 18, 30 and 50; Easy no clock.
 - **Sentence Auction:** 10 sentences, 200 coins, bets 25/50/100, ALL IN once, against two computer players. Nobody drops below 25.
 - **Word Whack:** 90 seconds, like the classroom phone. On a phone it starts once the phone is sideways.
 - **The nine below are the classroom games themselves**, run with one student ("Player 1") against the computer. The student
   answers on their own screen.
   - **Battleship:** the wrong sentence is already in the box; the student corrects it. 4x4 sea, 5 ships each. Easy fires anywhere, Medium and Hard sometimes aim at a ship.
   - **Vault Heist:** write the sentence from the notes. 120, 90 or 60 seconds. The first open vault ends the game.
-  - **King of the Hill:** type the missing word. Duels last 40, 30 or 20 seconds.
+  - **King of the Hill:** type the missing word. With theme topics only, every hill is a speaking move (opinion, example...),
+    as in class. Duels last 40, 30 or 20 seconds, twice that for speaking moves.
   - **Castle Defense:** sword = choose, shield = type the correction, focus = type the word, magic = speaking task.
-  - **Hot Potato:** 5 rounds of 60 seconds. Type the answer in 36, 28 or 20 seconds. Secret awards stay.
-  - **Minefield:** the classroom board of one of the topics. Say a sentence with the top and side words. 7 mines.
-  - **Zombie Siege:** say the end of a sentence in waves 1-2, then speaking tasks too.
+  - **Hot Potato:** 5 rounds of 60 seconds. The classroom's own quick questions, answered in 36, 28 or 20 seconds. When there is one
+    clear answer the game marks it. If not, the student sees the class answer and says whether theirs means the same. Secret awards stay.
+  - **Minefield:** the classroom boards. Say a sentence with the top and side words. 7 mines. With two or more topics the words
+    change after every round.
+  - **Zombie Siege:** the classroom's order: finish the sentence in waves 1-5, speaking tasks in 6-8, longer prompts from 9.
   - **Card Shuffle:** the classroom speaking tasks. 5 rounds, no computer player. Star card 120, any other 30.
-  - **Order Up:** 5 minutes. An order is one sentence to write from notes: up to 6 words = 1 dish, 7-9 = 2, 10+ = 3.
+  - **Order Up:** 8 minutes, on the classroom's phone screen with the classroom's orders: 1, 2 or 3 things (words and at most one
+    grammar point) for 10, 25 or 45 points. The student types one sentence of their own. The game checks the words, "not", the question
+    mark and the key words of a grammar point. It does not mark the grammar.
 - Everything below is about the classroom versions.
 
 ## Summary

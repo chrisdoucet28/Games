@@ -1,31 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
-import { buildTrack, POWERUPS, TOTAL, TRACK_BOTTOM_MARGIN, TRACK_TOP, type FxRing } from "../../lib/raceTrack";
-import { pickRivals, shuffled, stripQuotes, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type SentenceItem, type FixItem } from "../../lib/soloGames";
-import { d6, land, SOLO_ZONES, soloZone, travel, type Racer } from "../../lib/soloRace";
+import { buildTrack, getZone, POWERUPS, TOTAL, ZONES, TRACK_BOTTOM_MARGIN, TRACK_TOP, type FxRing } from "../../lib/raceTrack";
+import { pickRivals, shuffled, stripQuotes, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type FixItem } from "../../lib/soloGames";
+import { d6, land, travel, type Racer } from "../../lib/soloRace";
 import { playSound } from "../../lib/sounds";
 import { Icon, type IconName } from "../shared/Icon";
 import { DiceFace, RaceBoard, RaceTrackStyles } from "../shared/RaceBoard";
 import { MascotSprite } from "../shared/TeamIcon";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { soloTask } from "../../lib/soloTasks";
-import { TypeAnswer } from "./SelfAnswer";
+import { SpeakAnswer, TypeAnswer } from "./SelfAnswer";
 import { bigButton, SOLO_INK } from "./soloStyles";
-
-// The wrong sentence is already in the box, so the student only corrects it.
-const fixTask = (item: FixItem) => { const t = soloTask(item.question); return t?.kind === "type" ? t : null; };
 
 // Race Track for one student, on the classroom game's own 60-space board, with its spaces, coins and
 // shop. A right answer rolls the dice; a wrong one means staying put. Two computer players race too.
 const RIVAL_ROLLS: Record<SoloLevel, number> = { easy: 0.42, medium: 0.58, hard: 0.74 };
 
-type Question = { kind: "mcq"; item: McqItem } | { kind: "sentence"; item: SentenceItem } | { kind: "fix"; item: FixItem };
+type Question = { kind: "mcq"; item: McqItem } | { kind: "fix" | "blank" | "speak"; item: FixItem };
 type Kind = Question["kind"];
 // Typing takes longer than choosing. Easy has no clock.
 const SECONDS: Record<SoloLevel, Record<Kind, number> | null> = {
-  easy: null, medium: { mcq: 30, sentence: 30, fix: 75 }, hard: { mcq: 18, sentence: 18, fix: 50 },
+  easy: null, medium: { mcq: 30, blank: 45, fix: 75, speak: 75 }, hard: { mcq: 18, blank: 30, fix: 50, speak: 50 },
 };
-const KIND_LABEL: Record<Kind, string> = { fix: "Fix the mistake", mcq: "Choose the right word", sentence: "Correct, or a mistake?" };
+const KIND_LABEL: Record<Kind, string> = { fix: "Fix the mistake", mcq: "Choose the right word", blank: "Write the missing word", speak: "Speaking" };
+// The zones of the classroom track: fix, choose, fill in the blank, speak.
+const KINDS: Kind[] = ["fix", "mcq", "blank", "speak"];
 
 type Effect = { title: string; msg: string; color: string; icon: IconName; wrong: boolean; rivals: string[]; over: boolean };
 
@@ -45,15 +44,14 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
   };
 
   const firstKind: Kind = questions.fixes.length > 0 ? "fix" : "mcq";
-  const drawn = useRef({ mcq: 0, sentence: 0, fix: 0, [firstKind]: 1 });
+  const drawn = useRef({ mcq: 0, blank: 0, speak: 0, fix: 0, [firstKind]: 1 });
+  const lists = { fix: questions.fixes, blank: questions.blanks, speak: questions.speaking };
   // Works through each pool in order and starts again when it runs out.
   const draw = (pos: number): Question => {
-    const zone = soloZone(pos).id;
-    let kind = (zone === "mixed" ? shuffled<Kind>(["mcq", "sentence", "fix"])[0] : zone) as Kind;
-    if (kind === "fix" && questions.fixes.length === 0) kind = "mcq";
+    let kind = KINDS[ZONES.indexOf(getZone(pos))];
+    if (kind !== "mcq" && lists[kind].length === 0) kind = "mcq";
     const n = drawn.current[kind]++;
-    if (kind === "fix") return { kind, item: questions.fixes[n % questions.fixes.length] };
-    if (kind === "sentence") return { kind, item: questions.sentences[n % questions.sentences.length] };
+    if (kind !== "mcq") return { kind, item: lists[kind][n % lists[kind].length] };
     return { kind, item: questions.mcq[n % questions.mcq.length] };
   };
   const [question, setQuestion] = useState<Question>(() => (firstKind === "fix" ? { kind: "fix", item: questions.fixes[0] } : { kind: "mcq", item: questions.mcq[0] }));
@@ -239,11 +237,10 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
   }, []);
 
   const right = question.kind === "mcq" ? question.item.choices[question.item.correctIdx]
-    : question.kind === "sentence" ? (question.item.isCorrect ? "The sentence is correct." : "The sentence has a mistake.")
-      : String(question.item.question.answer);
-  const why = question.kind === "sentence" ? question.item.explanation : undefined;
-  const zone = soloZone(Math.max(1, me.pos));
-  const text = question.kind === "mcq" ? question.item.prompt : question.kind === "sentence" ? question.item.sentence : stripQuotes(String(question.item.question.question));
+    : question.kind === "speak" ? "" : String(question.item.question.answer);
+  const zone = getZone(Math.max(1, me.pos));
+  const text = question.kind === "mcq" ? question.item.prompt : stripQuotes(String(question.item.question.question));
+  const task = question.kind === "mcq" ? null : soloTask(question.item.question);
   const badge = (icon: IconName, label: string, bg: string, color: string) => (
     <span key={label} style={{ fontSize: 12, fontWeight: 800, padding: "1px 6px", borderRadius: 10, background: bg, color, display: "inline-flex", alignItems: "center", gap: 3 }}><Icon name={icon} size={11} />{label}</span>
   );
@@ -282,7 +279,7 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
 
       <div ref={stageRef} style={{ position: "relative", background: "#060F1C", borderRadius: 14, overflow: "hidden" }}>
         <div role="img" aria-label={racers.map(r => `${r.name}: space ${r.pos} of ${TOTAL}`).join(", ")}>
-          <RaceBoard track={track} zones={SOLO_ZONES} height={stage.height} width={wide ? 800 : stage.width} fxRing={fxRing}
+          <RaceBoard track={track} zones={ZONES} height={stage.height} width={wide ? 800 : stage.width} fxRing={fxRing}
             racers={racers.map(r => ({ id: r.name, pos: r.pos, bg: r.bg, marker: <g transform="translate(-12,-12)"><MascotSprite mascot={r.mascot} fallback={null} size={24} /></g> }))} />
         </div>
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: wide ? "center" : "flex-start", paddingLeft: wide ? 0 : 60 }}>
@@ -298,8 +295,7 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
                   <div style={{ color: effect.color }}><Icon name={effect.icon} size={34} /></div>
                   <div style={{ fontSize: 18, fontWeight: 900 }}>{effect.title}</div>
                   {effect.msg && <div style={{ fontSize: 16, fontWeight: 700, color: "#DDE8FF", marginTop: 4 }}>{effect.msg}</div>}
-                  {effect.wrong && <div style={{ fontSize: 16, marginTop: 8, color: "#BBF7D0" }}>Answer: <strong>{right}</strong></div>}
-                  {why && <div style={{ fontSize: 14, marginTop: 6, color: "#DDE8FF" }}>{why}</div>}
+                  {effect.wrong && right && <div style={{ fontSize: 16, marginTop: 8, color: "#BBF7D0" }}>Answer: <strong>{right}</strong></div>}
                 </div>
                 {effect.rivals.map(n => <div key={n} style={{ fontSize: 14, color: "#CBD5E1", lineHeight: 1.5 }}>{n}</div>)}
                 <button type="button" className="rt-btn" onClick={next} style={{ marginTop: 12, minHeight: 48, background: "#F7C948", color: "#150F00", border: "none", borderRadius: 12, padding: "12px 26px", fontSize: 16, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>{effect.over ? "See the result" : "Next question"} <Icon name="next" size={14} /></button>
@@ -315,12 +311,8 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
                       {question.item.choices.map((c, i) => <button key={`${turn}-${c}`} type="button" onClick={() => answer(i === question.item.correctIdx)} style={{ ...bigButton("#E0F2FE"), minHeight: 46, padding: "8px 10px" }}>{c}</button>)}
                     </div>
-                  ) : question.kind === "sentence" ? (
-                    <div style={{ display: "flex", flexDirection: wide ? "row" : "column", gap: 8 }}>
-                      <button type="button" onClick={() => answer(question.item.isCorrect)} style={{ ...bigButton("#86EFAC"), minHeight: 46 }}><Icon name="check" size={16} /> Correct</button>
-                      <button type="button" onClick={() => answer(!question.item.isCorrect)} style={{ ...bigButton("#FCA5A5"), minHeight: 46 }}><Icon name="close" size={16} /> Mistake</button>
-                    </div>
-                  ) : fixTask(question.item) && <TypeAnswer key={turn} task={fixTask(question.item)!} onMark={ok => answer(ok)} />}
+                  ) : task?.kind === "type" ? <TypeAnswer key={turn} task={task} onMark={ok => answer(ok)} />
+                    : task?.kind === "open" ? <SpeakAnswer key={turn} task={task} onMark={ok => answer(ok)} /> : null}
                 </div>
               </>
             )}

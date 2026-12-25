@@ -418,6 +418,8 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
   }, [serializeStateRef, rpg, activeTeamIdx, opponentType]);
 
   const advanceTurn = useCallback(() => {
+    // The last castle has just fallen and the end screen is on its way: nobody is left to attack.
+    if (teams.filter(t => !isEliminated(t.id)).length <= 1) return;
     setRpg(prev => {
       const next = { ...prev };
       teams.forEach(t => {

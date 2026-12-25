@@ -30,8 +30,9 @@ is logged in a new month.
 - **(Dec 25) Nine more games students can play alone.** Battleship, Vault Heist, King of the Hill, Castle Defense, Hot
   Potato, Order Up, Minefield, Zombie Siege and Card Shuffle now run against the computer, or solo. Students type their
   answers, or say them out loud in the speaking games. Typed answers are marked. Spoken ones are checked only for the
-  right words and enough length, not for grammar.
-- **(Dec 25) Race Track alone: type the correction.** The wrong sentence is in the box and the student fixes it.
+  right words and enough length, not for grammar. Every game asks the same kind of questions as in class.
+- **(Dec 25) Race Track alone has the classroom's four zones:** fix the mistake, choose, fill in the blank, speak.
+- **(Dec 25) Castle Defense:** "Next Turn" no longer starts an extra turn after the last castle has fallen.
 - **(Dec 25) The back button stays at the top** when a student plays or practises, so there is no scrolling to leave.
 - **(Dec 25) Fairer multiple-choice questions.** We read all 2,878 and fixed 222: 18 had a wrong or confusing answer and
   204 had a second option that was also right. The fixes show in every game, the practice quiz and lesson plans.

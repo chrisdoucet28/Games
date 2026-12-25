@@ -1,27 +1,37 @@
 import { useState } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { OrderUpItem } from "../shared/OrderUpItem";
-import type { OrderUpStatePayload, OrderUpActionPayload } from "../../lib/liveSession";
+import type { OrderUpStatePayload, OrderUpActionPayload, OrderUpTicketInfo } from "../../lib/liveSession";
 
 type Props = {
   state: OrderUpStatePayload;
   teamId: string | number;
   onAction: (payload: OrderUpActionPayload) => void;
+  // Set when a student plays alone (OrderUpGame with selfPlay): the game checks the sentence instead of a teacher.
+  solo?: {
+    problem: { ticketId: number; text: string } | null;
+    example: (ticket: OrderUpTicketInfo) => string | undefined;
+    onRelease: (ticketId: number) => void;
+    onSkip: (ticketId: number) => void;
+  };
 };
+
+const quiet: React.CSSProperties = { background: "none", color: "#4B5563", border: "1px solid #D1D5DB", borderRadius: "10px", minHeight: "40px", padding: "8px 12px", fontSize: "15px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer" };
 
 // Screen-authoritative, like PhoneHotSeatView — this view never generates its own tickets or runs
 // its own timers, it just renders whatever the screen's latest broadcast says and forwards a claim
 // tap back as a one-shot action. Unlike every other phone-mode game, several teams (including this
 // one) can be simultaneously "active" here — there's no single "my turn" concept, just an ever-
 // changing shared board every connected phone renders its own claimed-vs-open view off of.
-export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
+export function PhoneOrderUpView({ state, teamId, onAction, solo }: Props) {
   const team = state.roster.find(t => t.id === teamId);
   // Keyed by ticket id, not a single value — a team can hold several claimed tickets at once.
   // Local edits shadow the broadcast value until submitted; a reconnecting phone naturally
   // prefills from the ticket's own submittedSentence, so no sync effect is needed.
   const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [exampleFor, setExampleFor] = useState<number | null>(null);
 
-  const wrapStyle: React.CSSProperties = {
+  const wrapStyle: React.CSSProperties = solo ? { fontFamily: "inherit", color: "#831843" } : {
     minHeight: "100vh", padding: "20px 18px", fontFamily: "'Segoe UI',system-ui,sans-serif", color: "#831843",
     background: "radial-gradient(ellipse at 50% -10%,#FFE4E6 0%,#FFF1F2 60%,#FFFFFF 100%)",
   };
@@ -89,10 +99,17 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
                         onChange={e => setDrafts(prev => ({ ...prev, [t.id]: e.target.value }))}
                         maxLength={300}
                         rows={2}
+                        aria-label="Your sentence"
+                        autoFocus={!!solo}
+                        {...(solo ? { autoCorrect: "off", spellCheck: false } : {})}
                         placeholder="Type your sentence…"
                         style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 8px", fontSize: "16px", fontFamily: "inherit", resize: "vertical" }}
                       />
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
+                      {solo?.problem?.ticketId === t.id && <div role="status" style={{ fontSize: "15px", fontWeight: 800, color: "#B45309", margin: "4px 0" }}>{solo.problem.text}</div>}
+                      {solo && exampleFor === t.id && <div style={{ fontSize: "15px", fontWeight: 700, color: "#15803D", margin: "4px 0" }}>Example: {solo.example(t)}</div>}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: "8px", marginTop: "6px" }}>
+                        {solo && <button type="button" onClick={() => solo.onRelease(t.id)} style={quiet}>Give it back</button>}
+                        {solo?.example(t) && exampleFor !== t.id && <button type="button" onClick={() => setExampleFor(t.id)} style={quiet}>See an example</button>}
                         {submitted && <span style={{ fontSize: "16px", fontWeight: "800", color: "#22C55E" }}>✅ Submitted</span>}
                         <button
                           onClick={() => onAction({ teamId, action: "submitSentence", ticketId: t.id, sentence: value.trim() })}
@@ -102,7 +119,7 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
                             borderRadius: "8px", padding: "10px 20px", fontSize: "16px", fontWeight: "800",
                             cursor: value.trim() === "" ? "not-allowed" : "pointer",
                           }}
-                        >Submit</button>
+                        >{solo ? "Serve" : "Submit"}</button>
                       </div>
                     </>
                   )}
@@ -119,8 +136,9 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {openTickets.map(t => (
+            <div key={t.id} style={{ display: "flex", flexDirection: "column" }}>
             <button
-              key={t.id}
+              type="button"
               onClick={() => onAction({ teamId, action: "claimTicket", ticketId: t.id })}
               style={{ background: "white", border: "1.5px dashed #FBCFE8", borderRadius: "14px", padding: "10px 12px", textAlign: "left", cursor: "pointer" }}
             >
@@ -130,6 +148,8 @@ export function PhoneOrderUpView({ state, teamId, onAction }: Props) {
               </div>
               <div>{t.items.map((item, i) => <OrderUpItem key={i} item={item} />)}</div>
             </button>
+            {solo && <button type="button" onClick={() => solo.onSkip(t.id)} style={{ ...quiet, border: "none", alignSelf: "flex-end" }}>Skip this customer</button>}
+            </div>
           ))}
         </div>
       )}

@@ -769,7 +769,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
                 <button onClick={confirmKeep} className="hp-btn" style={{ width: "100%", background: "#FCD34D", color: "#150F00", border: "3px solid #1A1A2E", borderRadius: 12, padding: 13, fontSize: 17, fontWeight: 900, fontFamily: "inherit", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}>Go on <Icon name="next" size={14} /></button>
               </div>
             ) : (
-              <SelfAnswer key={`${round}-${qi}`} question={q} quick onAnswered={ok => { selfPlay.onAnswer(q, ok); revealAnswer(); }} onDone={ok => { if (ok) confirmPass(); else confirmKeep(); }} />
+              <SelfAnswer key={`${round}-${qi}`} question={q} quick onStop={revealAnswer} onAnswered={ok => { selfPlay.onAnswer(q, ok); revealAnswer(); }} onDone={ok => { if (ok) confirmPass(); else confirmKeep(); }} />
             )}
           </>
         ))}

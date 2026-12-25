@@ -9,6 +9,7 @@ import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { SelfAnswer } from "../solo/SelfAnswer";
+import { TOPIC_LABEL } from "../../lib/soloTasks";
 import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
@@ -42,7 +43,10 @@ const CPU_THINK_MS = 1300;
 const CPU_JUDGE_MS = 1500;
 const CPU_SUCCESS_CHANCE = 0.65;
 // Playing alone, `questions` is one classroom board: 25 squares, row by row, each with its top and side words.
-const selfGrid = (q: QuestionData[]): MinefieldGrid[] => [{ topic: "", instructions: "", colLabels: q.slice(0, COLS).map(x => x.question ?? ""), rowLabels: Array.from({ length: ROWS }, (_, r) => q[r * COLS]?.task ?? "") }];
+const selfGrid = (all: QuestionData[]): MinefieldGrid[] => Array.from({ length: Math.floor(all.length / TOTAL) }, (_, n) => {
+  const q = all.slice(n * TOTAL, (n + 1) * TOTAL);
+  return { topic: TOPIC_LABEL.get(q[0].sourceTopic ?? "") ?? "", instructions: "", colLabels: q.slice(0, COLS).map(x => x.question ?? ""), rowLabels: Array.from({ length: ROWS }, (_, r) => q[r * COLS]?.task ?? "") };
+});
 const SELF_CPU_SUCCESS = { easy: 0.5, medium: 0.65, hard: 0.85 };
 // How long the mine explosion banner holds the screen before anything else can happen — see
 // afterJudge below. Matches the boom animation's own setTimeout duration further down, so the
@@ -160,7 +164,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
     return () => { if (forceFinalRef) forceFinalRef.current = null; };
   }, [forceFinalRef, phase]);
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
-  const selfQuestion = selfPlay && selectedTile !== null ? questions[selectedTile] : null;
+  const selfQuestion = selfPlay && selectedTile !== null ? questions[gridIndex * TOTAL + selectedTile] : null;
   useSelfFinish(selfPlay, phase === "final", () => {
     const mine = gameScoreByTeam[propTeams[0].id] ?? 0, theirs = gameScoreByTeam[cpuRef.current!.id] ?? 0;
     return { won: mine > theirs, headline: mine > theirs ? "You cleared the field!" : mine === theirs ? "A tie!" : "The computer cleared the field!", result: `You got ${mine} points. The computer got ${theirs}.` };
@@ -292,7 +296,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
     setSelectedTile(null);
     setLastResult(null);
     setBoom(false);
-    setPhase("intro");
+    setPhase(selfPlay ? "pick" : "intro");
   };
 
   const afterJudge = (correct: boolean) => {
@@ -358,7 +362,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
   };
   afterJudgeRef.current = afterJudge;
 
-  const longCols = !!selfPlay && grids[0].colLabels.some(l => l.length > 8);
+  const longCols = !!selfPlay && currentGrid.colLabels.some(l => l.length > 8);
   const TILE_H = 58;
   const GAP = 5;
   const selData = selectedTile !== null ? getSentence(selectedTile) : null;
@@ -441,6 +445,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
         <div style={{ color: "#C4B5FD", fontSize: "13px", lineHeight: 1.5 }}>{instructions}</div>
       </div>}
 
+      {selfPlay && topicRotation && <div style={{ textAlign: "center", fontWeight: 900, fontSize: 15, color: "#4C1D95", marginBottom: 8 }}>{phase === "topicComplete" ? "New words are coming…" : topic}</div>}
       <div style={{ background: t.color.bg, border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", marginBottom: "14px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
         <span style={{ color: "white", fontWeight: "900", fontSize: "17px" }}>
           {(phase === "pick" || phase === "topicComplete") && <><TeamIcon team={t} color="white" /> {t.name} - Pick a square!</>}
@@ -448,7 +453,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
           {phase === "judging" && "Teacher - Judge the sentence"}
         </span>
         <div style={{ background: "rgba(255,255,255,0.2)", borderRadius: "20px", padding: "4px 12px", color: "white", fontWeight: "700", fontSize: "13px" }}>
-          {topicRotation ? `Team ${activeTeam + 1}/${teams.length} | ${safeRevealed}/${totalSafe} safe` : `${safeRevealed}/${totalSafe} safe | ${MINE_COUNT} mines`}
+          {topicRotation && !selfPlay ? `Team ${activeTeam + 1}/${teams.length} | ${safeRevealed}/${totalSafe} safe` : `${safeRevealed}/${totalSafe} safe | ${MINE_COUNT} mines`}
         </div>
       </div>
 

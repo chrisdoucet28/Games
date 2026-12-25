@@ -658,7 +658,8 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   // button below) — only the countdown-vs-judged resolution mechanic is solo-exclusive.
   const contestIsSoloDuel = isSolo && phase === "contested" && contest?.step === "simultaneous";
   const soloOpponentRef = opponentType === "teacher" ? teacherRef : cpuRef;
-  const contestSeconds = (selfPlay ? SELF_CONTEST_SECONDS : CONTEST_SECONDS_BY_DIFFICULTY)[difficulty];
+  // A sentence of your own takes longer than one missing word.
+  const contestSeconds = (selfPlay ? SELF_CONTEST_SECONDS : CONTEST_SECONDS_BY_DIFFICULTY)[difficulty] * (selfPlay && isThemeMode ? 2 : 1);
   const { timeLeft: contestTimeLeft, stop: stopContestTimer } = useTurnTimer(
     contestSeconds,
     contestIsSoloDuel && contestReady,
@@ -1194,7 +1195,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
                 }}>
                   <div style={{ animation: "koCrownPop 0.5s ease-out" }}>{contest.reason === "neither" ? <Icon name="handshake" size={32} /> : <Icon name="crown" size={32} />}</div>
                   {contest.reason === "attacker" && <div style={{ fontWeight: "900", fontSize: "16px", color: "white" }}>{attacker?.name} captured {contest.zoneId}! +30 pts</div>}
-                  {selfPlay && contest.winner !== propTeams[0].id && <div style={{ fontWeight: 700, color: "#F3E8FF", marginTop: 6 }}>The answer was: {q?.answer}</div>}
+                  {selfPlay && q?.answer && contest.winner !== propTeams[0].id && <div style={{ fontWeight: 700, color: "#F3E8FF", marginTop: 6 }}>The answer was: {q?.answer}</div>}
                   {contest.reason === "defender" && <div style={{ fontWeight: "900", fontSize: "16px", color: "white" }}>{defender?.name} defended {contest.zoneId}! +20 bonus pts</div>}
                   {contest.reason === "neither" && <div style={{ fontWeight: "900", fontSize: "16px", color: "white" }}>Neither wins — {contest.zoneId} stays with {defender?.name}!</div>}
                 </div>

@@ -1,5 +1,5 @@
 import { getPracticeQuestions, type PracticeItem } from "./practiceContent";
-import { getSoloPool, soloTask, type SoloPoolGame } from "./soloTasks";
+import { getSoloPool, poolOf, soloTask, type SoloPoolGame } from "./soloTasks";
 import type { QuestionData } from "../types";
 import type { IconName } from "../components/shared/Icon";
 
@@ -13,8 +13,8 @@ export type SoloLevel = "easy" | "medium" | "hard";
 export type McqItem = Extract<PracticeItem, { kind: "mcq" }>;
 export type SentenceItem = Extract<PracticeItem, { kind: "auction" }>;
 export type FixItem = Extract<PracticeItem, { kind: "reveal" }>;
-// `pool` is for the games that run the classroom component, the other three lists for the rest.
-export type SoloQuestions = { mcq: McqItem[]; sentences: SentenceItem[]; fixes: FixItem[]; pool: QuestionData[]; enough: boolean };
+// `pool` is for the games that run the classroom component, the other lists for the rest.
+export type SoloQuestions = { mcq: McqItem[]; sentences: SentenceItem[]; fixes: FixItem[]; blanks: FixItem[]; speaking: FixItem[]; pool: QuestionData[]; enough: boolean };
 const OWN_COMPONENT = ["whack", "auction", "racetrack"];
 const MIN_POOL = 6;
 
@@ -61,7 +61,7 @@ export const SOLO_GAMES: {
     id: "racetrack", name: "Race Track", icon: "checkeredFlag", blurb: "Answer to roll the dice. Get to the finish first.", minutes: "7 min",
     accent: "#FCA5A5", muted: "#CBD5E1", bg: "radial-gradient(ellipse at 40% 40%,#0E2040 0%,#060E1C 100%)",
     steps: [
-      { title: "Answer", body: "Get it right to roll the dice and move." },
+      { title: "Answer", body: "Get it right to roll the dice. The questions change: fix, choose, fill in, speak." },
       { title: "Watch out", body: "Boosts push you forward. Mud and traps slow you down. Coins buy power-ups in the shop." },
       { title: "Win", body: "Reach the finish before two computer players." },
     ],
@@ -91,11 +91,11 @@ export const SOLO_GAMES: {
     levels: [{ id: "easy", title: "Easy", body: "Lots of time." }, { id: "medium", title: "Medium", body: "Less time." }, { id: "hard", title: "Hard", body: "Not much time, clever computer." }],
   },
   {
-    id: "hill", name: "King of the Hill", icon: "crown", blurb: "Fill in the blank to take hills and keep them.", minutes: "7 min",
+    id: "hill", name: "King of the Hill", icon: "crown", blurb: "Answer to take hills and keep them.", minutes: "7 min",
     accent: "#FCD34D", muted: "#FDE68A", bg: "radial-gradient(ellipse at 50% -10%,#DB2777 0%,#831843 45%,#1F0A1F 100%)",
     steps: [
       { title: "Choose", body: "Pick a hill. The big ones are worth more points." },
-      { title: "Type", body: "Type the missing word. Right: the hill is yours." },
+      { title: "Answer", body: "Type the missing word. In a theme topic, say your opinion or an example." },
       { title: "Defend", body: "Take a hill from the computer in a race against the clock." },
     ],
     levelQuestion: "How hard is the computer?",
@@ -116,7 +116,7 @@ export const SOLO_GAMES: {
     id: "hotpotato", name: "Hot Potato", icon: "potato", blurb: "Quick questions! Pass the potato before it explodes.", minutes: "7 min",
     accent: "#FED7AA", muted: "#FFEDD5", bg: "linear-gradient(160deg,#9A3412 0%,#7C2D12 60%,#431407 100%)",
     steps: [
-      { title: "Answer", body: "You have the potato? Type the answer fast." },
+      { title: "Answer", body: "You have the potato? Type a short answer fast." },
       { title: "Pass", body: "Right: the computer gets it. Wrong or too slow: you keep it." },
       { title: "Boom", body: "Don't be holding it when the round ends!" },
     ],
@@ -157,12 +157,12 @@ export const SOLO_GAMES: {
     levels: [{ id: "easy", title: "Easy", body: "Slow." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Fast." }],
   },
   {
-    id: "orderup", name: "Order Up", icon: "plate", blurb: "Customers are waiting! Write their sentences.", minutes: "5 min",
+    id: "orderup", name: "Order Up", icon: "plate", blurb: "Write one sentence with everything the customer wants.", minutes: "8 min",
     accent: "#FBCFE8", muted: "#FCE7F3", bg: "linear-gradient(160deg,#9D174D 0%,#500724 100%)",
     steps: [
-      { title: "Take it", body: "Tap an order to start it." },
-      { title: "Cook", body: "Use the notes to write the full sentence." },
-      { title: "Serve", body: "Serve it before the customer leaves. Longer sentences are worth more." },
+      { title: "Claim", body: "Tap a customer. They want 1, 2 or 3 things, like a word or a question." },
+      { title: "Write", body: "Type one sentence of your own with everything on the order." },
+      { title: "Serve", body: "Be quick! The game checks that nothing is missing, but not your grammar." },
     ],
     levelQuestion: "How patient are the customers?",
     levels: [{ id: "easy", title: "Easy", body: "Very patient." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "In a hurry." }],
@@ -188,12 +188,13 @@ function isBuildable(item: PracticeItem): item is FixItem {
 export async function getSoloQuestions(game: SoloGameId, topicIds: string[]): Promise<SoloQuestions> {
   if (!OWN_COMPONENT.includes(game)) {
     const pool = await getSoloPool(game as SoloPoolGame, topicIds);
-    return { mcq: [], sentences: [], fixes: [], pool, enough: pool.length >= MIN_POOL };
+    return { mcq: [], sentences: [], fixes: [], blanks: [], speaking: [], pool, enough: pool.length >= MIN_POOL };
   }
-  const all = await getPracticeQuestions(topicIds);
+  const asItems = (types: string[]) => (game !== "racetrack" ? Promise.resolve([]) : poolOf(topicIds, types).then(qs => qs.map((q): FixItem => ({ kind: "reveal", sourceTopic: q.sourceTopic ?? "", question: q }))));
+  const [all, blanks, speaking] = await Promise.all([getPracticeQuestions(topicIds), asItems(["fill in the blank"]), asItems(["speaking task"])]);
   const mcq = all.filter((i): i is McqItem => i.kind === "mcq");
   const sentences = all.filter((i): i is SentenceItem => i.kind === "auction");
-  return { mcq, sentences, fixes: all.filter(isBuildable), pool: [], enough: mcq.length > 0 && sentences.length > 0 };
+  return { mcq, sentences, fixes: all.filter(isBuildable), blanks, speaking, pool: [], enough: mcq.length > 0 && sentences.length > 0 };
 }
 
 export function shuffled<T>(items: T[]): T[] {

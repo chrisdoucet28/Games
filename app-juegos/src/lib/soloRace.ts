@@ -1,18 +1,8 @@
 import type { IconName } from "../components/shared/Icon";
-import { POWERUPS, TOTAL, type TrackSpace, type ZoneDef } from "./raceTrack";
+import { POWERUPS, TOTAL, type TrackSpace } from "./raceTrack";
 import type { SoundName } from "./sounds";
 
 // The solo race's rules. Every space does what it does in the classroom game (RaceTrackGame.resolveLanding).
-
-// The same four coloured stretches as in class. A computer can't mark speaking or a free answer, so
-// the last two stretches use question types it can mark.
-export const SOLO_ZONES: ZoneDef[] = [
-  { id: "fix", label: "Error Correction", short: "Error Fix", icon: "search", color: "#60A5FA", end: 15 },
-  { id: "mcq", label: "Multiple Choice", short: "Multi Choice", icon: "options", color: "#4ADE80", end: 30 },
-  { id: "sentence", label: "True or False", short: "True / False", icon: "check", color: "#F97316", end: 45 },
-  { id: "mixed", label: "Mixed Questions", short: "Mixed", icon: "shuffle", color: "#F7C948", end: TOTAL },
-];
-export const soloZone = (pos: number) => SOLO_ZONES.find(z => pos <= z.end) ?? SOLO_ZONES[3];
 
 export type Racer = { name: string; mascot: string; bg: string; dark: string; pos: number; coins: number; shields: number; skip: boolean; powerups: string[] };
 export type Landing = { racer: Racer; msg: string; color: string; icon: IconName; sfx?: SoundName; usedBanana: boolean };

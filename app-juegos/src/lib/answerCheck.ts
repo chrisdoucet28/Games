@@ -34,6 +34,9 @@ function allReadings(s: string): Set<string> {
   return new Set(out.map(o => o.trim()));
 }
 
+// The sentence with its short forms written out: don't → do not.
+export const writtenOut = (s: string): string => [...allReadings(s)][0] ?? "";
+
 const strict = (s: string) => s.toLowerCase().replace(/[‘’`´]/g, "'").replace(/\s+/g, " ").trim().replace(/^'|[.!?']+$/g, "");
 
 function same(a: string, b: string): boolean {

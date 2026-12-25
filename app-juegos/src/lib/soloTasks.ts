@@ -3,6 +3,8 @@ import { parseChoices } from "../hooks/useMoleGame";
 import { loadTopicLibrary } from "../data/loadTopicLibrary";
 import { TOPIC_OPTIONS } from "../data/topicOptions";
 import { plainWords } from "./answerCheck";
+import { near, PAST } from "./wordForms";
+import { orderWords } from "./orderCheck";
 
 // The questions for the solo versions of the classroom games. The student does what the class does:
 // types the word or the sentence, or says their own sentence. Nobody is there to judge, so a typed question
@@ -12,7 +14,8 @@ export type SoloTask =
   // `start` is already in the box: the sentence with the mistake.
   | { kind: "type"; prompt: string; accepted: string[]; start?: string; long: boolean; label?: string; cue?: string }
   // Spoken or typed freely. `needs` are words to use; see checkOpen for what can and can't be checked.
-  | { kind: "open"; prompt: string; starter?: string; sample?: string; needs: string[]; share?: number; min: number; mistake?: string };
+  // `compare`: the class answer, when a computer can't be sure about the student's. The student then compares the two.
+  | { kind: "open"; prompt: string; starter?: string; sample?: string; needs: string[]; share?: number; min: number; mistake?: string; compare?: string; typing?: boolean };
 
 const shuffle = <T,>(items: T[]): T[] => {
   const out = [...items];
@@ -43,16 +46,8 @@ function correct(question: string, answer: string, maxWords = 16): SoloTask | nu
 }
 
 // ── Sentences from notes: 'she / call / her mum' → She didn't call her mum. ──
-const IRREGULAR = "be am is are was were been being|have has had having|do does did done|go goes went gone|get got gotten|make made|take took taken|come came|see saw seen|know knew known|think thought|give gave given|find found|tell told|say said|leave left|feel felt|bring brought|buy bought|begin began begun|keep kept|hold held|write wrote written|stand stood|hear heard|meet met|run ran|pay paid|sit sat|speak spoke spoken|lie lay lain|lead led|grow grew grown|lose lost|fall fell fallen|send sent|build built|understand understood|draw drew drawn|break broke broken|spend spent|rise rose risen|drive drove driven|wear wore worn|choose chose chosen|eat ate eaten|drink drank drunk|sleep slept|teach taught|catch caught|fly flew flown|forget forgot forgotten|sing sang sung|swim swam swum|win won|sell sold|steal stole stolen|throw threw thrown|wake woke woken|hide hid hidden|ride rode ridden|shake shook shaken|bite bit bitten|blow blew blown|fight fought|freeze froze frozen|hang hung|learn learnt|light lit|mean meant|ring rang rung|seek sought|shoot shot|show shown|shine shone|sink sank sunk|stick stuck|sweep swept|swear swore sworn|tear tore torn|deal dealt|dream dreamt|burn burnt|feed fed|bend bent|lend lent|good better best|bad worse worst|far further furthest|I me my mine|he him his|she her hers|we us our|they them their|many much more most|little less least".split("|").map(l => l.toLowerCase().split(" "));
-const LEMMA = new Map(IRREGULAR.flatMap(l => l.map(w => [w, l[0]] as const)));
-const PAST = new Set(IRREGULAR.slice(0, 85).flatMap(l => l.slice(1)).filter(w => !/ing$|^(am|is|are|been|has|does|goes|done|gone|seen|known|taken|given|written|spoken|broken|driven|chosen|eaten|stolen|worn|shown|flown|grown|fallen|drawn|thrown)$/.test(w)));
 const LITTLE = new Set("a an the i you he she it we they me him her us them my your his its our their this that these those am is are was were be been being do does did have has had having not no than more most by if to who which that whose where when while and but of in on at for from with about as there".split(" "));
-const stem = (w: string) => {
-  const s = (LEMMA.get(w) ?? w).replace(/(ies|ied|ier|iest|ily)$/, "y").replace(/(ing|ed|es|er|est|ly|s|e|d)$/, "").replace(/([bdglmnprt])\1$/, "$1");
-  return s.length < 2 ? w : s;
-};
-const near = (a: string, b: string) => { const [x, y] = [stem(a), stem(b)]; return x === y || (Math.min(x.length, y.length) >= 3 && Math.abs(x.length - y.length) <= 3 && (x.startsWith(y) || y.startsWith(x))); };
-const TOPIC_LABEL = new Map(TOPIC_OPTIONS.map(t => [t.value as string, t.label as string]));
+export const TOPIC_LABEL = new Map(TOPIC_OPTIONS.map(t => [t.value as string, t.label as string]));
 
 // What to do with the notes, like "Past Simple: negative". In class the lock shows this before the question.
 function rewriteLabel(q: QuestionData): string {
@@ -116,11 +111,50 @@ function minefieldTask(col: string, row: string): SoloTask {
   return { kind: "open", prompt: `${col} + ${row}`, needs: [...new Set(needs)], share: 0.5, min: 4 };
 }
 
+// Short questions with only one right answer: one of two things in the question ("before or after?"), yes or no,
+// or a form of a word ("Comparative of 'tall'?").
+function clearAnswers(question: string, answer: string): string[] | null {
+  const short = answer.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  if (!/[a-z0-9]/i.test(short) || /…|\+|\.\./.test(short)) return null;
+  const yesNo = short.match(/^(yes|no)\b/i)?.[1];
+  if (yesNo && !/answer '|reply|respond/i.test(question) && /^('|do|does|did|is|are|was|were|can|has|have|would|will)\b|\?$/i.test(question) && !/ or /.test(question)) return [short, yesNo];
+  // "was/were writing" is two answers: was writing, were writing.
+  const shared = short.match(/^(\S+\/\S+) (.+)$/);
+  const options = shared ? shared[1].split("/").map(w => `${w} ${shared[2]}`) : short.split(/\s*\/\s*/);
+  const asked = ` ${plainWords(question).join(" ")} `;
+  if (/ or /i.test(question) && options.length === 1 && asked.includes(` ${plainWords(short).join(" ")} `)) return [short];
+  const form = /→\s*(\?|\w+\?)|\b(comparative|superlative|plural|adverb|short form|past participle|past simple|past form|regular past|noun|adjective) (of|for|form)\b|^(regular|irregular) past\b|\b(past|perfect|continuous|possessive) of\b|^tag for\b|\b(day|month|season|number) (after|before)\b/i;
+  return form.test(question) && options.every(o => wordCount(o) <= 4) ? options.flatMap(o => (/^(the|I|you|he|she|it|we|they) /i.test(o) ? [o, o.replace(/^\S+ /, "")] : [o])) : null;
+}
+
+// Hot Potato's own questions. Many have one clear answer to type. The others are free, or the class answer is an
+// explanation: then the student types an answer and compares it, as the class does with the answer on the screen.
+function quickQuestion(question: string, answer: string): SoloTask {
+  const free = /^\(free/i.test(answer);
+  if (!free) {
+    const gap = (question.match(/___/g) ?? []).length === 1 ? blank(question, answer) : null;
+    if (gap) return gap;
+    if (/^(fix|correct)|fix it\.?$/i.test(question)) {
+      const fixed = correct(question.replace(/\s*[-–—]\s*fix it\.?$/i, ""), answer, 14);
+      if (fixed) return fixed;
+    }
+    if (/^(make (it )?(a |the )?(question|negative)|negative|question)\b[^:]*:/i.test(question) && singleAnswer(answer) && wordCount(answer) >= 3 && wordCount(answer) <= 8) return { kind: "type", prompt: question, accepted: [answer], long: true };
+    const clear = clearAnswers(question, answer);
+    if (clear) return { kind: "type", prompt: question, accepted: clear, long: false };
+    return { kind: "open", prompt: question, needs: [], min: 1, compare: answer, typing: true };
+  }
+  const sample = answer.replace(/^\(free( answer)?\s*[—–:-]*\s*/i, "").replace(/\)$/, "").trim();
+  return { kind: "open", prompt: question, needs: [], min: /\bsentence\b/i.test(question) ? 4 : 1, sample: sample || undefined, typing: true };
+}
+
+const FOR_TWO = /partner|classmate|role-?play|your (group|team|teacher)|in (pairs|groups)|each other/i;
+
 export function soloTask(q: QuestionData): SoloTask | null {
   const question = String(q.question ?? ""), answer = String(q.answer ?? "").trim();
   if (!question) return null;
   // Tasks for two people don't work alone.
-  if (q.type === "speaking task") return /partner|classmate|role-?play|your (group|team|teacher)|in (pairs|groups)|each other/i.test(question) ? null : speakingTask(question);
+  if (q.type === "speaking task") return FOR_TWO.test(question) ? null : speakingTask(question);
+  if (q.type === "open prompt") return FOR_TWO.test(question) ? null : { kind: "open", prompt: question, needs: [], min: 4 };
   if (q.type === "minefield") return minefieldTask(question, q.task ?? "");
   if (!answer) return null;
   switch (q.type) {
@@ -132,12 +166,7 @@ export function soloTask(q: QuestionData): SoloTask | null {
     case "rewrite sentences": return rewrite(q, question, answer);
     case "finish the sentence": return { kind: "open", prompt: `${question} …`, starter: question, sample: `${question} ${answer}`, needs: [], min: 1 };
     case "fill in the blank": return blank(question, answer);
-    case "quick question": {
-      if (question.includes("___")) return (question.match(/___/g) ?? []).length === 1 ? blank(question, answer) : null;
-      if (/^(fix|correct)/i.test(question)) return correct(question, answer, 8);
-      if (/^(make (it )?(a |the )?(question|negative)|negative|question)\b[^:]*:/i.test(question) && singleAnswer(answer) && wordCount(answer) >= 3 && wordCount(answer) <= 8) return { kind: "type", prompt: question, accepted: [answer], long: true };
-      return null;
-    }
+    case "quick question": return quickQuestion(question, answer);
     default: return null;
   }
 }
@@ -149,6 +178,8 @@ type Entry = {
   questions?: QuestionData[];
   halfSentences?: { starter: string; hint?: string; exampleCompletion: string }[];
   hotPotatoPrompts?: QuestionData[];
+  hotSeatWords?: { word: string }[];
+  spyRounds?: QuestionData[];
   cardTasks?: { task: string }[];
   minefieldGrid?: Grid | Grid[];
 };
@@ -160,25 +191,35 @@ const mix = <T,>(buckets: T[][]): T[] => {
   return out;
 };
 
-const TYPES: Record<Exclude<SoloPoolGame, "minefield">, string[]> = {
+const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup">, string[]> = {
   battleship: ["correct grammar mistakes"],
   vault: ["rewrite sentences"],
   castle: ["choose correct grammar", "correct grammar mistakes", "fill in the blank", "speaking task"],
   hill: ["fill in the blank"],
   hotpotato: ["quick question"],
-  zombie: ["finish the sentence", "speaking task"],
+  zombie: ["finish the sentence", "speaking task", "open prompt"],
   cards: ["speaking task"],
-  orderup: ["rewrite sentences"],
 };
 
 export async function getSoloPool(game: SoloPoolGame, topicIds: string[]): Promise<QuestionData[]> {
   const library = await loadTopicLibrary() as unknown as Record<string, Entry>;
-  // One classroom board, chosen from the student's topics: 25 squares, row by row.
+  // The classroom board of each topic: 25 squares, row by row. The words change every round, like in class.
   if (game === "minefield") {
     const boards = topicIds.flatMap(id => [library[id]?.minefieldGrid ?? []].flat().map(g => ({ id, g }))).filter(b => b.g.colLabels?.length === 5 && b.g.rowLabels?.length === 5);
-    const board = shuffle(boards)[0];
-    return board ? board.g.rowLabels.flatMap(row => board.g.colLabels.map(col => ({ type: "minefield", question: col, task: row, sourceTopic: board.id }))) : [];
+    return shuffle(boards).flatMap(b => b.g.rowLabels.flatMap(row => b.g.colLabels.map(col => ({ type: "minefield", question: col, task: row, sourceTopic: b.id }))));
   }
+  // What the class gets: the topics' words, and their grammar points with an example sentence.
+  if (game === "orderup") return mix(topicIds.map(id => [
+    ...(library[id]?.questions ?? []).filter(q => q.type === "rewrite sentences" && q.transform),
+    ...(library[id]?.hotSeatWords ?? []).filter(w => orderWords(w.word) !== null).map(w => ({ word: w.word }) as QuestionData),
+  ].map(q => ({ ...q, sourceTopic: id }))));
+  // With theme topics only, every hill is a speaking move ("Give your opinion: ..."), as in class.
+  const themes = topicIds.every(id => TOPIC_OPTIONS.find(t => t.value === id)?.focus === "theme");
+  return poolOf(topicIds, game === "hill" && themes ? ["speaking task"] : TYPES[game]);
+}
+
+export async function poolOf(topicIds: string[], types: string[]): Promise<QuestionData[]> {
+  const library = await loadTopicLibrary() as unknown as Record<string, Entry>;
   return mix(topicIds.map(id => {
     const e = library[id];
     if (!e) return [];
@@ -186,10 +227,9 @@ export async function getSoloPool(game: SoloPoolGame, topicIds: string[]): Promi
       ...(e.questions ?? []),
       ...(e.halfSentences ?? []).map(h => ({ type: "finish the sentence", question: h.starter, answer: h.exampleCompletion, hint: h.hint })),
       ...(e.cardTasks ?? []).map(t => ({ type: "speaking task", question: t.task })),
-      // Some topics have few quick questions with one clear answer, so their gap-fills join them.
       ...(e.hotPotatoPrompts ?? []).map(p => ({ type: "quick question", question: p.prompt, answer: p.answer, prompt: p.prompt, spanish: p.spanish })),
-      ...(game === "hotpotato" ? (e.questions ?? []).filter(q => q.type === "fill in the blank" || q.type === "choose correct grammar").map(q => ({ ...q, type: "quick question", prompt: q.question })) : []),
+      ...(e.spyRounds ?? []).map(r => ({ type: "open prompt", question: r.crewmatePrompt, crewmateTopic: r.crewmateTopic })),
     ];
-    return all.map(q => ({ ...q, sourceTopic: id })).filter(q => TYPES[game].includes(q.type ?? "") && soloTask(q) !== null);
+    return all.map(q => ({ ...q, sourceTopic: id })).filter(q => types.includes(q.type ?? "") && soloTask(q) !== null);
   }));
 }

@@ -867,10 +867,11 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
   const pickNextQuestion = useCallback((roundNumber: number): QuestionData | null => {
     if (!pool.length) return null;
     if (selfPlay) {
-      // Finish a sentence in the first two waves, then every kind. Nothing comes back until all have been used.
-      if (pool.every(q => selfUsedRef.current.has(q))) selfUsedRef.current.clear();
-      const unused = pool.filter(q => !selfUsedRef.current.has(q));
-      const next = (roundNumber <= 2 ? unused.find(q => q.type === "finish the sentence") : undefined) ?? unused[0];
+      // The same three steps as in class. Nothing comes back until all of its kind have been used.
+      const step = roundNumber <= HALF_SENTENCE_ROUND_CUTOFF ? "finish the sentence" : roundNumber <= SPEAKING_TASK_ROUND_CUTOFF ? "speaking task" : "open prompt";
+      const kind = pool.filter(q => q.type === step), from = kind.length > 0 ? kind : pool;
+      if (from.every(q => selfUsedRef.current.has(q))) from.forEach(q => selfUsedRef.current.delete(q));
+      const next = from.find(q => !selfUsedRef.current.has(q))!;
       selfUsedRef.current.add(next);
       return next;
     }
