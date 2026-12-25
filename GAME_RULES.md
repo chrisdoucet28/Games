@@ -24,14 +24,11 @@ Rules for this file:
 ## Solo games (students playing alone, `/play`)
 
 Separate, shorter versions for one student. The computer marks everything, so there is no speaking or free writing.
-- **Word Whack:** one 90-second turn, same moles and points as in class.
-- **Sentence Auction:** 10 sentences against two computer players. Start with 200, bet 25, 50, 100 or All in (once).
-  Nobody drops below 25.
 - They look and play as close to the classroom games as one student alone allows.
 - **Race Track:** the classroom board: 60 spaces, the same special spaces, coins and Shop, against two computer players.
   1-15 put the corrected sentence in order, 16-30 choose, 31-45 true or false, 46-60 mixed. Right = roll.
   Medium has 30 seconds (60 for ordering words), Hard 18 (40), Easy no clock.
-- **Sentence Auction:** 10 sentences, 200 coins, bets 25/50/100, ALL IN once, against two computer players.
+- **Sentence Auction:** 10 sentences, 200 coins, bets 25/50/100, ALL IN once, against two computer players. Nobody drops below 25.
 - **Word Whack:** 90 seconds, like the classroom phone. On a phone it starts once the phone is sideways.
 - Everything below is about the classroom versions.
 
