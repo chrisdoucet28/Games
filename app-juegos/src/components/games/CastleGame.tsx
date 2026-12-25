@@ -357,7 +357,7 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
       }
     });
     // Nobody can listen to a speaking task when a student plays alone, so Magic finishes a sentence instead.
-    if (selfPlay) map["speaking task"] = questions.filter(q => q.type === "finish the sentence");
+    if (selfPlay) map["speaking task"] = questions.filter(q => q.type === "speaking task");
     Object.keys(map).forEach(t => {
       if (map[t].length === 0) map[t] = questions.map(q => ({ ...q, type: t }));
       map[t] = [...map[t]].sort(() => Math.random() - 0.5);

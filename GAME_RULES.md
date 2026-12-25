@@ -23,24 +23,27 @@ Rules for this file:
 
 ## Solo games (students playing alone, `/play`)
 
-Separate, shorter versions for one student. The computer marks everything, so there is no speaking or free writing.
+Separate, shorter versions for one student. Students type or say the answer, as close to class as possible.
+- **Typed answers** are marked by the computer. Capitals, punctuation and short forms don't matter, and a small slip gets one more try.
+- **Spoken answers** (or typed instead) are open. The browser turns speech into text. The game only checks that the student used the given
+  words and said enough, then shows a model answer if there is one. It does not mark the grammar.
 - They look and play as close to the classroom games as one student alone allows.
 - **Race Track:** the classroom board: 60 spaces, the same special spaces, coins and Shop, against two computer players.
-  1-15 put the corrected sentence in order, 16-30 choose, 31-45 true or false, 46-60 mixed. Right = roll.
-  Medium has 30 seconds (60 for ordering words), Hard 18 (40), Easy no clock.
+  1-15 type the correction, 16-30 choose, 31-45 true or false, 46-60 mixed. Right = roll.
+  Medium has 30 seconds (75 for typing), Hard 18 (50), Easy no clock.
 - **Sentence Auction:** 10 sentences, 200 coins, bets 25/50/100, ALL IN once, against two computer players. Nobody drops below 25.
 - **Word Whack:** 90 seconds, like the classroom phone. On a phone it starts once the phone is sideways.
 - **The nine below are the classroom games themselves**, run with one student ("Player 1") against the computer. The student
-  answers on the screen and the computer marks it: choose, put words in order, or spell with letter tiles.
-  - **Battleship:** 4x4 sea, 5 ships each. Easy fires anywhere, Medium and Hard sometimes aim at a ship.
-  - **Vault Heist:** put the sentence in order. 75, 55 or 40 seconds. The first open vault ends the game.
-  - **King of the Hill:** spell the missing word. Duels last 40, 30 or 20 seconds.
-  - **Castle Defense:** sword = choose, shield = correct the mistake, focus = spell, magic = finish the sentence.
-  - **Hot Potato:** 5 rounds of 60 seconds. 30, 24 or 17 seconds a question. Secret awards stay.
-  - **Minefield:** same 5x5 board and 7 mines, but each column is a kind of question (Choose, Fix, Fill in, Build, Finish).
-  - **Zombie Siege:** finish the sentence in waves 1-2, then mixed. The zombies wait while a mistake is explained.
-  - **Card Shuffle:** 5 rounds, no computer player. Star card 120, any other 30.
-  - **Order Up:** 4 minutes. An order is one sentence to build: up to 6 words = 1 dish, 7-9 = 2, 10+ = 3.
+  answers on their own screen.
+  - **Battleship:** the wrong sentence is already in the box; the student corrects it. 4x4 sea, 5 ships each. Easy fires anywhere, Medium and Hard sometimes aim at a ship.
+  - **Vault Heist:** write the sentence from the notes. 120, 90 or 60 seconds. The first open vault ends the game.
+  - **King of the Hill:** type the missing word. Duels last 40, 30 or 20 seconds.
+  - **Castle Defense:** sword = choose, shield = type the correction, focus = type the word, magic = speaking task.
+  - **Hot Potato:** 5 rounds of 60 seconds. Type the answer in 36, 28 or 20 seconds. Secret awards stay.
+  - **Minefield:** the classroom board of one of the topics. Say a sentence with the top and side words. 7 mines.
+  - **Zombie Siege:** say the end of a sentence in waves 1-2, then speaking tasks too.
+  - **Card Shuffle:** the classroom speaking tasks. 5 rounds, no computer player. Star card 120, any other 30.
+  - **Order Up:** 5 minutes. An order is one sentence to write from notes: up to 6 words = 1 dish, 7-9 = 2, 10+ = 3.
 - Everything below is about the classroom versions.
 
 ## Summary

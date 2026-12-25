@@ -60,12 +60,12 @@ const SESSION_SECONDS_BY_LENGTH: Record<string, number> = { short: 480, medium: 
 // DISH_SET_BONUS combo payout on top of normal per-ticket points (paid immediately, not saved up
 // for round-end, so it lands as a real live moment — banner and all — not a hidden final-screen
 // calculation). Keeps paying out every DISH_SET_SIZE more of the same dish, no cap.
-// Playing alone: a short shift, and customers who wait less because the words are already on the screen.
-const SELF_SESSION_SECONDS = 240;
+// Playing alone: a short shift, and customers who wait less because the notes are already on the screen.
+const SELF_SESSION_SECONDS = 300;
 const SELF_TICKET_SECONDS: Record<"easy" | "medium" | "hard", Record<number, number>> = {
-  easy: { 1: 90, 2: 120, 3: 150 },
-  medium: { 1: 60, 2: 80, 3: 100 },
-  hard: { 1: 40, 2: 55, 3: 70 },
+  easy: { 1: 150, 2: 180, 3: 210 },
+  medium: { 1: 100, 2: 130, 3: 160 },
+  hard: { 1: 70, 2: 90, 3: 110 },
 };
 const DISH_SET_SIZE = 3;
 const DISH_SET_BONUS = 30;
@@ -300,7 +300,7 @@ function generateTicket(
   };
 }
 
-// Playing alone, an order is one real sentence to build. A longer sentence is a bigger order.
+// Playing alone, an order is one sentence to write from notes. A longer sentence is a bigger order.
 function selfTicket(question: QuestionData, id: number, difficulty: TicketDifficulty): Ticket {
   const length = String(question.answer).trim().split(/\s+/).length;
   const dishes = length <= 6 ? 1 : length <= 9 ? 2 : 3;

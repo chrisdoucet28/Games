@@ -449,7 +449,7 @@ const STYLE_TAG = (
     .zs-btn:disabled{opacity:0.4;cursor:not-allowed}
     /* Map on the left, prompt and team buttons on the right, so it all fits a laptop without scrolling. */
     .zs-map-compact{max-width:430px}
-    @media (max-width: 760px){.zs-map-compact{max-width:38vh}}
+    @media (max-width: 760px){.zs-map-compact{max-width:30vh}}
     .zs-play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
     @media (max-width: 760px){.zs-play{grid-template-columns:minmax(0,1fr)}}
   `}</style>
@@ -1297,7 +1297,7 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
           </div>
 
         <div style={{ width: "100%" }}>
-          {selfPlay ? currentQuestion && (
+          {selfPlay ? currentQuestion && !siege.awaitingNextWave && (
             <SelfAnswer key={promptNo} question={currentQuestion} quick
               onAnswered={ok => { selfPlay.onAnswer(currentQuestion, ok); if (!ok) selfReadingRef.current = true; }}
               onDone={ok => {

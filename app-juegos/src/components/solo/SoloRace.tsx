@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
 import { buildTrack, POWERUPS, TOTAL, TRACK_BOTTOM_MARGIN, TRACK_TOP, type FxRing } from "../../lib/raceTrack";
-import { pickRivals, shuffled, stripQuotes, words, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type SentenceItem, type FixItem } from "../../lib/soloGames";
+import { pickRivals, shuffled, stripQuotes, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type SentenceItem, type FixItem } from "../../lib/soloGames";
 import { d6, land, SOLO_ZONES, soloZone, travel, type Racer } from "../../lib/soloRace";
 import { playSound } from "../../lib/sounds";
 import { Icon, type IconName } from "../shared/Icon";
 import { DiceFace, RaceBoard, RaceTrackStyles } from "../shared/RaceBoard";
 import { MascotSprite } from "../shared/TeamIcon";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
+import { soloTask } from "../../lib/soloTasks";
+import { TypeAnswer } from "./SelfAnswer";
 import { bigButton, SOLO_INK } from "./soloStyles";
+
+// The wrong sentence is already in the box, so the student only corrects it.
+const fixTask = (item: FixItem) => { const t = soloTask(item.question); return t?.kind === "type" ? t : null; };
 
 // Race Track for one student, on the classroom game's own 60-space board, with its spaces, coins and
 // shop. A right answer rolls the dice; a wrong one means staying put. Two computer players race too.
@@ -16,9 +21,9 @@ const RIVAL_ROLLS: Record<SoloLevel, number> = { easy: 0.42, medium: 0.58, hard:
 
 type Question = { kind: "mcq"; item: McqItem } | { kind: "sentence"; item: SentenceItem } | { kind: "fix"; item: FixItem };
 type Kind = Question["kind"];
-// Putting words in order takes longer than choosing. Easy has no clock.
+// Typing takes longer than choosing. Easy has no clock.
 const SECONDS: Record<SoloLevel, Record<Kind, number> | null> = {
-  easy: null, medium: { mcq: 30, sentence: 30, fix: 60 }, hard: { mcq: 18, sentence: 18, fix: 40 },
+  easy: null, medium: { mcq: 30, sentence: 30, fix: 75 }, hard: { mcq: 18, sentence: 18, fix: 50 },
 };
 const KIND_LABEL: Record<Kind, string> = { fix: "Fix the mistake", mcq: "Choose the right word", sentence: "Correct, or a mistake?" };
 
@@ -305,7 +310,7 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
                 {/* The look of the classroom question card (QuestionCard), with answers to tap. */}
                 <div style={{ background: "#FFFFFF", color: SOLO_INK, border: `4px solid ${SOLO_INK}`, borderRadius: 20, boxShadow: `4px 4px 0 ${SOLO_INK}`, padding: wide ? "18px 24px 22px" : "12px 10px 14px", textAlign: "center" }}>
                   <div style={{ display: "inline-block", border: `2px solid ${SOLO_INK}`, borderRadius: 8, padding: "2px 10px", color: "#0369A1", fontWeight: 900, fontSize: 13, marginBottom: 10 }}>{KIND_LABEL[question.kind]}</div>
-                  <div style={{ fontSize: wide ? 22 : 18, lineHeight: 1.35, fontWeight: 800, marginBottom: 12, overflowWrap: "break-word" }}>{text}</div>
+                  <div style={{ fontSize: wide ? 22 : 18, lineHeight: 1.35, fontWeight: 800, marginBottom: 12, overflowWrap: "break-word" }}>{question.kind === "fix" ? "Correct this sentence." : text}</div>
                   {question.kind === "mcq" ? (
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
                       {question.item.choices.map((c, i) => <button key={`${turn}-${c}`} type="button" onClick={() => answer(i === question.item.correctIdx)} style={{ ...bigButton("#E0F2FE"), minHeight: 46, padding: "8px 10px" }}>{c}</button>)}
@@ -315,7 +320,7 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
                       <button type="button" onClick={() => answer(question.item.isCorrect)} style={{ ...bigButton("#86EFAC"), minHeight: 46 }}><Icon name="check" size={16} /> Correct</button>
                       <button type="button" onClick={() => answer(!question.item.isCorrect)} style={{ ...bigButton("#FCA5A5"), minHeight: 46 }}><Icon name="close" size={16} /> Mistake</button>
                     </div>
-                  ) : <SentenceTiles key={turn} answer={right} onCheck={ok => answer(ok)} />}
+                  ) : fixTask(question.item) && <TypeAnswer key={turn} task={fixTask(question.item)!} onMark={ok => answer(ok)} />}
                 </div>
               </>
             )}
@@ -353,29 +358,6 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
         )}
         {toast && <div key={toast.key} role="status" style={{ position: "absolute", bottom: 14, left: "50%", transform: "translateX(-50%)", background: "#172438", border: "2px solid #F7C948", borderRadius: 10, padding: "8px 14px", color: "#F7C948", fontWeight: 800, fontSize: 14, zIndex: 10, animation: "rtToast 2.6s ease-in-out forwards", width: "max-content", maxWidth: "88%", boxSizing: "border-box", textAlign: "center", pointerEvents: "none" }}>{toast.text}</div>}
       </div>
-    </div>
-  );
-}
-
-// The words of the correct sentence, mixed up. Tap to place a word, tap it again to take it back.
-function SentenceTiles({ answer, onCheck }: { answer: string; onCheck: (correct: boolean) => void }) {
-  const [tiles] = useState(() => shuffled(words(answer)));
-  const [placed, setPlaced] = useState<number[]>([]);
-  const tile = (i: number, onClick: () => void) => (
-    <button key={i} type="button" onClick={onClick}
-      style={{ minHeight: 42, padding: "6px 11px", borderRadius: 10, border: `2px solid ${SOLO_INK}`, background: "#E0F2FE", color: "#150F00", fontSize: 16, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>{tiles[i]}</button>
-  );
-  const full = placed.length === tiles.length;
-  return (
-    <div>
-      <div style={{ fontSize: 14, color: "#4B5563", textAlign: "center", marginBottom: 8 }}>Tap the words to write it correctly.</div>
-      <div style={{ minHeight: 60, boxSizing: "border-box", border: "2px dashed #64748B", borderRadius: 12, padding: 7, display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-        {placed.map(i => tile(i, () => setPlaced(p => p.filter(x => x !== i))))}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, justifyContent: "center", marginBottom: 12 }}>
-        {tiles.map((_, i) => (placed.includes(i) ? null : tile(i, () => setPlaced(p => (p.includes(i) ? p : [...p, i])))))}
-      </div>
-      <button type="button" disabled={!full} onClick={() => onCheck(placed.map(i => tiles[i]).join(" ") === words(answer).join(" "))} style={bigButton("#FCD34D", "#150F00", !full)}>Check</button>
     </div>
   );
 }

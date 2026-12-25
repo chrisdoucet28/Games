@@ -139,6 +139,8 @@ export function SoloScreen() {
   if (phase === "done" && outcome) {
     const correct = outcome.answers.filter(a => a.correct).length;
     // A question missed twice is listed once.
+    // Nobody marks a spoken answer, so those games don't say "right".
+    const spoken = ["minefield", "zombie", "cards"].includes(game.id);
     const missed = [...new Set<PracticeItem>(outcome.answers.filter(a => !a.correct).map(a => a.item))];
     return (
       <div style={{ ...page, background: "#F0F9FF", color: INK }}>
@@ -152,7 +154,7 @@ export function SoloScreen() {
             {outcome.isNew && outcome.before !== null && <p style={{ margin: "0 0 6px", fontWeight: 900, color: "#B45309" }}>New best on this device!</p>}
             {!outcome.isNew && outcome.before !== null && <p style={{ margin: "0 0 6px", fontSize: "14px", fontWeight: 700, color: "#4B5563" }}>Best on this device: {outcome.before} {outcome.best?.unit}</p>}
             <p style={{ margin: "8px 0 16px", fontSize: "16px", fontWeight: 900, color: SKY }}>
-              {outcome.answers.length === 0 ? "You didn't answer any questions this time." : `${correct} of ${outcome.answers.length} answers right`}
+              {outcome.answers.length === 0 ? "You didn't answer any questions this time." : spoken ? `You answered ${correct} of ${outcome.answers.length}` : `${correct} of ${outcome.answers.length} answers right`}
             </p>
             {reward && <RewardBox reward={reward} onRetry={retry} />}
             {reward && firstTries(outcome.answers).length < outcome.answers.length && <p style={{ margin: "-10px 0 18px", fontSize: "13px", color: "#4B5563" }}>Each question earns XP once per game, on your first try.</p>}

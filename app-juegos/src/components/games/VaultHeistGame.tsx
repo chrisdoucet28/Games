@@ -44,7 +44,7 @@ const LOCK_COUNT = 5;
 // with easy/medium giving slower-writing teams more room. Chosen on the intro screen before rolling.
 const TURN_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 40, medium: 30, hard: 25 };
 // Tapping words into order takes longer than writing on a mini whiteboard.
-const SELF_SECONDS: Record<Difficulty, number> = { easy: 75, medium: 55, hard: 40 };
+const SELF_SECONDS: Record<Difficulty, number> = { easy: 120, medium: 90, hard: 60 };
 const REVEAL_MS = 3000;
 // Each lock is worth more than the one before. A lock pays only the FIRST time a team opens it, so
 // losing a lock and opening it again can't earn the same points twice.

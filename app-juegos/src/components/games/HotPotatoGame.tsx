@@ -20,7 +20,7 @@ const GM = GAME_MODES.find(g => g.id === "hotpotato")!;
 const TURN_SECONDS_OPTIONS = [15, 20, 25, 30];
 const ROUND_SECONDS_MULT = 4;
 // Playing alone: longer to answer (tapping is slower than speaking), but a computer that doesn't keep you waiting.
-const SELF_TURN_SECONDS = { easy: 30, medium: 24, hard: 17 };
+const SELF_TURN_SECONDS = { easy: 36, medium: 28, hard: 20 };
 const SELF_ROUND_SECONDS = 60;
 const SELF_CPU_SECONDS = 9;
 const TOTAL_ROUNDS = 5;
