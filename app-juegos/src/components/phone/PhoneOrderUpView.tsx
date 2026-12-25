@@ -106,7 +106,7 @@ export function PhoneOrderUpView({ state, teamId, onAction, solo }: Props) {
                         style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 8px", fontSize: "16px", fontFamily: "inherit", resize: "vertical" }}
                       />
                       {solo?.problem?.ticketId === t.id && <div role="status" style={{ fontSize: "15px", fontWeight: 800, color: "#B45309", margin: "4px 0" }}>{solo.problem.text}</div>}
-                      {solo && exampleFor === t.id && <div style={{ fontSize: "15px", fontWeight: 700, color: "#15803D", margin: "4px 0" }}>Example: {solo.example(t)}</div>}
+                      {solo && exampleFor === t.id && <div style={{ fontSize: "15px", fontWeight: 700, color: "#15803D", margin: "4px 0" }}>{solo.example(t)}</div>}
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: "8px", marginTop: "6px" }}>
                         {solo && <button type="button" onClick={() => solo.onRelease(t.id)} style={quiet}>Give it back</button>}
                         {solo?.example(t) && exampleFor !== t.id && <button type="button" onClick={() => setExampleFor(t.id)} style={quiet}>See an example</button>}

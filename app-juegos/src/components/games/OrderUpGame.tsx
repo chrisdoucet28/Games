@@ -301,7 +301,7 @@ function orderQuestion(ticket: Pick<Ticket, "items">, questions: QuestionData[])
   const word = ticket.items.find(i => i.kind === "vocab");
   const from = grammar?.kind === "grammar" ? questions.find(q => q.transform === grammar.transform) : undefined;
   const source = from ?? questions.find(q => word?.kind === "vocab" && q.word === word.word) ?? questions[0];
-  return { type: "order", question: `One sentence with: ${parts.join(" + ")}`, answer: from?.answer?.split(/ \/ | \(/)[0] ?? "", sourceTopic: source?.sourceTopic };
+  return { type: "order", question: `One sentence with: ${parts.join(" + ")}`, answer: from?.answer && grammar?.kind === "grammar" ? `Example of “${grammar.label}”: ${from.answer.split(/ \/ | \(/)[0]}` : "", sourceTopic: source?.sourceTopic };
 }
 
 function totalDishes(counts: DishCounts | undefined): number {
