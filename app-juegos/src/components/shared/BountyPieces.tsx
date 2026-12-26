@@ -113,7 +113,7 @@ export function CpuCorrectRevealCard({ team, text }: { team: GameProps["teams"][
 // A wanted poster for an open (or being-fixed) bounty. `claimableTeams` already has the exclusion
 // rule (and the solo-play fallback) baked in by the caller — this component just renders whatever
 // list it's handed.
-export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPostFix, onCorrect, onWrong, onReveal, cpuSteal, isCpuFixing, humanExcluded, children }: {
+export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim, onPostFix, onCorrect, onWrong, onReveal, cpuSteal, isCpuFixing, fixIsFinal, humanExcluded, children }: {
   bounty: Bounty;
   team: GameProps["teams"][number] | undefined; // the claiming team, once claimed
   claimableTeams: GameProps["teams"];
@@ -129,12 +129,10 @@ export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim,
   // Solo only — the CPU's own countdown to steal THIS bounty, shown so the threat is visible
   // rather than a silent trap. Absent once claimed (the race is over either way by then).
   cpuSteal?: { name: string; timeLeft: number; totalSeconds: number };
-  // Solo only — true once the CPU has claimed this bounty and is mid-attempt (see
-  // cpuBeginFixAttempt). There's no real fix text to show here (unlike the CPU's own round entry,
-  // the human's original mistake has no answer key for the CPU to draw a real fix from), so this
-  // is a working indicator only, not a text-reveal — same "never fabricate" boundary as everywhere
-  // else the CPU appears, just with nothing honest to show instead of a fabricated fix.
+  // One team only: a computer player has claimed it and its fix isn't on the poster yet.
   isCpuFixing?: boolean;
+  // One team only: the fix is a computer player's, so there is nothing for the teacher to edit.
+  fixIsFinal?: boolean;
   // Solo only — true when claimableTeams is empty specifically because the human just failed their
   // own fix attempt (as opposed to no team existing yet at all) — the one case worth a sentence of
   // explanation, since a claim button silently disappearing otherwise reads as a bug, not a rule.
@@ -174,7 +172,7 @@ export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim,
               <div style={{ fontSize: "11px", fontWeight: "700", color: "#991B1B", padding: "6px 0" }}>No eligible team yet</div>
             ) : null}
             {humanExcluded && (
-              <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#991B1B", padding: "4px 0 0" }}>You just tried. Another player goes first now.</div>
+              <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#991B1B", padding: "4px 0 0" }}>{bounty.missCount === 1 ? "The computer players try first." : "You just tried. Another player goes first now."}</div>
             )}
             {cpuSteal && (
               <div style={{ marginTop: claimableTeams.length > 0 ? "8px" : 0 }}>
@@ -200,7 +198,7 @@ export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim,
               <div style={{ background: "white", border: "2px solid #22C55E", borderRadius: "8px", padding: "10px", margin: "0 0 8px", fontSize: "22px", fontWeight: "800", color: "#7F1D1D", lineHeight: 1.35 }}>
                 “{bounty.fixText}”
               </div>
-              {!isPhoneMode && (
+              {!isPhoneMode && !fixIsFinal && (
                 <button onClick={() => { setDraft(bounty.fixText ?? ""); onPostFix(""); }} className="bb-btn" style={{ background: "none", border: "none", color: "#9CA3AF", fontSize: "11px", fontWeight: "700", cursor: "pointer", marginBottom: "6px", textDecoration: "underline" }}>Edit</button>
               )}
               <div style={{ display: "flex", gap: "6px", justifyContent: "center" }}>

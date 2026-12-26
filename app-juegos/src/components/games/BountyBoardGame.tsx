@@ -28,6 +28,7 @@ import {
   type Bounty, type BountyRoundEntry,
 } from "../../lib/liveSession";
 import { phoneNeeds } from "../../lib/phoneCheck";
+import { findMistakes } from "../../lib/grammarCheck";
 import { topicName } from "../../lib/topicName";
 
 const GM = GAME_MODES.find(g => g.id === "bounty")!;
@@ -54,6 +55,8 @@ const MAX_ROUNDS = 8;
 // the same reason those games' CPU turns are near-instant, which this one deliberately isn't.
 type Difficulty = "easy" | "medium" | "hard";
 const CPU_STEAL_SECONDS = 15;
+// The student's own wrong sentence: the computer players go first, so this is only time to read the poster.
+const CPU_FIRST_SECONDS = 8;
 
 // Solo only — how often the CPU's own attempt to fix a stolen bounty is itself wrong, escalating
 // the bounty's value and sending it back to the original team, same as a human's own failed fix
@@ -104,11 +107,8 @@ type RoundRecapEntry = {
   // "finalText always got a real Correct click" invariant honest by saying so in the UI instead of
   // quietly breaking it.
   revealed?: boolean;
-  // True when the CPU (solo) won this bounty. The CPU never types a real fix for a student's own
-  // sentence (no answer key exists for freely-typed text), so there is no corrected version of
-  // the student's sentence to show — finalText is then the round's own model answer instead,
-  // labeled as such, never the student's unchanged wrong sentence passed off as a "final version".
-  cpuFixed?: boolean;
+  // One team only: the computer player that fixed it.
+  fixedBy?: string;
 };
 
 // The card for a team's ORIGINAL round submission — every team gets exactly one of these each
@@ -422,22 +422,10 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
 
   // Guarded inside the functional updater (not a separate read beforehand) — a screen click racing
   // a phone broadcast for the same bounty can't both succeed, same idiom as Order Up's claimTicket.
-  // Solo's only carve-out from the exclusion rule below is the VERY FIRST claim on a bounty
-  // (missCount === 1, i.e. still the original mistake, nobody has attempted a fix yet) — the CPU is
-  // the only "other team" in that mode, so without this carve-out the exclusion rule would leave
-  // the human with no claim button at all and hand every fresh mistake straight to the CPU. Once
-  // either side has actually attempted a fix and gotten it wrong, though, the same rule as every
-  // other mode applies in full: whoever just failed can't immediately re-claim it themselves — the
-  // CPU never manually claims through this function at all (it claims through cpuBeginFixAttempt
-  // above instead, which has no such carve-out), so this only ever gates the human's own re-claim.
+  // Whoever got it wrong last (the writer, at first) can't claim it until someone else has tried.
   const claimBounty = (bountyId: number, teamId: string | number) => {
     setBounties(prev => prev.map(b => {
       if (b.id !== bountyId || b.claimedBy !== undefined) return b;
-      if (isSolo) {
-        if (b.missCount === 1) return { ...b, claimedBy: teamId };
-        if (b.excludedTeamId === teamId) return b;
-        return { ...b, claimedBy: teamId };
-      }
       const otherTeamEligible = teams.some(t => t.id !== b.excludedTeamId);
       if (b.excludedTeamId === teamId && otherTeamEligible) return b;
       return { ...b, claimedBy: teamId };
@@ -489,25 +477,20 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
     pushBanner(<><Icon name="warning" size={14} /> Nobody fixed it — the correct answer was: "{currentPrompt.answer}"</>, "wrong");
   };
 
-  // The CPU's role in this game: it never writes a real fix for the human's own freely-typed
-  // mistake (there's no answer key for it to draw on, unlike its own round entries above), it only
-  // races the clock against the human's OWN open bounty and then either fixes it or doesn't. This
-  // only CLAIMS the bounty — the actual success/failure roll happens in the effect below, after a
-  // short "working" delay, via resolveCpuFixSuccess/resolveCpuFixFailure. Splitting claim from
-  // resolve (rather than doing both atomically) is what makes the CPU's attempt visible on screen,
-  // the same way a human claim shows "Team X is fixing it" before they submit anything.
+  // One team only: a computer player claims a bounty. Its fix comes after a short pause (see resolveRivalFix), so the
+  // class sees who is trying.
   const cpuBeginFixAttempt = (bountyId: number, cpuId: string | number) => {
     const bounty = bounties.find(b => b.id === bountyId);
     if (!bounty || bounty.claimedBy !== undefined) return;
     setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, claimedBy: cpuId } : b)));
   };
 
-  const resolveCpuFixSuccess = (bountyId: number, cpuId: string | number) => {
+  const resolveCpuFixSuccess = (bountyId: number, cpuId: string | number, fixText: string) => {
     const bounty = bounties.find(b => b.id === bountyId);
     if (!bounty) return;
     updateScore(cpuId, bounty.value);
     setGameScoreByTeam(prev => ({ ...prev, [cpuId]: (prev[cpuId] ?? 0) + bounty.value }));
-    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true, cpuFixed: true } : b)));
+    setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true, fixText } : b)));
     setRoundEntries(prev => prev.map(e => (e.teamId === bounty.originalTeamId ? { ...e, resolved: true } : e)));
     playSound("bounty");
     pushBanner(<><TeamIcon team={teams.find(t => t.id === cpuId)} color="white" /> {teams.find(t => t.id === cpuId)?.name} fixed it! +{bounty.value} pts</>, "wrong");
@@ -526,31 +509,45 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
     const missCount = bounty.missCount + 1;
     const value = BOUNTY_VALUE * (missCount + 1);
     setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, missCount, value, excludedTeamId: cpuId, claimedBy: undefined, fixText: undefined } : b)));
-    pushBanner(<><TeamIcon team={teams.find(t => t.id === cpuId)} color="white" /> {teams.find(t => t.id === cpuId)?.name} got it wrong. Now it's worth {bountyValue(value)}!</>, "wrong");
+    pushBanner(<><TeamIcon team={teams.find(t => t.id === cpuId)} color="white" /> {teams.find(t => t.id === cpuId)?.name} couldn't fix it. Now it's worth {bountyValue(value)}!</>, "wrong");
   };
 
   // One team only: the wrong sentence a computer player wants, and which one of them. Nobody fixes their own mistake or
-  // tries again right after failing. The student gets a rival's wrong sentence first, with no clock on it: only after the
-  // student has tried and failed does the other computer player go for it.
+  // tries again right after failing. The student's own sentence goes to the computer players first, as in a class with
+  // several teams. The student gets a rival's wrong sentence first, with no clock on it, and also their own once it comes
+  // back with a mistake that the computer players can't find (see resolveRivalFix).
   const studentId = propTeams[0]?.id;
   const chaserOf = (b: Bounty) => {
     if (b.resolved || b.claimedBy !== undefined || (isRival(b.originalTeamId) && b.excludedTeamId !== studentId)) return undefined;
+    if (b.originalTeamId === studentId && b.excludedTeamId !== studentId && findMistakes(b.wrongText).mistakes.length === 0) return undefined;
     const able = teams.filter(t => isRival(t.id) && t.id !== b.originalTeamId && t.id !== b.excludedTeamId);
     return able[b.id % able.length];
   };
   const openBounty = isSolo ? bounties.find(b => chaserOf(b)) : undefined;
   const chaser = openBounty && chaserOf(openBounty);
   const { timeLeft: cpuStealTimeLeft } = useTurnTimer(
-    CPU_STEAL_SECONDS,
+    openBounty?.missCount === 1 ? CPU_FIRST_SECONDS : CPU_STEAL_SECONDS,
     phase === "playing" && !!openBounty,
     () => { if (openBounty && chaser) cpuBeginFixAttempt(openBounty.id, chaser.id); },
     openBounty ? `${openBounty.id}-${openBounty.missCount}` : "none"
   );
 
-  // How a computer player's try at fixing a sentence ends (see the <After> timers on the board).
+  // A computer player's try. A rival's sentence has a known answer, so the game knows if the fix is right. With the
+  // student's own sentence, fixed rules find typical mistakes (lib/grammarCheck): the fix, right or wrong, goes on the
+  // poster and the teacher judges it, like any team's. A mistake the rules don't know is one it can't fix.
   const resolveRivalFix = (bountyId: number, cpuId: string | number) => {
-    if (Math.random() >= CPU_FIX_FAIL_CHANCE_BY_DIFFICULTY[difficulty]) resolveCpuFixSuccess(bountyId, cpuId);
-    else resolveCpuFixFailure(bountyId);
+    const bounty = bounties.find(b => b.id === bountyId);
+    if (!bounty) return;
+    const works = Math.random() >= CPU_FIX_FAIL_CHANCE_BY_DIFFICULTY[difficulty];
+    if (isRival(bounty.originalTeamId)) {
+      const answer = cgmPool.find(q => q.question === bounty.originalWrongText)?.answer;
+      if (works && answer) resolveCpuFixSuccess(bountyId, cpuId, stripQuotes(answer));
+      else resolveCpuFixFailure(bountyId);
+      return;
+    }
+    const { text, mistakes } = findMistakes(bounty.wrongText);
+    if (mistakes.length === 0) { resolveCpuFixFailure(bountyId); return; }
+    submitBountyFix(bountyId, cpuId, works ? text : mistakes[Math.floor(Math.random() * mistakes.length)].wrongFix);
   };
 
   const roundComplete = roundEntries.length > 0 && roundEntries.every(e => e.resolved);
@@ -574,8 +571,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
       const bounty = bounties.find(b => b.originalTeamId === e.teamId);
       if (!bounty) return { teamId: e.teamId, finalText: e.text };
       if (bounty.revealed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? bounty.wrongText, originalWrongText: bounty.originalWrongText, revealed: true };
-      if (bounty.cpuFixed) return { teamId: e.teamId, finalText: currentPrompt.answer ?? "", originalWrongText: bounty.originalWrongText, cpuFixed: true };
-      return { teamId: e.teamId, finalText: bounty.fixText ?? bounty.wrongText, originalWrongText: bounty.originalWrongText };
+      return { teamId: e.teamId, finalText: bounty.fixText ?? bounty.wrongText, originalWrongText: bounty.originalWrongText, fixedBy: bounty.claimedBy !== undefined && isRival(bounty.claimedBy) ? teams.find(t => t.id === bounty.claimedBy)?.name : undefined };
     });
 
   const handleRoundDone = () => setRoundRecap(buildRoundRecap());
@@ -683,10 +679,8 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
       } else if (action.action === "claimBounty") {
         const bounty = bountiesRef.current.find(b => b.id === action.bountyId);
         if (!bounty || bounty.claimedBy !== undefined) return;
-        if (!isSolo) {
-          const otherTeamEligible = teamsRef.current.some(t => t.id !== bounty.excludedTeamId);
-          if (bounty.excludedTeamId === action.teamId && otherTeamEligible) return;
-        }
+        const otherTeamEligible = teamsRef.current.some(t => t.id !== bounty.excludedTeamId);
+        if (bounty.excludedTeamId === action.teamId && otherTeamEligible) return;
         claimBounty(action.bountyId, action.teamId);
       } else if (action.action === "submitBountyFix") {
         const bounty = bountiesRef.current.find(b => b.id === action.bountyId);
@@ -843,30 +837,13 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
                         "{r.finalText}"
                       </div>
                     </>
-                  ) : r.cpuFixed ? (
-                    <>
-                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
-                      <div style={{ background: "#FEF2F2", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", marginBottom: "8px", fontSize: "12px", fontWeight: "600", color: "#7F1D1D", textDecoration: "line-through" }}>
-                        "{r.originalWrongText}"
-                      </div>
-                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
-                        <TeamIcon team={teams.find(t => t.id === bounties.find(b => b.originalTeamId === r.teamId)?.claimedBy)} /> {teams.find(t => t.id === bounties.find(b => b.originalTeamId === r.teamId)?.claimedBy)?.name} fixed it. A good answer:
-                      </div>
-                      {r.finalText ? (
-                        <div style={{ background: "#FFFBEB", border: "1px dashed #FCD34D", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#92400E" }}>
-                          "{r.finalText}"
-                        </div>
-                      ) : (
-                        <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E" }}>Talk through how to fix it together.</div>
-                      )}
-                    </>
                   ) : r.originalWrongText ? (
                     <>
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#B91C1C", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>First try</div>
                       <div style={{ background: "#FEF2F2", border: "1px dashed #FCA5A5", borderRadius: "8px", padding: "6px 8px", marginBottom: "8px", fontSize: "12px", fontWeight: "600", color: "#7F1D1D", textDecoration: "line-through" }}>
                         "{r.originalWrongText}"
                       </div>
-                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#166534", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>Final version</div>
+                      <div style={{ fontSize: "10px", fontWeight: "800", color: "#166534", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px" }}>{r.fixedBy ? `${r.fixedBy} fixed it` : "Final version"}</div>
                       <div style={{ background: "#F0FDF4", border: "1px solid #BBF7D0", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#166534" }}>
                         "{r.finalText}"
                       </div>
@@ -960,7 +937,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
           {roundEntries.filter(e => isRival(e.teamId) && !e.resolved).map(e => (
             <After key={`${roundNumber}-${e.teamId}`} ms={CPU_ENTRY_DELAY_MS} onDone={() => resolveRivalEntry(e.teamId)} />
           ))}
-          {bounties.filter(b => !b.resolved && b.claimedBy !== undefined && isRival(b.claimedBy)).map(b => (
+          {bounties.filter(b => !b.resolved && b.claimedBy !== undefined && isRival(b.claimedBy) && !b.fixText).map(b => (
             <After key={`${b.id}-${b.missCount}`} ms={CPU_FIX_WORKING_MS} onDone={() => { if (b.claimedBy !== undefined) resolveRivalFix(b.id, b.claimedBy); }} />
           ))}
         </div>
@@ -972,27 +949,22 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
             </div>
             <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap", marginBottom: "10px" }}>
               {bounties.filter(b => !b.resolved).map(b => {
-                // Solo is its own case, not a variant of the exclusion rule below: the human is
-                // the manual-claim button for the ORIGINAL mistake (catching it before the CPU
-                // does, missCount === 1), same carve-out claimBounty itself makes. Once the human
-                // has actually attempted and failed their own fix, though, they're excluded exactly
-                // like everyone else until the CPU's had its turn — same rule as multi-team. The
-                // CPU is never a claimableTeams entry — it only ever claims automatically via the
-                // steal countdown, through cpuBeginFixAttempt, never through this button.
-                const humanExcluded = isSolo && b.missCount > 1 && b.excludedTeamId === propTeams[0]?.id;
+                // One team only: the computer players claim by themselves (see the countdown), so only the student has a button.
+                const humanExcluded = isSolo && b.excludedTeamId === propTeams[0]?.id;
                 const claimableTeams = isSolo ? (humanExcluded ? [] : [propTeams[0]]) : (() => {
                   const eligible = teams.filter(t => t.id !== b.excludedTeamId);
                   return eligible.length > 0 ? eligible : teams;
                 })();
-                                const isCpuFixing = !b.resolved && b.claimedBy !== undefined && isRival(b.claimedBy);
+                const isCpuFixing = b.claimedBy !== undefined && isRival(b.claimedBy) && !b.fixText;
                 return (
                   <BountyCard
                     key={b.id}
                     bounty={b}
                     team={b.claimedBy !== undefined ? teams.find(t => t.id === b.claimedBy) : undefined}
                     claimableTeams={claimableTeams}
-                    cpuSteal={chaser && b.id === openBounty?.id ? { name: chaser.name, timeLeft: cpuStealTimeLeft, totalSeconds: CPU_STEAL_SECONDS } : undefined}
+                    cpuSteal={chaser && b.id === openBounty?.id ? { name: chaser.name, timeLeft: cpuStealTimeLeft, totalSeconds: b.missCount === 1 ? CPU_FIRST_SECONDS : CPU_STEAL_SECONDS } : undefined}
                     isCpuFixing={isCpuFixing}
+                    fixIsFinal={b.claimedBy !== undefined && isRival(b.claimedBy)}
                     humanExcluded={humanExcluded}
                     isPhoneMode={inputMode === "phone"}
                     onClaim={teamId => claimBounty(b.id, teamId)}

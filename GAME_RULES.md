@@ -31,7 +31,9 @@ Rules for this file:
 - **Race Track:** after the student's turn, each computer player answers and rolls. A wrong answer keeps you where you are, and they still go.
 - **Rocket Fuel:** their fuel is secret until the launch and follows how many sentences the student tried.
 - **Hot Seat:** they try about as many words as the student did that turn, and at least 4.
-- **Bounty Board:** a computer player goes after the student's wrong sentence after 15 seconds. The student gets theirs first, with no clock.
+- **Bounty Board:** the computer players try to fix the student's wrong sentence first. Their fix (right or wrong, from the rules in
+  `lib/grammarCheck.ts`) goes on the poster and the teacher judges it. If it is wrong, or they can't find the mistake, the student can fix it for
+  more points. The student gets the computer players' wrong sentences first, with no clock.
 
 ## Solo games (students playing alone, `/play`)
 
