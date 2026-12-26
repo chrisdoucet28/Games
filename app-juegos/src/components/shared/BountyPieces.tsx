@@ -128,7 +128,7 @@ export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim,
   onReveal?: () => void;
   // Solo only — the CPU's own countdown to steal THIS bounty, shown so the threat is visible
   // rather than a silent trap. Absent once claimed (the race is over either way by then).
-  cpuSteal?: { timeLeft: number; totalSeconds: number };
+  cpuSteal?: { name: string; timeLeft: number; totalSeconds: number };
   // Solo only — true once the CPU has claimed this bounty and is mid-attempt (see
   // cpuBeginFixAttempt). There's no real fix text to show here (unlike the CPU's own round entry,
   // the human's original mistake has no answer key for the CPU to draw a real fix from), so this
@@ -174,11 +174,11 @@ export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim,
               <div style={{ fontSize: "11px", fontWeight: "700", color: "#991B1B", padding: "6px 0" }}>No eligible team yet</div>
             ) : null}
             {humanExcluded && (
-              <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#991B1B", padding: "4px 0 0" }}>You can't fix your own mistake twice in a row — the CPU goes first.</div>
+              <div style={{ fontSize: "10.5px", fontWeight: "700", color: "#991B1B", padding: "4px 0 0" }}>You just tried. Another player goes first now.</div>
             )}
             {cpuSteal && (
               <div style={{ marginTop: claimableTeams.length > 0 ? "8px" : 0 }}>
-                <div style={{ fontSize: "10px", fontWeight: "800", color: "#991B1B", marginBottom: "4px" }}><Icon name="robot" size={10} /> CPU is closing in…</div>
+                <div style={{ fontSize: "10px", fontWeight: "800", color: "#991B1B", marginBottom: "4px" }}><Icon name="robot" size={10} /> {cpuSteal.name} wants to fix it…</div>
                 <TurnTimerBar timeLeft={cpuSteal.timeLeft} totalSeconds={cpuSteal.totalSeconds} />
               </div>
             )}

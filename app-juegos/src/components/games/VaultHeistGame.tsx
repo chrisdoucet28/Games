@@ -9,7 +9,7 @@ import { QuestionCard } from "../shared/QuestionCard";
 import { Confetti } from "../shared/Confetti";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { TOPIC_OPTIONS } from "../../data/topicOptions";
-import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { makeSoloCpuTeam, scoreSoloCpu } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { SelfAnswer } from "../solo/SelfAnswer";
@@ -227,7 +227,8 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   // outcome. cpuDifficulty (accuracy) exists instead, as a separate dial from `difficulty` (time
   // pressure) — see the two new effects below.
   const isSolo = propTeams.length === 1;
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
+  const [cpuTeam] = useState(() => (isSolo ? makeSoloCpuTeam(propTeams[0], !!selfPlay) : null));
+  const cpuRef = useRef(cpuTeam);
   const [cpuScore, setCpuScore] = useState(0);
   // Memoized so `teams` is referentially stable across renders when nothing has actually
   // changed — effects/callbacks in this file depend on `teams` by reference, and a fresh array
@@ -238,7 +239,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   );
   const updateScore = (id: string | number, delta: number, opts?: { silent?: boolean }) => {
     if (statsRef.current[id]) statsRef.current[id].earned += delta;
-    if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
+    if (isSolo && cpuRef.current && id === cpuRef.current.id) { setCpuScore(s => s + delta); if (!selfPlay) scoreSoloCpu(cpuRef.current, delta); }
     else { onUpdateScore(id, delta, opts); }
   };
 
@@ -713,7 +714,7 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
         />
         {isSolo && (
           <GameChoice
-            question="How good is the computer?" colors={START_COLORS} helpId="start-opponent"
+            question={`How good is ${cpuTeam?.name ?? "the other player"}?`} colors={START_COLORS} helpId="start-opponent"
             value={cpuDifficulty} onChange={setCpuDifficulty}
             choices={[
               { id: "easy", title: "Easy", body: "It opens fewer locks." },

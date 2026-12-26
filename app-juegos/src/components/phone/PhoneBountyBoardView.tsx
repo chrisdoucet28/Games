@@ -88,7 +88,7 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
           // authoritative state.
           <div style={{ background: "#FEE2E2", border: "2px dashed #B91C1C", borderRadius: "10px", padding: "10px 12px" }}>
             <div style={{ fontSize: "12px", fontWeight: "700", color: "#7F1D1D", marginBottom: "8px" }}>
-              Your sentence was wrong — the CPU is racing to steal it! Claim it before time runs out.
+              Your sentence was wrong. Fix it before a computer player does!
             </div>
             <button
               onClick={() => onAction({ teamId, action: "claimBounty", bountyId: myOpenBounty.id })}
@@ -99,7 +99,7 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
           // Unclaimed, but the human is excluded from re-claiming their own just-failed fix — the
           // CPU's steal-timer is still counting down on the big screen, this is just the waiting
           // state until it fires.
-          <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E", padding: "6px 0" }}>You can't fix your own mistake twice in a row — waiting for the CPU to go first (check the big screen for the countdown).</div>
+          <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E", padding: "6px 0" }}>You just tried. Another player goes first now. Watch the big screen.</div>
         ) : myOpenBounty && state.isSolo && myOpenBounty.claimedBy === teamId ? (
           // Solo, self-claimed — the CPU's countdown is paused while you're claimed (it only
           // resumes if the fix comes back wrong), and myClaimedBounties below already renders the
@@ -109,7 +109,7 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
           // Solo, claimed by someone who isn't you — in solo the only other "team" is the CPU, so
           // this is always the CPU mid-attempt (see cpuBeginFixAttempt/isCpuFixing on the screen
           // side). Nothing for the student to do but wait for it to succeed or fail.
-          <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E", padding: "6px 0" }}>🤖 The CPU is trying to fix it…</div>
+          <div style={{ fontSize: "12px", fontWeight: "700", color: "#92400E", padding: "6px 0" }}>{state.roster.find(t => t.id === myOpenBounty.claimedBy)?.name} is trying to fix it…</div>
         ) : myOpenBounty ? (
           <div style={{ background: "#FEE2E2", border: "1px dashed #FCA5A5", borderRadius: "10px", padding: "10px 12px", fontSize: "12px", fontWeight: "700", color: "#7F1D1D" }}>
             Your sentence was wrong — it's now an open bounty another team can claim.

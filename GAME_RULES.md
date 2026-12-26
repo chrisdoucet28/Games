@@ -21,6 +21,18 @@ Rules for this file:
 - Theme topics (food, travel...) have mostly speaking content, so games that want a grammar question
   fall back to speaking tasks there.
 
+## A class with one team
+
+- Two computer players, picked from Robo, Hoot, Dino and Penny, stay for the whole lesson. Their points add up from game to game on the
+  scoreboard and the results page, but are never saved to a class. They start again at 0 with "Reset scores", a new team or another class.
+- **Both play** in Sentence Auction, Race Track, Rocket Fuel, Bounty Board, Hot Seat and Word Relay. The start page asks how good they are.
+- **One of them plays** in Battleship, Vault Heist, King of the Hill, Castle Defense, Hot Potato and Minefield.
+- No computer players in Word Whack, Order Up, Card Shuffle and Zombie Siege. In Spy Among Us the teacher is the second player.
+- **Race Track:** after the student's turn, each computer player answers and rolls. A wrong answer keeps you where you are, and they still go.
+- **Rocket Fuel:** their fuel is secret until the launch and follows how many sentences the student tried.
+- **Hot Seat:** they try about as many words as the student did that turn, and at least 4.
+- **Bounty Board:** a computer player goes after the student's wrong sentence after 15 seconds. The student gets theirs first, with no clock.
+
 ## Solo games (students playing alone, `/play`)
 
 Separate, shorter versions for one student. Students type or say the answer, as close to class as possible.

@@ -27,6 +27,11 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Computer players for a class with one team.** With one team, two computer players (from Robo, Hoot, Dino and Penny) stay
+  for the whole lesson and collect points on the scoreboard. Both play in Sentence Auction, Race Track, Rocket Fuel, Bounty Board, Hot
+  Seat and Word Relay. One of them plays in Battleship, Vault Heist, King of the Hill, Castle Defense, Hot Potato and Minefield.
+- **(Dec 26) Rocket Fuel and Bounty Board prompts are now one word or phrase**, without the extra explanation after it.
+- **(Dec 26) King of the Hill names the right team when time runs out.** It could name another team and use up that team's free retry.
 - **(Dec 26) Word Relay for one player.** The student asks yes or no questions, crosses out words and types the secret word before two
   computer players find theirs. More than 1,600 prepared questions for 134 topics. All 17 games now work alone.
 - **(Dec 26) Hot Seat for one player.** The student reads a hint, types the word and tries to beat two computer players in 3 rounds of

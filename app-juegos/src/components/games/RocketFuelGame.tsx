@@ -3,7 +3,7 @@ import { TeamIcon, MascotSprite } from "../shared/TeamIcon";
 import { Icon, type IconName } from "../shared/Icon";
 import { RankBadge } from "../shared/RankBadge";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import type { GameProps, QuestionData, Team } from "../../types";
+import type { GameProps, QuestionData } from "../../types";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { QuestionCard } from "../shared/QuestionCard";
@@ -14,6 +14,9 @@ import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { playSound } from "../../lib/sounds";
+import type { SoloLevel } from "../../lib/soloGames";
+import { useRivals } from "../../hooks/useRivals";
+import { RivalChoice } from "../shared/RivalChoice";
 import { makeSoloCpuTeam } from "../../lib/soloOpponent";
 import { useSelfFinish } from "../../hooks/useSelfFinish";
 import { SelfAnswer } from "../solo/SelfAnswer";
@@ -33,10 +36,6 @@ const TURN_SECONDS = 120;
 // turn per team felt too short on its own, per teacher feedback; 2 gives the full experience
 // without dragging the game out.
 const TOTAL_ROUNDS = 2;
-// Solo only: after the first launch, one optional bonus round for "one more launch, try to beat
-// it" — see the "One More Launch!" button on the final screen. Multi-team never reaches this;
-// TOTAL_ROUNDS stays exactly 2 for everyone as before.
-const SOLO_MAX_ROUNDS = 3;
 const POINTS_PER_CORRECT = 20;
 // Every new prompt — first draw, after a skip, or the next one right after an answer — opens with
 // this many guaranteed seconds where the main turn clock is paused, just for reading it. Teacher
@@ -72,13 +71,6 @@ const HOLD_MS = 1600;
 const LIFTOFF_MS = 1800;
 const FLYBY_COUNT = 26;
 
-// Solo tracks fuel per ROUND, not just per team — each round is raced as its own separate
-// rocket (see roundFuelRef below), so "how much fuel team X has" isn't a single number, it's one
-// number per round played. Every round but the most recent one just played renders as a muted
-// "shadow" rocket — a target from an earlier attempt this game, not a real competitor — using
-// this shared grey palette and a synthetic id so it never collides with a real team.id.
-const SHADOW_COLOR = { name: "Shadow", bg: "#94A3B8", light: "#E2E8F0", dark: "#334155", emoji: "👻" };
-const shadowRoundId = (roundNum: number) => `rocket-fuel-shadow-round-${roundNum}`;
 // Each stage's emoji pool takes over once the flight's elapsed fraction crosses `from` — later
 // stages layer in on top of earlier ones as the rocket climbs higher, exactly like passing
 // through progressively higher altitude bands.
@@ -228,36 +220,33 @@ function rankByFuel(teams: GameProps["teams"], fuelById: Record<string | number,
 }
 
 // What "Save & Exit" snapshots and "Resume" restores — the round/team turn cursor, each team's
-// secret fuel count, and (solo only) each individual round's own fuel tally (fuel lives in refs,
+// secret fuel count (fuel lives in refs,
 // not React state, since it must stay hidden until the final reveal — losing it on resume would
-// silently erase real progress, not just restart the round counter). roundFuel is what lets a
-// resumed game still show the correct shadow rockets for rounds finished before the save.
+// silently erase real progress, not just restart the round counter).
 // Resuming skips straight to a fresh turn for the team who was up, rather than replaying the
 // intro screen or the exact prompt that was on screen when it was saved.
 type RocketFuelSnapshot = {
   teamIdx: number;
   round: number;
   fuel: Record<string | number, number>;
-  roundFuel: Record<number, number>;
+  level?: SoloLevel;
 };
 
 function validateRocketFuelSnapshot(raw: unknown, teamCount: number): RocketFuelSnapshot | undefined {
   const s = raw as Partial<RocketFuelSnapshot> | null | undefined;
   if (!s || typeof s.teamIdx !== "number" || s.teamIdx < 0 || s.teamIdx >= teamCount) return undefined;
-  // Bounded by SOLO_MAX_ROUNDS (not TOTAL_ROUNDS) since a Save & Exit mid-bonus-round would
-  // otherwise fail validation and silently discard real progress back to the intro screen.
-  if (typeof s.round !== "number" || s.round < 1 || s.round > SOLO_MAX_ROUNDS) return undefined;
+  if (typeof s.round !== "number" || s.round < 1 || s.round > TOTAL_ROUNDS) return undefined;
   return {
     teamIdx: s.teamIdx,
     round: s.round,
     fuel: s.fuel && typeof s.fuel === "object" ? s.fuel : {},
-    roundFuel: s.roundFuel && typeof s.roundFuel === "object" ? s.roundFuel : {},
+    level: s.level === "easy" || s.level === "hard" ? s.level : "medium",
   };
 }
 
 const START_COLORS = darkStart("#A5B4FC", "#E0E7FF");
 
-// A student alone (selfPlay) races one computer rocket. It mostly keeps the student's own pace, so speaking and typing
+// A student alone (selfPlay) races one computer rocket, and a class with one team races two. They mostly keep the student's own pace, so speaking and typing
 // are equally fair: a round's fuel is 80% of the student's tries + 20% of `usual`, times a number between `low` and `high`.
 const SELF_CPU_FUEL = {
   easy: { usual: 4, low: 0.45, high: 0.8 }, medium: { usual: 6, low: 0.7, high: 0.98 }, hard: { usual: 8, low: 0.82, high: 1.08 },
@@ -265,12 +254,13 @@ const SELF_CPU_FUEL = {
 // In class the judging between sentences uses up the bonus seconds. Alone there is none, so a round gives this many at most.
 const SELF_BONUS_SECONDS = 60;
 
-export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onEnd, selfPlay, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, paused, onTogglePause }: GameProps) {
-  const [selfCpu] = useState(makeSoloCpuTeam);
+export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore: onRealScore, onEnd, selfPlay, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, paused, onTogglePause }: GameProps) {
+  const { teams: classTeams, updateScore: onUpdateScore, isSolo, isRival } = useRivals(propTeams, onRealScore, !selfPlay);
+  const [selfCpu] = useState(() => (selfPlay ? makeSoloCpuTeam(propTeams[0], true) : null));
   const selfRival = selfPlay ? selfCpu : null;
   const selfBonusRef = useRef(0);
   const selfTriesRef = useRef(0);
-  const teams = useMemo(() => (selfRival ? [propTeams[0], selfRival] : propTeams), [selfRival, propTeams]);
+  const teams = useMemo(() => (selfRival ? [propTeams[0], selfRival] : classTeams), [selfRival, propTeams, classTeams]);
   const resumed = useRef(validateRocketFuelSnapshot(initialGameState, teams.length)).current;
 
   const pool = useRef((() => {
@@ -285,6 +275,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
     setMusicGame("rocket");
     return () => setMusicGame(null);
   }, []);
+  const [level, setLevel] = useState<SoloLevel>(() => resumed?.level ?? "medium");
   const [teamIdx, setTeamIdx] = useState(() => resumed?.teamIdx ?? 0);
   const [round, setRound] = useState(() => resumed?.round ?? 1);
   const [currentQ, setCurrentQ] = useState<QuestionData | null>(null);
@@ -349,18 +340,12 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
   const submissionIdRef = useRef(0);
   const sendStateRef = useRef<(() => void) | null>(null);
   const fuelRef = useRef<Record<string | number, number>>(resumed?.fuel ?? {});
-  // Solo only: each individual round's own fuel tally, kept separate from fuelRef (which stays a
-  // per-launch-cycle cumulative total used for scoring). Never reset between rounds or launches —
-  // round 1's entry survives all the way to the bonus round's launch, so it can still render as a
-  // shadow rocket there. See judge() (where it's filled in) and the launchpad render branch below
-  // (where it's read).
-  const roundFuelRef = useRef<Record<number, number>>(resumed?.roundFuel ?? {});
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): RocketFuelSnapshot => ({ teamIdx, round, fuel: fuelRef.current, roundFuel: roundFuelRef.current });
+    serializeStateRef.current = (): RocketFuelSnapshot => ({ teamIdx, round, fuel: fuelRef.current, level });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, teamIdx, round]);
+  }, [serializeStateRef, teamIdx, round, level]);
   const turnFuelRef = useRef(0);
   // Guards against double-awarding points if the launch payout fires both from the natural
   // "landing" timeout and a forced early end racing each other.
@@ -477,17 +462,22 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The computer players' fuel for one round. In class it waits until the team's sentences are judged (nextTeam, nextRound).
+  const fillRivals = () => {
+    const { usual, low, high } = SELF_CPU_FUEL[selfPlay?.level ?? level];
+    const pace = selfTriesRef.current * 0.8 + usual * 0.2;
+    teams.filter(t => t.id === selfRival?.id || isRival(t.id)).forEach(t => {
+      fuelRef.current[t.id] = (fuelRef.current[t.id] ?? 0) + Math.round(pace * (low + Math.random() * (high - low)));
+    });
+    selfBonusRef.current = 0;
+    selfTriesRef.current = 0;
+  };
+
   // Clears every team's devices, not just the active one — harmless in screen mode (no phones are
   // ever dealt prompts there, so there's nothing to clear), and correct in phone mode, where every
   // team is live at once and the round has to end for everyone together.
   const endTurn = () => {
-    if (selfPlay && selfRival) {
-      const { usual, low, high } = SELF_CPU_FUEL[selfPlay.level];
-      const fuel = Math.round((selfTriesRef.current * 0.8 + usual * 0.2) * (low + Math.random() * (high - low)));
-      selfBonusRef.current = 0;
-      selfTriesRef.current = 0;
-      fuelRef.current[selfRival.id] = (fuelRef.current[selfRival.id] ?? 0) + fuel;
-    }
+    if (selfPlay) fillRivals();
     teams.forEach(t => clearPromptsForTeam(t.id));
     setPhase("team-end");
   };
@@ -598,9 +588,6 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
       fuelRef.current[activeTeam.id] = (fuelRef.current[activeTeam.id] ?? 0) + 1;
       turnFuelRef.current += 1;
       setTurnFuel(turnFuelRef.current);
-      // Solo only — see roundFuelRef's declaration for why this is tracked separately from the
-      // cumulative fuelRef above.
-      if (teams.length === 1) roundFuelRef.current[round] = (roundFuelRef.current[round] ?? 0) + 1;
       // See TIME_BONUS_OPTIONS — the reward is time, never points, so this never touches scoring.
       const rolled = TIME_BONUS_OPTIONS[Math.floor(Math.random() * TIME_BONUS_OPTIONS.length)];
       const bonus = selfPlay ? Math.min(rolled, SELF_BONUS_SECONDS - selfBonusRef.current) : rolled;
@@ -623,9 +610,9 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
   // happens to be — there isn't a single one anymore.
   const judgeSubmission = (id: number, correct: boolean) => {
     const teamId = submissions.find(s => s.id === id)?.teamId;
+    selfTriesRef.current += 1;
     if (correct && teamId !== undefined) {
       fuelRef.current[teamId] = (fuelRef.current[teamId] ?? 0) + 1;
-      if (teams.length === 1) roundFuelRef.current[round] = (roundFuelRef.current[round] ?? 0) + 1;
     }
     setSubmissions(prev => prev.filter(s => s.id !== id));
   };
@@ -634,7 +621,8 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
   // in liveSession.ts for why phone mode doesn't).
   const nextTeam = () => {
     // Alone, the computer fills its tank out of sight: nobody waits for its turn.
-    const next = selfPlay ? teams.length : teamIdx + 1;
+    if (isSolo) fillRivals();
+    const next = selfPlay || isSolo ? teams.length : teamIdx + 1;
     if (next >= teams.length) {
       if (round >= TOTAL_ROUNDS) { setPhase("launchpad"); return; }
       setRound(r => r + 1);
@@ -647,6 +635,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
   // Phone mode's equivalent of nextTeam — every team already played this round together, so the
   // only thing left to do is move on to the next round (or the launchpad once rounds are done).
   const nextRound = () => {
+    if (isSolo) fillRivals();
     if (round >= TOTAL_ROUNDS) { setPhase("launchpad"); return; }
     setRound(r => r + 1);
     startTeamTurn(0);
@@ -671,32 +660,18 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
     return () => clearTimeout(t);
   }, [phase]);
 
-  // Which rockets fly, how much fuel each has, and the order the losers fall in. Solo races one
-  // rocket per round (see roundFuelRef) — every earlier round is a grey "shadow" rocket — while
-  // teams each fly their own total. Whoever has the most fuel (ties included) never falls. Losing
+  // The order the losers fall in. Whoever has the most fuel (ties included) never falls. Losing
   // teams on equal fuel still fall one by one; the results screen shows them as level.
   const getLaunchField = () => {
-    const isSolo = teams.length === 1;
-    const rounds = isSolo ? Array.from({ length: round }, (_, i) => i + 1) : [];
-    const compareTeams: Team[] = isSolo
-      ? rounds.map(r => r === round ? teams[0] : {
-          id: shadowRoundId(r), name: `Round ${r}`, color: SHADOW_COLOR, mascot: null, score: 0,
-        })
-      : teams;
-    const compareFuelById: Record<string | number, number> = isSolo
-      ? Object.fromEntries(rounds.map(r => [r === round ? teams[0].id : shadowRoundId(r), roundFuelRef.current[r] ?? 0]))
-      : fuelRef.current;
-    const fallOrder = rankByFuel(compareTeams, compareFuelById).filter(r => r.rank > 0).map(r => r.team.id).reverse();
-    return { isSolo, compareTeams, compareFuelById, fallOrder, flightMs: RISE_MS + fallOrder.length * DROP_MS + WINNER_CLIMB_MS };
+    const fallOrder = rankByFuel(teams, fuelRef.current).filter(r => r.rank > 0).map(r => r.team.id).reverse();
+    return { fallOrder, flightMs: RISE_MS + fallOrder.length * DROP_MS + WINNER_CLIMB_MS };
   };
 
   useEffect(() => {
     if (phase !== "launching") return;
     const liftoffT = setTimeout(() => setLaunched(true), 50);
     // All points — base fuel points AND the launch-rank bonus — land together right as the
-    // flight resolves, so the scoreboard stays blank through the whole simulation. Solo now uses
-    // the same shared-frame comparative climb as multi-team (see the render branch below), so it
-    // shares the same timing too.
+    // flight resolves, so the scoreboard stays blank through the whole simulation.
     const finishT = setTimeout(finalizeLaunch, getLaunchField().flightMs + HOLD_MS);
     return () => { clearTimeout(liftoffT); clearTimeout(finishT); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -908,12 +883,14 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
 
           {introStep === "qr" && sessionCode && (
             <PhoneJoinPanel
-              sessionCode={sessionCode} joinUrl={buildJoinUrl(sessionCode)} teams={teams} connectedTeamIds={connectedTeamIds}
-              phoneCountByTeam={Object.fromEntries(teams.map(t => [String(t.id), (connectedByTeam[String(t.id)] ?? []).length]))}
+              sessionCode={sessionCode} joinUrl={buildJoinUrl(sessionCode)} teams={propTeams} connectedTeamIds={connectedTeamIds}
+              phoneCountByTeam={Object.fromEntries(propTeams.map(t => [String(t.id), (connectedByTeam[String(t.id)] ?? []).length]))}
               accent="#A5B4FC" panelBg="linear-gradient(160deg,#312E81,#1E1B4B)" borderColor="#4338CA66"
             />
           )}
         </>
+
+        {isSolo && <RivalChoice value={level} onChange={setLevel} colors={START_COLORS} />}
 
         <button onClick={() => startTeamTurn(0)} className="rf-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#4338CA", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
           <Icon name="flame" size={20} /> Ignite Engines!
@@ -932,8 +909,8 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
       {inputMode === "phone" && sessionCode && !presetPhoneSession && (
         <PhoneReconnectBadge
           sessionCode={sessionCode} joinUrl={buildJoinUrl(sessionCode)}
-          teams={teams} connectedTeamIds={connectedTeamIds}
-          phoneCountByTeam={Object.fromEntries(teams.map(t => [String(t.id), (connectedByTeam[String(t.id)] ?? []).length]))}
+          teams={propTeams} connectedTeamIds={connectedTeamIds}
+          phoneCountByTeam={Object.fromEntries(propTeams.map(t => [String(t.id), (connectedByTeam[String(t.id)] ?? []).length]))}
           accent="#A5B4FC" panelBg="linear-gradient(160deg,#312E81,#1E1B4B)" borderColor="#4338CA66"
         />
       )}
@@ -977,7 +954,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
             <Icon name="rocket" size={15} />
             {inputMode === "phone"
               ? <>Every team is fuelling up — {round > TOTAL_ROUNDS ? "Bonus Round" : `Round ${round}/${TOTAL_ROUNDS}`}</>
-              : <>{activeTeam.name}'s turn — {round > TOTAL_ROUNDS ? "Bonus Round" : `Round ${round}/${TOTAL_ROUNDS}`}{!selfPlay && <>, Team {teamIdx + 1} of {teams.length}</>}</>}
+              : <>{activeTeam.name}'s turn — {round > TOTAL_ROUNDS ? "Bonus Round" : `Round ${round}/${TOTAL_ROUNDS}`}{propTeams.length > 1 && <>, Team {teamIdx + 1} of {teams.length}</>}</>}
           </span>
           {phase === "team-turn" && (
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -1036,7 +1013,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
               // card per team instead of a single placeholder for whichever team used to be
               // "active," so nobody's phones sit idle waiting to be let in.
               <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "10px", maxWidth: "720px", margin: "0 auto" }}>
-                {teams.map(t => {
+                {propTeams.map(t => {
                   const deviceIds = connectedByTeam[String(t.id)] ?? [];
                   const sentCount = submissions.filter(s => s.teamId === t.id).length;
                   return (
@@ -1120,7 +1097,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
               <div style={{ fontSize: "14px", color: "#C7D2FE" }}>
                 {submissions.length > 0
                   ? "Review what they sent in from their phones:"
-                  : selfPlay ? "The computer filled its tank too. How much fuel does it have? You'll see at the launch." : inputMode === "phone" ? "Nice work, everyone! On to the next round." : "Nice work! Time for the next team."}
+                  : selfPlay ? "The computer filled its tank too. How much fuel does it have? You'll see at the launch." : isSolo ? "The computer players filled their tanks too. How much fuel do they have? You'll see at the launch." : inputMode === "phone" ? "Nice work, everyone! On to the next round." : "Nice work! Time for the next team."}
               </div>
             </div>
 
@@ -1167,7 +1144,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
             >
               {inputMode === "phone"
                 ? (round >= TOTAL_ROUNDS ? <><Icon name="rocket" size={18} /> Go to Launchpad</> : <><Icon name="next" size={18} /> Start Round {round + 1}</>)
-                : (selfPlay || teamIdx + 1 >= teams.length
+                : (selfPlay || isSolo || teamIdx + 1 >= teams.length
                   ? (round >= TOTAL_ROUNDS ? <><Icon name="rocket" size={18} /> Go to Launchpad</> : <><Icon name="next" size={18} /> Start Round {round + 1}</>)
                   : <><Icon name="next" size={18} /> Next Team's Turn</>)}
             </button>
@@ -1185,24 +1162,14 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
     // seeing whoever fuelled the most visibly climb higher and leave the rest behind, which only
     // reads correctly when every rocket shares one frame of reference and one camera. Ties in
     // fuel end at the same height, by design.
-    //
-    // Multi-team: one rocket per real team, exactly as always.
-    //
-    // Solo: one rocket per ROUND played so far this game, not per team — round 1 becomes its own
-    // rocket, round 2 its own separate rocket, etc. (fuel is never combined across rounds; see
-    // roundFuelRef). Every round except the one just played renders as a muted "shadow" — a
-    // target from an earlier round this same game — while the round just played renders as the
-    // real, full-color team rocket. TOTAL_ROUNDS is always >= 2, so solo always has at least one
-    // shadow to race by its very first launch.
-    const { isSolo, compareTeams, compareFuelById, fallOrder, flightMs } = getLaunchField();
+    const { fallOrder, flightMs } = getLaunchField();
     // actualMaxFuel (unfloored) decides who's actually in the lead — maxFuel below is only
     // floored at 1 to keep the height-fraction division safe, and using the floored value here
     // too would make everyone "the leader" whenever the whole class scored zero.
-    const actualMaxFuel = Math.max(...compareTeams.map(t => compareFuelById[t.id] ?? 0));
+    const actualMaxFuel = Math.max(...teams.map(t => fuelRef.current[t.id] ?? 0));
     const maxFuel = Math.max(1, actualMaxFuel);
     const frameH = MAX_FLIGHT_PX + 130; // room for the name labels the rockets stand on (paddingBottom below)
-    // See RISE_MS above for the sequence. A shadow with more fuel than the round just played stays
-    // the leader, exactly like a real rival — beating your own past rounds is not guaranteed.
+    // See RISE_MS above for the sequence.
     const pct = (ms: number) => +((ms / flightMs) * 100).toFixed(3);
     const COMMON_PX = 0.38 * MAX_FLIGHT_PX;
     // After each drop, the rockets still flying climb one step higher.
@@ -1212,14 +1179,9 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
         <Starfield />
         {STYLE_TAG}
         <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ fontWeight: "900", fontSize: "20px", color: "#A5B4FC", marginBottom: isSolo ? "4px" : "18px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
+          <div style={{ fontWeight: "900", fontSize: "20px", color: "#A5B4FC", marginBottom: "18px", display: "flex", alignItems: "center", justifyContent: "center", gap: "8px" }}>
             {phase === "launchpad" ? <><Icon name="satellite" size={18} /> All engines fuelled. Prepare for launch!</> : phase === "igniting" ? <><Icon name="flame" size={18} /> IGNITION...</> : <><Icon name="rocket" size={18} /> LAUNCH!</>}
           </div>
-          {isSolo && (
-            <div style={{ fontSize: "13px", color: "#C4B5FD", fontWeight: "700", marginBottom: "14px" }}>
-              <Icon name="trophy" size={12} /> Round {round} vs. your earlier rounds
-            </div>
-          )}
           <div style={{ display: "flex", justifyContent: "center", alignItems: "flex-end", gap: "28px", height: `${frameH}px`, position: "relative", overflow: "hidden", borderRadius: "18px" }}>
             {/* Ground drops away below on liftoff, the same beat as solo — the camera stays
                 with the fleet as it climbs instead of watching from a fixed spot on the pad. */}
@@ -1239,8 +1201,8 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
                 getting its own — everyone's climbing through the same sky together. */}
             {phase === "launching" && launched && <Flyby flightMs={Math.max(1000, flightMs - LIFTOFF_MS)} count={FLYBY_COUNT} frameH={frameH} keyPrefix="fleet" />}
 
-            {compareTeams.map(t => {
-              const fuel = compareFuelById[t.id] ?? 0;
+            {teams.map(t => {
+              const fuel = fuelRef.current[t.id] ?? 0;
               const heightFraction = Math.max(MIN_HEIGHT_FRACTION, fuel / maxFuel);
               const finalPx = heightFraction * MAX_FLIGHT_PX;
               const keyframeName = `rfClimb_${t.id}`;
@@ -1290,11 +1252,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
                       instead of growing wide enough to overlap the neighbouring rocket's bubble. */}
                   <div style={{ position: "absolute", bottom: "0", left: "50%", transform: "translateX(-50%)", maxWidth: "94px", background: `linear-gradient(180deg,${t.color.dark}88,#0B0B2E)`, border: `2px solid ${t.color.bg}`, borderRadius: "10px", padding: "6px 10px", fontSize: "12px", fontWeight: "800", color: "white", textAlign: "center" }}>
                     <TeamIcon team={t} color="white" /> {t.name}<br />
-                    {/* The round just played (and every real multi-team rocket) stays secret
-                        until the reveal — but a shadow's number is already-known history from
-                        earlier this game, not something this run could leak, so it shows
-                        straight away as the actual target to beat. */}
-                    <span style={{ color: "#FDBA74", display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="fuel" size={11} /> {isSolo && t.id !== teams[0].id ? fuel : "???"}</span>
+                    <span style={{ color: "#FDBA74", display: "inline-flex", alignItems: "center", gap: "3px" }}><Icon name="fuel" size={11} /> ???</span>
                   </div>
                 </div>
               );
@@ -1316,23 +1274,6 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
   const headline = isTie
     ? `${winners.map(w => w.team.name).join(" & ")} tied for the highest flight!`
     : `${winners[0]?.team.name}'s rocket flew the highest!`;
-  const isSolo = teams.length === 1;
-  // The round just played vs. the best of every earlier round this game — mirrors the shadow
-  // rockets shown during the launch itself. TOTAL_ROUNDS is always >= 2, so there's always at
-  // least one earlier round (round 1) to compare against by the time this screen can show.
-  const thisRoundFuel = roundFuelRef.current[round] ?? 0;
-  const pastRoundsMaxFuel = isSolo
-    ? Math.max(0, ...Array.from({ length: round - 1 }, (_, i) => roundFuelRef.current[i + 1] ?? 0))
-    : 0;
-  // One optional bonus launch, same sitting — see SOLO_MAX_ROUNDS. Never offered again after the
-  // bonus round itself (round would already be SOLO_MAX_ROUNDS by then).
-  const canLaunchAgain = isSolo && round < SOLO_MAX_ROUNDS;
-  const launchAgain = () => {
-    fuelRef.current[teams[0].id] = 0;
-    payoutDoneRef.current = false;
-    setRound(r => r + 1);
-    startTeamTurn(0);
-  };
   return (
     <div style={{ ...arenaStyle, textAlign: "center" }}>
       <Starfield />
@@ -1349,19 +1290,11 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
                 <div style={{ fontWeight: "800", color: "white", fontSize: "14px", marginTop: "4px" }}><TeamIcon team={t} /> {t.name}</div>
                 <div style={{ color: "#FDBA74", fontWeight: "800", fontSize: "13px", marginTop: "2px", display: "flex", alignItems: "center", justifyContent: "center", gap: "4px" }}><Icon name="fuel" size={12} /> {fuelCount} fuelled · {basePts} pts</div>
                 {bonusAwarded[t.id] > 0 && <div style={{ color: "#86EFAC", fontWeight: "700", fontSize: "12px", marginTop: "2px" }}>+{bonusAwarded[t.id]} launch bonus</div>}
-                {isSolo && (
-                  thisRoundFuel > pastRoundsMaxFuel
-                    ? <div style={{ color: "#FCD34D", fontWeight: "800", fontSize: "12px", marginTop: "4px" }}><Icon name="trophy" size={11} /> You beat your past round records!</div>
-                    : <div style={{ color: "#94A3B8", fontWeight: "700", fontSize: "12px", marginTop: "4px" }}>You didn't beat your past round records — best was {pastRoundsMaxFuel} fuel.</div>
-                )}
               </div>
             );
           })}
         </div>
         <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>
-          {canLaunchAgain && (
-            <button onClick={launchAgain} className="rf-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#7C3AED", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="rocket" size={16} /> One More Launch!</button>
-          )}
           <button onClick={onEnd} className="rf-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#4338CA", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="checkeredFlag" size={16} /> End Game</button>
         </div>
       </div>

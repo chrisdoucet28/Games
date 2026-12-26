@@ -9,6 +9,7 @@ import type { IconName } from "../components/shared/Icon";
 export type WhatsNewItem = { date: string; icon: IconName; title: string; body: string };
 
 export const WHATS_NEW: WhatsNewItem[] = [
+  { date: "2026-12-26", icon: "robot", title: "Only one team? Play against two others", body: "With one team, computer players join in and collect points for the whole lesson. In most games you choose how good they are." },
   { date: "2026-12-26", icon: "phone", title: "Phones check the word first", body: "In Rocket Fuel, Bounty Board and Order Up, phones tell students when the word is missing. You still mark the grammar." },
   { date: "2026-12-26", icon: "chat", title: "Read your students' sentences", body: "Students can send you the sentences they make when they play alone. Open Students, then tap Good or correct them." },
   { date: "2026-12-25", icon: "hammer", title: "Word Whack shows the mistakes", body: "After each turn you see the questions the team got wrong and the right answers. The review at the end shows which team missed what." },

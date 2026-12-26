@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { BoardHeader, BountyCard, BountyStyles, CpuCorrectRevealCard, CpuRoundEntryCard, PostToBoardPrompt } from "../shared/BountyPieces";
 import { bountyValue, CPU_CORRECT_REVEAL_MS } from "../shared/bountyValues";
@@ -8,7 +8,7 @@ import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
-import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
+import { GameTitle, GameSteps, ScreenOrPhones } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
@@ -16,7 +16,10 @@ import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, setMusicContext, stopMusic } from "../../lib/music";
-import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { useRivals } from "../../hooks/useRivals";
+import { stripQuotes } from "../../lib/soloGames";
+import { After } from "../shared/After";
+import { RivalChoice } from "../shared/RivalChoice";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import {
   generateSessionCode, openBountyBoardChannel, closeChannel,
@@ -241,7 +244,6 @@ type BountyBoardSnapshot = {
   roundNumber: number;
   gameScoreByTeam: Record<string | number, number>;
   // Solo only.
-  cpuScore?: number;
   difficulty?: Difficulty;
 };
 
@@ -250,33 +252,17 @@ function validateBountyBoardSnapshot(raw: unknown): BountyBoardSnapshot | undefi
   if (!s) return undefined;
   if (typeof s.roundNumber !== "number" || s.roundNumber < 0) return undefined;
   const difficulty = s.difficulty === "easy" || s.difficulty === "hard" ? s.difficulty : "medium";
-  return { roundNumber: s.roundNumber, gameScoreByTeam: s.gameScoreByTeam ?? {}, cpuScore: s.cpuScore ?? 0, difficulty };
+  return { roundNumber: s.roundNumber, gameScoreByTeam: s.gameScoreByTeam ?? {}, difficulty };
 }
 
 const START_COLORS = lightStart("#92400E", "#4A2208");
 
-export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: onRealScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const resumed = useRef(validateBountyBoardSnapshot(initialGameState)).current;
-  const isSolo = propTeams.length === 1;
-  // Constructed unconditionally so its identity never changes across renders regardless of
-  // `isSolo` (a useRef initializer only runs once at mount) — same idiom as King of Hill's cpuRef.
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
-  const [cpuScore, setCpuScore] = useState(() => resumed?.cpuScore ?? 0);
+  // One team: two computer players write a sentence every round and fix wrong ones, like real teams.
+  // Everything below reads `teams` (the team and those two), not `propTeams`.
+  const { teams, updateScore, isSolo, isRival } = useRivals(propTeams, onRealScore);
   const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? "medium");
-  // Every render/ranking/scoring codepath below reads `teams`, not `propTeams` — this is the one
-  // change that makes the CPU show up everywhere (team grid, scoreboard, final ranking, and the
-  // claimableTeams exclusion logic, which already treats the CPU as a genuine second team with no
-  // further changes needed).
-  const teams = useMemo(
-    () => (isSolo ? [propTeams[0], { ...cpuRef.current!, score: cpuScore }] : propTeams),
-    [isSolo, propTeams, cpuScore]
-  );
-  // Routes a score change to the CPU's own local state instead of the real onUpdateScore prop —
-  // callers must never pass the CPU's id to onUpdateScore directly (see soloOpponent.ts).
-  const updateScore = (teamId: string | number, delta: number) => {
-    if (isSolo && teamId === cpuRef.current?.id) setCpuScore(s => s + delta);
-    else onUpdateScore(teamId, delta);
-  };
 
   // Rocket Fuel's content-pool pattern, not Order Up's — one content type, filtered with a
   // graceful fallback to the full pool if a topic selection has none.
@@ -292,7 +278,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
   // graceful-fallback spirit as `pool`'s own empty-uvs case.
   const cgmPool = useRef((() => {
     const cgm = questions.filter((q): q is typeof q & { question: string; answer: string } => q.type === "correct grammar mistakes" && !!q.question && !!q.answer);
-    return [...cgm].sort(() => Math.random() - 0.5);
+    return cgm.map(q => ({ ...q, question: stripQuotes(q.question) })).sort(() => Math.random() - 0.5);
   })()).current;
 
   const [phase, setPhase] = useState<Phase>(resumed ? "playing" : "intro");
@@ -311,8 +297,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
   // clears itself. Teacher feedback: a silent resolution gave no sense of what the CPU was doing,
   // while every human entry stays visible on screen the whole time (the teacher has to read it to
   // rule correct/wrong) — this closes that gap without handing the viewer any control over it.
-  const [cpuCorrectReveal, setCpuCorrectReveal] = useState<{ text: string; key: number } | null>(null);
-  const cpuCorrectRevealIdRef = useRef(0);
+  const [cpuCorrectReveals, setCpuCorrectReveals] = useState<{ teamId: string | number; text: string }[]>([]);
 
   const [inputMode, setInputMode] = useState<"screen" | "phone">(presetPhoneSession ? "phone" : "screen");
   // Must track presetPhoneSession the same way inputMode above does — see OrderUpGame.tsx's own
@@ -349,7 +334,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     // itself the "submission" — there's no separate submit step to wait on, unlike phone mode
     // where a connected phone still has to actually type and send one.
     const entries = propTeams.map(t => ({ teamId: t.id, text: "", submitted: inputMode !== "phone", resolved: false }));
-    if (isSolo && cpuRef.current) entries.push({ teamId: cpuRef.current.id, text: "", submitted: true, resolved: false });
+    teams.filter(t => isRival(t.id)).forEach(t => entries.push({ teamId: t.id, text: "", submitted: true, resolved: false }));
     return entries;
   };
 
@@ -359,7 +344,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     if (phase !== "playing" || roundEntries.length > 0) return;
     setRoundEntries(seedRoundEntries());
     setBounties([]);
-    setCpuCorrectReveal(null);
+    setCpuCorrectReveals([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
@@ -386,9 +371,9 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): BountyBoardSnapshot => ({ roundNumber, gameScoreByTeam, cpuScore, difficulty });
+    serializeStateRef.current = (): BountyBoardSnapshot => ({ roundNumber, gameScoreByTeam, difficulty });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, roundNumber, gameScoreByTeam, cpuScore, difficulty]);
+  }, [serializeStateRef, roundNumber, gameScoreByTeam, difficulty]);
 
   const submitRoundEntry = (teamId: string | number, text: string) => {
     setRoundEntries(prev => prev.map(e => (e.teamId === teamId ? { ...e, text, submitted: true } : e)));
@@ -411,62 +396,27 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     pushBanner(<><Icon name="warning" size={14} /> {team?.name ?? "That"}'s sentence is now a bounty — {bountyValue(value)}!</>, "wrong");
   };
 
-  // Derived fresh on every render, same reasoning as `cpuAttemptingBountyId` further down — this
-  // (not the raw `roundEntries` array) is what the effect below actually depends on. The previous
-  // fix (2026-10) dropped `roundEntries` from the dependency array to stop every OTHER team's
-  // submission from tearing down the CPU's pending timer, but that left a real gap: on the very
-  // first "playing" render, this effect and the seeding effect above both fire in the same commit,
-  // and this effect's closure still sees the OLD (empty) `roundEntries` from before that seed took
-  // effect — with the array itself no longer a dependency, nothing ever told this effect the CPU's
-  // entry had actually appeared, so its timer never got scheduled and the round could never
-  // complete ("the CPU never submits its text, we wait forever" — a 100%-repro case, not the
-  // original bug's intermittent one). A plain boolean recomputed every render flips false -> true
-  // the instant the CPU's entry exists and is unresolved, which IS a real dependency change React
-  // picks up — while still staying exactly true/unchanged (no rerun, no teardown) when some OTHER
-  // team's entry resolves, since that never touches the CPU's own entry.
-  const cpuEntryPending = isSolo && !!cpuRef.current && roundEntries.some(e => e.teamId === cpuRef.current!.id && !e.resolved);
-  const cpuEntryScheduledRoundRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!isSolo || phase !== "playing" || !cpuRef.current || !cpuEntryPending) return;
-    const cpuId = cpuRef.current.id;
-    if (cpuEntryScheduledRoundRef.current === roundNumber) return;
-    cpuEntryScheduledRoundRef.current = roundNumber;
-    const delay = CPU_ENTRY_DELAY_MS.min + Math.random() * (CPU_ENTRY_DELAY_MS.max - CPU_ENTRY_DELAY_MS.min);
-    const goWrong = cgmPool.length > 0 && Math.random() < CPU_WRONG_CHANCE_BY_DIFFICULTY[difficulty];
-    const timer = setTimeout(() => {
-      if (goWrong) {
-        // Prefer a "correct grammar mistakes" item from the SAME topic as the round's own prompt,
-        // so the CPU's submitted (wrong) sentence is at least topic-relevant instead of a totally
-        // unrelated grammar point from wherever else cgmPool happened to draw from — falls back to
-        // the full pool only when this round's own topic has no such content at all.
-        const topicMatches = cgmPool.filter(item => item.sourceTopic === currentPrompt?.sourceTopic);
-        const wrongCandidates = topicMatches.length > 0 ? topicMatches : cgmPool;
-        const item = wrongCandidates[Math.floor(Math.random() * wrongCandidates.length)];
-        resolveRoundWrong(cpuId, item.question);
-      } else {
-        // The CPU's "correct" sentence is the CURRENT ROUND's own example answer — the exact same
-        // vocabulary/grammar point every human team is being asked to use right now, not a random
-        // grab from cgmPool's unrelated "correct grammar mistakes" content (reported live: a
-        // "good/bad" irregular-superlative round revealed an unrelated "fastest" sentence, since
-        // cgmPool is a separate, round-independent pool with no connection to the active prompt).
-        // Falls back to a random cgmPool answer only if this round's own prompt is somehow missing
-        // its own answer. Still a genuinely real, pre-authored sentence, never fabricated. The text
-        // is also written into the CPU's own round entry: the recap reads entry text, and leaving
-        // it "" is what showed the CPU's card as an empty quote.
-        const cpuText = currentPrompt?.answer
-          ?? (cgmPool.length > 0 ? cgmPool[Math.floor(Math.random() * cgmPool.length)].answer : "");
-        setRoundEntries(prev => prev.map(e => (e.teamId === cpuId ? { ...e, text: cpuText } : e)));
-        resolveRoundCorrect(cpuId);
-        if (cpuText) {
-          const key = cpuCorrectRevealIdRef.current++;
-          setCpuCorrectReveal({ text: cpuText, key });
-          setTimeout(() => setCpuCorrectReveal(prev => (prev?.key === key ? null : prev)), CPU_CORRECT_REVEAL_MS);
-        }
-      }
-    }, delay);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSolo, phase, roundNumber, difficulty, cpuEntryPending]);
+  // A computer player hands in its sentence (see the <After> timers on the board, one for each of them).
+  const resolveRivalEntry = (cpuId: string | number) => {
+    if (cgmPool.length > 0 && Math.random() < CPU_WRONG_CHANCE_BY_DIFFICULTY[difficulty]) {
+      // A real mistake from this round's own topic, and one that is not already on the board.
+      const free = cgmPool.filter(item => !bounties.some(b => b.originalWrongText === item.question));
+      const topicMatches = free.filter(item => item.sourceTopic === currentPrompt?.sourceTopic);
+      const wrongCandidates = topicMatches.length > 0 ? topicMatches : free.length > 0 ? free : cgmPool;
+      resolveRoundWrong(cpuId, wrongCandidates[Math.floor(Math.random() * wrongCandidates.length)].question);
+      return;
+    }
+    // Its right sentence is this round's own example answer, never an invented one. Only one player can write that
+    // exact sentence, so the second one just gets its points. The text also goes into its entry, for the recap.
+    const taken = roundEntries.some(e => isRival(e.teamId) && e.text);
+    const cpuText = taken ? "" : currentPrompt?.answer ?? "";
+    setRoundEntries(prev => prev.map(e => (e.teamId === cpuId ? { ...e, text: cpuText } : e)));
+    resolveRoundCorrect(cpuId);
+    if (cpuText) {
+      setCpuCorrectReveals(prev => [...prev, { teamId: cpuId, text: cpuText }]);
+      setTimeout(() => setCpuCorrectReveals(prev => prev.filter(r => r.teamId !== cpuId)), CPU_CORRECT_REVEAL_MS);
+    }
+  };
 
   // Guarded inside the functional updater (not a separate read beforehand) — a screen click racing
   // a phone broadcast for the same bounty can't both succeed, same idiom as Order Up's claimTicket.
@@ -544,10 +494,9 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
   // short "working" delay, via resolveCpuFixSuccess/resolveCpuFixFailure. Splitting claim from
   // resolve (rather than doing both atomically) is what makes the CPU's attempt visible on screen,
   // the same way a human claim shows "Team X is fixing it" before they submit anything.
-  const cpuBeginFixAttempt = (bountyId: number) => {
+  const cpuBeginFixAttempt = (bountyId: number, cpuId: string | number) => {
     const bounty = bounties.find(b => b.id === bountyId);
-    const cpuId = cpuRef.current?.id;
-    if (!bounty || bounty.claimedBy !== undefined || cpuId === undefined) return;
+    if (!bounty || bounty.claimedBy !== undefined) return;
     setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, claimedBy: cpuId } : b)));
   };
 
@@ -559,7 +508,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, resolved: true, cpuFixed: true } : b)));
     setRoundEntries(prev => prev.map(e => (e.teamId === bounty.originalTeamId ? { ...e, resolved: true } : e)));
     playSound("bounty");
-    pushBanner(<><Icon name="robot" size={14} /> CPU fixed it! +{bounty.value} pts</>, "wrong");
+    pushBanner(<><TeamIcon team={teams.find(t => t.id === cpuId)} color="white" /> {teams.find(t => t.id === cpuId)?.name} fixed it! +{bounty.value} pts</>, "wrong");
   };
 
   // Mirrors resolveBountyWrong exactly (missCount/value escalate the same way a human's failed fix
@@ -570,60 +519,37 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
   // few seconds later, forever, since nothing else was stopping it from retrying its own mistake.
   const resolveCpuFixFailure = (bountyId: number) => {
     const bounty = bounties.find(b => b.id === bountyId);
-    const cpuId = cpuRef.current?.id;
-    if (!bounty || bounty.claimedBy === undefined || cpuId === undefined) return;
+    const cpuId = bounty?.claimedBy;
+    if (!bounty || cpuId === undefined) return;
     const missCount = bounty.missCount + 1;
     const value = BOUNTY_VALUE * (missCount + 1);
     setBounties(prev => prev.map(b => (b.id === bountyId ? { ...b, missCount, value, excludedTeamId: cpuId, claimedBy: undefined, fixText: undefined } : b)));
-    pushBanner(<><Icon name="robot" size={14} /> The CPU couldn't fix it correctly — it's back to you, now worth {bountyValue(value)}!</>, "wrong");
+    pushBanner(<><TeamIcon team={teams.find(t => t.id === cpuId)} color="white" /> {teams.find(t => t.id === cpuId)?.name} got it wrong. Now it's worth {bountyValue(value)}!</>, "wrong");
   };
 
-  // Solo only — the bounty the CPU is racing to steal. Explicitly excludes the CPU's own bounty
-  // (originalTeamId === cpuId) now that the CPU submits a round entry of its own too — otherwise
-  // it would eventually "steal" its own mistake, which makes no sense and would quietly award it
-  // points for fixing itself. The human's own bounty and the CPU's own bounty CAN be open at the
-  // same time now (both entries went wrong the same round); this only ever targets the human's.
-  // Also excludes a bounty the CPU itself was just excluded from (see resolveCpuFixFailure) — the
-  // same "whoever just failed can't immediately retry" rule applied to the CPU's own attempts, not
-  // just the human's.
-  const openBounty = bounties.find(b => !b.resolved && b.claimedBy === undefined && b.originalTeamId !== cpuRef.current?.id && b.excludedTeamId !== cpuRef.current?.id);
+  // One team only: the wrong sentence a computer player wants, and which one of them. Nobody fixes their own mistake or
+  // tries again right after failing. The student gets a rival's wrong sentence first, with no clock on it: only after the
+  // student has tried and failed does the other computer player go for it.
+  const studentId = propTeams[0]?.id;
+  const chaserOf = (b: Bounty) => {
+    if (b.resolved || b.claimedBy !== undefined || (isRival(b.originalTeamId) && b.excludedTeamId !== studentId)) return undefined;
+    const able = teams.filter(t => isRival(t.id) && t.id !== b.originalTeamId && t.id !== b.excludedTeamId);
+    return able[b.id % able.length];
+  };
+  const openBounty = isSolo ? bounties.find(b => chaserOf(b)) : undefined;
+  const chaser = openBounty && chaserOf(openBounty);
   const { timeLeft: cpuStealTimeLeft } = useTurnTimer(
     CPU_STEAL_SECONDS,
-    isSolo && phase === "playing" && !!openBounty,
-    () => { if (openBounty) cpuBeginFixAttempt(openBounty.id); },
-    openBounty?.id ?? "none"
+    phase === "playing" && !!openBounty,
+    () => { if (openBounty && chaser) cpuBeginFixAttempt(openBounty.id, chaser.id); },
+    openBounty ? `${openBounty.id}-${openBounty.missCount}` : "none"
   );
 
-  // Resolves the CPU's fix attempt (success or failure, see CPU_FIX_FAIL_CHANCE_BY_DIFFICULTY)
-  // after a short working delay. Depends on `cpuAttemptingBountyId` (computed above, during render)
-  // rather than the raw `bounties` array for the same reason the round-entry effect above no longer
-  // depends on `roundEntries` (bug fixed 2026-10): depending on the whole array meant ANY unrelated
-  // bounty changing (a human team claiming or resolving a different bounty) re-ran this effect mid-
-  // delay, whose cleanup cleared the CPU's pending timer, after which the ref guard saw the same
-  // bounty id as "already scheduled" and refused to reschedule it — silently stranding the CPU
-  // "fixing" a bounty forever. Keying on just the id means the effect only reruns when the CPU
-  // actually starts (or finishes) an attempt, not on every unrelated bounty update.
-  const cpuAttemptingBountyId = isSolo && cpuRef.current
-    ? bounties.find(b => b.claimedBy === cpuRef.current!.id && !b.resolved)?.id
-    : undefined;
-  const cpuFixScheduledBountyRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!isSolo || phase !== "playing" || !cpuRef.current) return;
-    if (cpuAttemptingBountyId === undefined) { cpuFixScheduledBountyRef.current = null; return; }
-    const cpuId = cpuRef.current.id;
-    const attempting = bounties.find(b => b.id === cpuAttemptingBountyId);
-    if (!attempting) return;
-    if (cpuFixScheduledBountyRef.current === attempting.id) return;
-    cpuFixScheduledBountyRef.current = attempting.id;
-    const succeeds = Math.random() >= CPU_FIX_FAIL_CHANCE_BY_DIFFICULTY[difficulty];
-    const delay = CPU_FIX_WORKING_MS.min + Math.random() * (CPU_FIX_WORKING_MS.max - CPU_FIX_WORKING_MS.min);
-    const timer = setTimeout(() => {
-      if (succeeds) resolveCpuFixSuccess(attempting.id, cpuId);
-      else resolveCpuFixFailure(attempting.id);
-    }, delay);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSolo, phase, difficulty, cpuAttemptingBountyId]);
+  // How a computer player's try at fixing a sentence ends (see the <After> timers on the board).
+  const resolveRivalFix = (bountyId: number, cpuId: string | number) => {
+    if (Math.random() >= CPU_FIX_FAIL_CHANCE_BY_DIFFICULTY[difficulty]) resolveCpuFixSuccess(bountyId, cpuId);
+    else resolveCpuFixFailure(bountyId);
+  };
 
   const roundComplete = roundEntries.length > 0 && roundEntries.every(e => e.resolved);
   const isLastRound = roundNumber >= totalRounds - 1;
@@ -634,7 +560,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
     setRoundNumber(next);
     setRoundEntries(seedRoundEntries());
     setBounties([]);
-    setCpuCorrectReveal(null);
+    setCpuCorrectReveals([]);
   };
 
   // Only ever called once roundComplete is already true (see the Next Round/Finish button below),
@@ -846,19 +772,9 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
             );
           })()}
         </>
-        {/* Solo only — how many mistakes the CPU makes, both in its own sentences (writing wrong
-            ones more often) and in fixing yours (more likely to fail and hand it back to you).
-            Same three-way picker idiom as Hot Potato's "CPU pass speed" row. */}
+        {/* One team only: how many mistakes the computer players make, in their own sentences and in fixing yours. */}
         {isSolo && (
-          <GameChoice
-            question="How good is the computer?" colors={START_COLORS} helpId="start-difficulty"
-            value={difficulty} onChange={setDifficulty}
-            choices={[
-              { id: "easy", title: "Easy", body: "It makes more mistakes." },
-              { id: "medium", title: "Medium", body: "Some mistakes." },
-              { id: "hard", title: "Hard", body: "It makes few mistakes." },
-            ]}
-          />
+          <RivalChoice value={difficulty} onChange={setDifficulty} colors={START_COLORS} />
         )}
         <button onClick={() => setPhase("playing")} className="bb-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#B45309", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}><Icon name="sheriffStar" size={20} /> Open the Board!</button>
       </div>
@@ -931,7 +847,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                         "{r.originalWrongText}"
                       </div>
                       <div style={{ fontSize: "10px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
-                        <Icon name="robot" size={10} /> The CPU fixed it — a model answer
+                        <TeamIcon team={teams.find(t => t.id === bounties.find(b => b.originalTeamId === r.teamId)?.claimedBy)} /> {teams.find(t => t.id === bounties.find(b => b.originalTeamId === r.teamId)?.claimedBy)?.name} fixed it. A good answer:
                       </div>
                       {r.finalText ? (
                         <div style={{ background: "#FFFBEB", border: "1px dashed #FCD34D", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontWeight: "800", color: "#92400E" }}>
@@ -1022,7 +938,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
           {roundEntries
             .filter(e => !e.resolved && !bounties.some(b => b.originalTeamId === e.teamId && !b.resolved))
             .map(e => (
-              e.teamId === cpuRef.current?.id ? (
+              isRival(e.teamId) ? (
                 <CpuRoundEntryCard key={e.teamId} team={teams.find(t => t.id === e.teamId)} />
               ) : (
                 <RoundEntryCard
@@ -1036,9 +952,13 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                 />
               )
             ))}
-          {cpuCorrectReveal && (
-            <CpuCorrectRevealCard team={teams.find(t => t.id === cpuRef.current?.id)} text={cpuCorrectReveal.text} />
-          )}
+          {cpuCorrectReveals.map(r => <CpuCorrectRevealCard key={r.teamId} team={teams.find(t => t.id === r.teamId)} text={r.text} />)}
+          {roundEntries.filter(e => isRival(e.teamId) && !e.resolved).map(e => (
+            <After key={`${roundNumber}-${e.teamId}`} ms={CPU_ENTRY_DELAY_MS} onDone={() => resolveRivalEntry(e.teamId)} />
+          ))}
+          {bounties.filter(b => !b.resolved && b.claimedBy !== undefined && isRival(b.claimedBy)).map(b => (
+            <After key={`${b.id}-${b.missCount}`} ms={CPU_FIX_WORKING_MS} onDone={() => { if (b.claimedBy !== undefined) resolveRivalFix(b.id, b.claimedBy); }} />
+          ))}
         </div>
 
         {bounties.some(b => !b.resolved) && (
@@ -1060,15 +980,14 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
                   const eligible = teams.filter(t => t.id !== b.excludedTeamId);
                   return eligible.length > 0 ? eligible : teams;
                 })();
-                const isOpenBounty = b.id === openBounty?.id;
-                const isCpuFixing = isSolo && !b.resolved && b.claimedBy === cpuRef.current?.id;
+                                const isCpuFixing = !b.resolved && b.claimedBy !== undefined && isRival(b.claimedBy);
                 return (
                   <BountyCard
                     key={b.id}
                     bounty={b}
                     team={b.claimedBy !== undefined ? teams.find(t => t.id === b.claimedBy) : undefined}
                     claimableTeams={claimableTeams}
-                    cpuSteal={isSolo && isOpenBounty ? { timeLeft: cpuStealTimeLeft, totalSeconds: CPU_STEAL_SECONDS } : undefined}
+                    cpuSteal={chaser && b.id === openBounty?.id ? { name: chaser.name, timeLeft: cpuStealTimeLeft, totalSeconds: CPU_STEAL_SECONDS } : undefined}
                     isCpuFixing={isCpuFixing}
                     humanExcluded={humanExcluded}
                     isPhoneMode={inputMode === "phone"}

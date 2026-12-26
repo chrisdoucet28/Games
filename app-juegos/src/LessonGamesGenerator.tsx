@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore, lazy, Suspense } from "react";
 import * as Sentry from "@sentry/react";
 import { TeamIcon, MASCOT_ICON_BY_EMOJI } from "./components/shared/TeamIcon";
 import type { Team, GameMode, QuestionData, SavedClass, Subscription, TeamRosterEntry } from "./types";
 import { TEAM_COLORS, GAME_MODES, GAME_ICONS, MASCOT_OPTIONS, LEVELS_META, FREE_PLAN_LIMITS, FREE_LAUNCH_ALL_PREMIUM, STUDENT_ACCOUNTS_PAUSED } from "./data/constants";
+import { forgetRivals, onRivalsChange, rivalsOf, storedRivals } from "./lib/soloOpponent";
 import { filteredGameModes } from "./data/gameCategories";
 import { GameSelectPanel } from "./components/shared/GameSelectPanel";
 import { GameFilterBar } from "./components/shared/GameFilterBar";
@@ -448,6 +449,13 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // false, and resetTeamsToNormal for the one place it flips back to true.
   const [teamsUntouched, setTeamsUntouched] = useState(true);
   const [teams, setTeams] = useState<Team[]>([]);
+  const rivalState = useSyncExternalStore(onRivalsChange, storedRivals);
+  // Another class starts with its own computer players, even if its team has the same name.
+  const rivalsClassRef = useRef(activeClassId);
+  useEffect(() => {
+    if (rivalsClassRef.current !== activeClassId) forgetRivals();
+    rivalsClassRef.current = activeClassId;
+  }, [activeClassId]);
   // Every team ever played under the active class, for the tap-to-toggle "saved teams" picker —
   // empty (and the picker hidden) whenever no class is active or it has no roster yet.
   const [teamRoster, setTeamRoster] = useState<TeamRosterEntry[]>([]);
@@ -1294,6 +1302,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       id: i, name, color: TEAM_COLORS[teamColors[i] ?? i], mascot: teamMascots[i] ?? null,
       score: existingScores[name] ?? persistedScores[name] ?? 0,
     }));
+    if (builtTeams.every(t => t.score === 0)) forgetRivals();
     setTeams(builtTeams);
     if (activeClassId) {
       upsertTeamRoster(activeClassId, builtTeams, teamRosterIds.slice(0, numTeams))
@@ -1784,10 +1793,14 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     handleGameEnd();
   };
 
+  // One team: the two computer players it met this lesson stand on the scoreboard and the results page too.
+  // They are never part of `teams`, so nothing about them is saved to a class.
+  const standings = teams.length === 1 ? [...teams, ...rivalsOf(teams[0], rivalState)] : teams;
+
   // Dense rank on score — two teams tied for first both get gold and share the "wins" headline
   // instead of an arbitrary array-order winner (the old `sort()[0]` picked one team as "the
   // winner" even when another team had the exact same score).
-  const finalRanking = teams.length ? denseRank(teams, t => t.score).sort((a, b) => b.value - a.value) : [];
+  const finalRanking = teams.length ? denseRank(standings, t => t.score).sort((a, b) => b.value - a.value) : [];
   const winners = finalRanking.filter(r => r.rank === 0).map(r => r.item);
 
   // At most one of these opens by itself on the home page. A new teacher gets the tour and not also
@@ -2626,7 +2639,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
           </div>
         </div>
 
-        <ScoreBoard teams={teams} headingFont={theme.headingFont} />
+        <ScoreBoard teams={standings} headingFont={theme.headingFont} />
         {/* All four actions stay visible and look like real buttons. They used to be pale 12px pills
             with half of them inside a "More options" menu, and teachers told us they never knew they
             could reset points or change topics (2026-12). "Reset teams to normal" lives on Team Setup,
@@ -2648,6 +2661,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
             onClick={() => {
               if (teams.some(t => t.score !== 0) && !window.confirm("Put every team back to 0 points?")) return;
               setTeams(ts => ts.map(t => ({ ...t, score: 0 })));
+              forgetRivals();
             }}
           ><Icon name="refresh" size={15} /> Reset scores</button>
           <button
@@ -2735,7 +2749,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
           </div>
         </div>
         <div style={{ padding: "16px", maxWidth: "900px", margin: "0 auto" }}>
-          <ScoreBoard teams={teams} headingFont={theme.headingFont} />
+          <ScoreBoard teams={standings} headingFont={theme.headingFont} />
           <div style={{ background: "white", borderRadius: "20px", padding: "20px", marginTop: "16px" }}>
             <Sentry.ErrorBoundary
               key={selectedGame.id}

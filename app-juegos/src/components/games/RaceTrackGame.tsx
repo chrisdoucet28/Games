@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import { TeamIcon } from "../shared/TeamIcon";
+import { MASCOT_ICON_BY_EMOJI, MascotSprite, TeamIcon } from "../shared/TeamIcon";
 import { Icon, type IconName } from "../shared/Icon";
 import { RankBadge } from "../shared/RankBadge";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import type { GameProps, QuestionData } from "../../types";
+import type { GameProps, QuestionData, Team } from "../../types";
 import { QuestionCard } from "../shared/QuestionCard";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
@@ -15,6 +15,8 @@ import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
+import { RIVAL_ROLLS, rivalRoll } from "../../lib/soloRace";
+import { useRivals } from "../../hooks/useRivals";
 import { playSound, type SoundName } from "../../lib/sounds";
 import { setMusicContext, setMusicGame, stopMusic } from "../../lib/music";
 import {
@@ -31,12 +33,8 @@ const BUZZ_WINDOW_MS = 200;
 
 const GM = GAME_MODES.find(g => g.id === "racetrack")!;
 
-// Solo play has no rival team to "beat to the answer," so a per-question countdown replaces
-// that tension — answer before it expires or the turn is skipped, same idea as every other
-// timed game in this codebase. No CPU/teacher rival fits a shared-track board game where the
-// board itself (dice, spaces, effects, coins) already carries the whole solo experience — per
-// teacher feedback, difficulty levels for this countdown (mirroring Vault Heist's own timer-speed
-// dial) are what solo actually needs, not an opponent.
+// With one team nobody else answers, so a countdown takes the place of being first: answer before it ends.
+// Two computer players race along, and the difficulty sets both the countdown and how often they roll.
 type Difficulty = "easy" | "medium" | "hard";
 const SOLO_TASK_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 45, medium: 30, hard: 18 };
 
@@ -119,16 +117,18 @@ function validateRaceSnapshot(raw: unknown, teamIds: (string | number)[]): RaceS
 
 const START_COLORS = darkStart("#F87171", "#CBD5E1");
 
-export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
-  const resumed = useRef(validateRaceSnapshot(initialGameState, teams.map(t => t.id))).current;
+export function RaceTrackGame({ questions, teams: propTeams, onUpdateScore: onRealScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+  // One team: two computer players race too, by the rules of the solo race (lib/soloRace.ts).
+  const { teams, updateScore: onUpdateScore, isSolo, isRival } = useRivals(propTeams, onRealScore);
+  const resumed = useRef(validateRaceSnapshot(initialGameState, propTeams.map(t => t.id))).current;
   // A resumed race skips the intro and drops straight into a fresh task for the group.
   const [phase, setPhase] = useState<Phase>(() => resumed ? "task" : "intro");
-  // Solo only — see SOLO_TASK_SECONDS_BY_DIFFICULTY. Picked on the intro screen; harmless to seed
+  // One team only — see SOLO_TASK_SECONDS_BY_DIFFICULTY. Picked on the intro screen; harmless to seed
   // even for multi-team games, since it's never read outside the isSolo branch of the timer below.
   const [difficulty, setDifficulty] = useState<Difficulty>(() => resumed?.difficulty ?? "medium");
   const [track, setTrack] = useState<TrackSpace[]>(() => resumed?.track ?? buildTrack());
   const [raceTeams, setRaceTeams] = useState<Record<string | number, RaceTeamState>>(() =>
-    resumed?.raceTeams ?? Object.fromEntries(teams.map((t, i) => [t.id, { pos: 0, coins: 0, shields: 0, skip: false, powerups: [], car: t.mascot ?? CARS[i % CARS.length] }]))
+    ({ ...Object.fromEntries(teams.map((t, i) => [t.id, { pos: 0, coins: 0, shields: 0, skip: false, powerups: [], car: t.mascot ?? CARS[i % CARS.length] }])), ...resumed?.raceTeams })
   );
   const [winnerId, setWinnerId] = useState<string | number | null>(null);
   const [showAns, setShowAns] = useState(false);
@@ -439,7 +439,16 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
     setTimeout(() => rollDice(teamId), 350);
   };
 
-  const skipTask = () => { bumpType(currentZone.id); setShowAns(false); };
+  const skipTask = () => {
+    bumpType(currentZone.id);
+    setShowAns(false);
+    if (!isSolo) return;
+    // One team: a missed task is a lost turn, and the computer players still get theirs.
+    const msg = `${propTeams[0].name} stays on space ${raceTeamsRef.current[propTeams[0].id].pos}.`;
+    setWinnerId(propTeams[0].id);
+    setLastEffect({ msg, plainMsg: msg, color: "#94A3B8", icon: "sleep" });
+    setPhase("effect");
+  };
   const newTask = () => { bumpType(currentZone.id); setShowAns(false); };
 
   // Solo per-question countdown — starts as soon as a task is shown, resets on every new
@@ -448,7 +457,6 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   // answer from, so running out of time shouldn't cost them the chance to learn what it was.
   // Revealing also pauses the timer (see the `showAns` paused-arg below), so the player reviews
   // at their own pace and then explicitly clicks "No one got it" to move on.
-  const isSolo = teams.length === 1;
   const { timeLeft: soloTimeLeft } = useTurnTimer(
     SOLO_TASK_SECONDS_BY_DIFFICULTY[difficulty],
     isSolo && phase === "task",
@@ -543,6 +551,31 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
     setFinalRanking(rows);
     setPhase("gameover");
   };
+
+  // One team: while the effect card is on screen, the computer players take their turns one after the other.
+  const rivals = teams.filter(t => isRival(t.id));
+  const [rivalNotes, setRivalNotes] = useState<string[]>([]);
+  const raceWon = teams.some(t => raceTeams[t.id].pos >= TOTAL);
+  const moveRival = (rival: Team) => {
+    if (Math.random() >= RIVAL_ROLLS[difficulty]) { setRivalNotes(n => [...n, `${rival.name} gets it wrong and stays.`]); return; }
+    const { car, ...now } = raceTeamsRef.current[rival.id];
+    const { racer, note, bananaAt } = rivalRoll({ ...now, name: rival.name, mascot: rival.mascot ?? car, bg: rival.color.bg, dark: rival.color.dark }, trackRef.current);
+    if (bananaAt !== null) setTrack(prev => prev.map((s, i) => (i === bananaAt ? { ...s, banana: false } : s)));
+    const { pos, coins, shields, skip, powerups } = racer;
+    setRaceTeams(prev => ({ ...prev, [rival.id]: { pos, coins, shields, skip, powerups, car } }));
+    playSound("tick");
+    setRivalNotes(n => [...n, note]);
+    if (pos >= TOTAL) triggerWin(rival.id);
+  };
+  const moveRivalRef = useRef(moveRival);
+  useEffect(() => { moveRivalRef.current = moveRival; });
+  useEffect(() => {
+    if (phase !== "effect" || rivals.length === 0) return;
+    const timers = rivals.map((r, i) => setTimeout(() => moveRivalRef.current(r), 1000 * (i + 1)));
+    return () => { timers.forEach(clearTimeout); setRivalNotes([]); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+  const rivalsMoving = rivals.length > 0 && (raceWon || rivalNotes.length < rivals.length);
 
   useEffect(() => {
     if (phase === "gameover") { playSound("roundComplete"); stopMusic(); }
@@ -774,7 +807,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           colors={START_COLORS}
           note={<>Tasks get harder as the leader moves ahead. Spend coins in the Shop.</>}
           steps={[
-            { title: "Answer", body: isSolo ? "Do the task before time runs out." : "Every team sees the same task. Be the first to raise a hand or buzz in, then answer. A correct answer wins the turn." },
+            { title: "Answer", body: isSolo ? "Do the task before time runs out. A right answer lets you roll." : "Every team sees the same task. Be the first to raise a hand or buzz in, then answer. A correct answer wins the turn." },
             { title: "Roll", body: "Roll the dice and move. Special spaces help you or slow you down." },
             { title: "Finish", body: "First to the finish line wins." },
           ]}
@@ -788,7 +821,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
             still needs the choice of Screen vs Phones for it specifically; picking Phones reuses
             the existing class-level code (see handlePickPhoneMode/ensurePhoneSession) rather than
             starting a new one. */}
-        {teams.length > 1 && (
+        {propTeams.length > 1 && (
           <>
             <ScreenOrPhones
               question="How will teams show they want to answer?" colors={START_COLORS}
@@ -801,7 +834,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
               const joinUrl = buildJoinUrl(sessionCode);
               return (
                 <PhoneJoinPanel
-                  sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
+                  sessionCode={sessionCode} joinUrl={joinUrl} teams={propTeams} connectedTeamIds={connectedTeamIds}
                   accent="#F87171" panelBg="linear-gradient(160deg,#1E293B,#0B0F17)" borderColor="#EF444466"
                 />
               );
@@ -810,12 +843,12 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
         )}
         {isSolo && (
           <GameChoice
-            question="How long to do each task?" colors={START_COLORS} helpId="start-difficulty"
+            question="How hard should it be?" colors={START_COLORS} helpId="start-difficulty"
             value={difficulty} onChange={setDifficulty}
             choices={[
-              { id: "easy", title: "Easy", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.easy} seconds` },
-              { id: "medium", title: "Medium", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.medium} seconds` },
-              { id: "hard", title: "Hard", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.hard} seconds` },
+              { id: "easy", title: "Easy", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.easy} seconds a task. The computer players make a lot of mistakes.` },
+              { id: "medium", title: "Medium", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.medium} seconds a task. They make some mistakes.` },
+              { id: "hard", title: "Hard", body: `${SOLO_TASK_SECONDS_BY_DIFFICULTY.hard} seconds a task. They make few mistakes.` },
             ]}
           />
         )}
@@ -857,7 +890,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
       {inputMode === "phone" && sessionCode && !presetPhoneSession && (
         <PhoneReconnectBadge
           sessionCode={sessionCode} joinUrl={buildJoinUrl(sessionCode)}
-          teams={teams} connectedTeamIds={connectedTeamIds}
+          teams={propTeams} connectedTeamIds={connectedTeamIds}
           accent="#F87171" panelBg="linear-gradient(160deg,#1E293B,#0B0F17)" borderColor="#EF444466"
         />
       )}
@@ -880,7 +913,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                 boxShadow: isActive ? "3px 3px 0 #F7C948" : "2px 2px 0 #1A1A2E",
               }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "4px" }}>
-                  <span style={{ fontWeight: "800", fontSize: "16px", color: "#F3F4F6" }}>{rt.car} {t.name}</span>
+                  <span style={{ fontWeight: "800", fontSize: "16px", color: "#F3F4F6" }}><MascotSprite mascot={t.mascot} fallback={rt.car} size={22} /> {t.name}</span>
                   <span style={{ fontSize: "14px", color: "#D1D5DB", fontWeight: "700" }}>{pct}%</span>
                 </div>
                 <div style={{ fontSize: "14px", color: "#D1D5DB", fontWeight: "700", marginTop: "2px", display: "flex", alignItems: "center", gap: "3px" }}>Space {rt.pos}/{TOTAL} · <Icon name="coin" size={14} color="#F7C948" />{rt.coins}</div>
@@ -891,7 +924,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                     const pu = POWERUPS.find(p => p.id === pid);
                     if (!pu) return null;
                     return (
-                      <span key={i} onClick={() => activatePowerup(t.id, i)} className="rt-chip" style={{ fontSize: "10px", fontWeight: "800", padding: "1px 6px", borderRadius: "10px", background: "#3B2A5C", color: "#C084FC", cursor: "pointer", display: "inline-flex" }} title={pu.desc}>
+                      <span key={i} onClick={() => { if (!isRival(t.id)) activatePowerup(t.id, i); }} className="rt-chip" style={{ fontSize: "10px", fontWeight: "800", padding: "1px 6px", borderRadius: "10px", background: "#3B2A5C", color: "#C084FC", cursor: "pointer", display: "inline-flex" }} title={pu.desc}>
                         <Icon name={pu.icon} size={11} />
                       </span>
                     );
@@ -904,7 +937,9 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
 
         <div ref={stageRef} style={{ position: "relative", background: "#060F1C", borderRadius: "14px", overflow: "hidden", marginBottom: "12px" }}>
           <RaceBoard track={track} zones={ZONES} height={trackHeight} fxRing={fxRing}
-            racers={teams.map(t => ({ id: t.id, pos: raceTeams[t.id].pos, bg: t.color.bg, marker: <text y={1.5} textAnchor="middle" fontSize={18} dominantBaseline="middle">{raceTeams[t.id].car}</text> }))} />
+            racers={teams.map(t => ({ id: t.id, pos: raceTeams[t.id].pos, bg: t.color.bg, marker: MASCOT_ICON_BY_EMOJI[t.mascot ?? ""]
+              ? <g transform="translate(-12,-12)"><MascotSprite mascot={t.mascot} fallback={null} size={24} /></g>
+              : <text y={1.5} textAnchor="middle" fontSize={18} dominantBaseline="middle">{raceTeams[t.id].car}</text> }))} />
 
           <div style={questionInside
             ? { position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }
@@ -931,14 +966,14 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                   })()}
                   {(showAns || currentQ?.type === "speaking task") && (
                     <div style={{ marginTop: "14px" }}>
-                      <p style={{ textAlign: "center", fontWeight: "700", color: "#DDE8FF", marginBottom: "8px", fontSize: "17px" }}>Which team got it right?</p>
-                      <div style={{ display: "grid", gridTemplateColumns: stageWidth < 640 ? "repeat(2,minmax(0,1fr))" : teamsGridCols(teams.length), gap: "8px", marginBottom: "10px" }}>
-                        {teams.map(t => (
+                      <p style={{ textAlign: "center", fontWeight: "700", color: "#DDE8FF", marginBottom: "8px", fontSize: "17px" }}>{isSolo ? "Was the answer right?" : "Which team got it right?"}</p>
+                      <div style={{ display: "grid", gridTemplateColumns: stageWidth < 640 ? "repeat(2,minmax(0,1fr))" : teamsGridCols(propTeams.length), gap: "8px", marginBottom: "10px" }}>
+                        {propTeams.map(t => (
                           <button key={t.id} onClick={() => chooseWinner(t.id)} className="rt-btn" style={{
                             background: t.color.bg, color: "white", border: t.id === buzzedTeamId ? "3px solid #F7C948" : "none",
                             borderRadius: "10px", padding: "12px 8px", fontWeight: "800", fontSize: "17px", cursor: "pointer", transition: "transform 0.15s ease",
                             opacity: rejectedTeamIds.has(t.id) ? 0.6 : 1,
-                          }}><Icon name={rejectedTeamIds.has(t.id) ? "close" : "check"} size={13} /> {t.name}</button>
+                          }}><Icon name={rejectedTeamIds.has(t.id) ? "close" : "check"} size={13} /> {isSolo ? "Right, roll the dice" : t.name}</button>
                         ))}
                       </div>
                       <div style={{ textAlign: "center" }}>
@@ -969,7 +1004,12 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                     <div style={{ color: lastEffect.color, flexShrink: 0 }}><Icon name={lastEffect.icon} size={40} /></div>
                     <div style={{ fontSize: "22px", fontWeight: "800", color: "#DDE8FF", textAlign: "left" }}>{lastEffect.msg}</div>
                   </div>
-                  <button onClick={() => setPhase("task")} className="rt-btn" style={{ background: "#F7C948", color: "#150F00", border: "none", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", transition: "transform 0.15s ease" }}>Next Task →</button>
+                  {rivals.map((r, i) => (
+                    <div key={r.id} style={{ display: "flex", alignItems: "center", gap: "10px", background: r.color.dark, border: "2px solid #1A1A2E", borderRadius: "12px", padding: "8px 12px", marginBottom: "8px", textAlign: "left", color: "#F3F4F6", fontWeight: "700", fontSize: "16px" }}>
+                      <TeamIcon team={r} size={26} /> {rivalNotes[i] ?? (raceWon ? "" : `${r.name} is answering…`)}
+                    </div>
+                  ))}
+                  <button onClick={() => setPhase("task")} disabled={rivalsMoving} className="rt-btn" style={{ opacity: rivalsMoving ? 0.4 : 1, background: "#F7C948", color: "#150F00", border: "none", borderRadius: "12px", padding: "12px 28px", fontSize: "16px", fontWeight: "800", cursor: "pointer", transition: "transform 0.15s ease" }}>Next Task →</button>
                 </div>
               )}
             </div>
@@ -983,7 +1023,7 @@ export function RaceTrackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                   <button onClick={() => setShopOpen(false)} style={{ background: "none", border: "none", color: "#5A7399", fontSize: "16px", cursor: "pointer" }}><Icon name="close" size={15} /></button>
                 </div>
                 <select value={shopTeamId} onChange={e => setShopTeamId(teams.find(t => String(t.id) === e.target.value)?.id ?? shopTeamId)} style={{ width: "100%", marginTop: "8px", background: "#172438", border: "1px solid #1E3352", borderRadius: "8px", color: "#DDE8FF", padding: "6px 8px", fontWeight: "700", fontSize: "13px" }}>
-                  {teams.map(t => <option key={t.id} value={String(t.id)}>{raceTeams[t.id].car} {t.name}</option>)}
+                  {propTeams.map(t => <option key={t.id} value={String(t.id)}>{raceTeams[t.id].car} {t.name}</option>)}
                 </select>
                 <div style={{ fontSize: "12px", fontWeight: "800", color: "#FBBF24", marginTop: "6px", display: "flex", alignItems: "center", gap: "4px" }}><Icon name="coin" size={12} /> {raceTeams[shopTeamId]?.coins ?? 0} coins</div>
               </div>

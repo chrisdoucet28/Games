@@ -15,6 +15,9 @@ import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { CustomWordsPanel } from "../shared/CustomWordsPanel";
 import { useWordDeck } from "../../hooks/useWordDeck";
+import { useRivals } from "../../hooks/useRivals";
+import type { SoloLevel } from "../../lib/soloGames";
+import { RivalChoice } from "../shared/RivalChoice";
 import { playSound } from "../../lib/sounds";
 import { setMusicContext, setMusicGame, stopMusic } from "../../lib/music";
 import {
@@ -72,12 +75,18 @@ function describerDevicesFor(
 // running word total. Resuming skips straight to the per-turn "pass the device" intro for the
 // team whose turn it was, rather than replaying the one-time welcome screen or the exact word/
 // timer that was on screen when it was saved.
+// One team: how often a computer player gets a word, how many skipped words count as tried, and the fewest words it tries.
+const RIVAL_RIGHT: Record<SoloLevel, number> = { easy: 0.55, medium: 0.72, hard: 0.86 };
+const RIVAL_SKIPS = 3;
+const RIVAL_FEWEST = 4;
+
 type HotSeatSnapshot = {
   roundIndex: number;
   teamIndex: number;
   totalWordsByTeam: Record<string | number, number>;
   // The teacher's own word list, if they used one — a resumed game keeps playing it.
   customWords?: string[] | null;
+  level?: SoloLevel;
 };
 
 function validateHotSeatSnapshot(raw: unknown, teamCount: number): HotSeatSnapshot | undefined {
@@ -88,12 +97,14 @@ function validateHotSeatSnapshot(raw: unknown, teamCount: number): HotSeatSnapsh
   const customWords = Array.isArray(s.customWords)
     ? s.customWords.filter((w): w is string => typeof w === "string" && w.trim() !== "").slice(0, 200)
     : null;
-  return { roundIndex: s.roundIndex, teamIndex: s.teamIndex, totalWordsByTeam: s.totalWordsByTeam ?? {}, customWords };
+  return { roundIndex: s.roundIndex, teamIndex: s.teamIndex, totalWordsByTeam: s.totalWordsByTeam ?? {}, customWords, level: s.level === "easy" || s.level === "hard" ? s.level : "medium" };
 }
 
 const START_COLORS = darkStart("#FDBA74", "#FED7AA");
 
-export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+export function HotSeatGame({ questions, teams, onUpdateScore: onRealScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+  // One team: two computer players guess words too. `teams` stays the real teams, who take the turns; `players` is everyone.
+  const { teams: players, updateScore: onUpdateScore, isSolo, isRival } = useRivals(teams, onRealScore);
   const resumed = useRef(validateHotSeatSnapshot(initialGameState, teams.length)).current;
 
   const [phase, setPhase] = useState<"welcome" | "intro" | "play" | "turnend" | "final">(resumed ? "intro" : "welcome");
@@ -149,6 +160,9 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   }, [forceFinalRef, phase]);
   const [roundIndex, setRoundIndex] = useState(() => resumed?.roundIndex ?? 0);
   const [teamIndex, setTeamIndex] = useState(() => resumed?.teamIndex ?? 0);
+  const [level, setLevel] = useState<SoloLevel>(() => resumed?.level ?? "medium");
+  const [rivalWords, setRivalWords] = useState<Record<string | number, number>>({}); // this turn's
+  const skipsRef = useRef(0);
   const [turnCorrect, setTurnCorrect] = useState(0);
   const [lastTurnCorrect, setLastTurnCorrect] = useState(0);
   // Words guessed correctly per team, summed across every turn/round — turnCorrect itself resets
@@ -162,9 +176,9 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): HotSeatSnapshot => ({ roundIndex, teamIndex, totalWordsByTeam, customWords });
+    serializeStateRef.current = (): HotSeatSnapshot => ({ roundIndex, teamIndex, totalWordsByTeam, customWords, level });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, roundIndex, teamIndex, totalWordsByTeam, customWords]);
+  }, [serializeStateRef, roundIndex, teamIndex, totalWordsByTeam, customWords, level]);
   const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const [showWordList, setShowWordList] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -213,6 +227,13 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     setLastTurnCorrect(turnCorrectRef.current);
     setGuesserDeviceId(null);
     setPhase("turnend");
+    if (!isSolo) return;
+    // They try as many words as the student got through, so a slow turn is as fair as a fast one.
+    const tried = Math.max(RIVAL_FEWEST, turnCorrectRef.current + Math.min(skipsRef.current, RIVAL_SKIPS) + 1);
+    const words = Object.fromEntries(players.filter(p => isRival(p.id)).map(p => [p.id, Array.from({ length: tried }).filter(() => Math.random() < RIVAL_RIGHT[level]).length]));
+    setRivalWords(words);
+    setTotalWordsByTeam(prev => ({ ...prev, ...Object.fromEntries(Object.entries(words).map(([id, n]) => [id, (prev[id] ?? 0) + n])) }));
+    Object.entries(words).forEach(([id, n]) => onUpdateScore(id, n * POINTS_PER_WORD));
   };
 
   useEffect(() => {
@@ -225,18 +246,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     if (timerRef.current) clearInterval(timerRef.current);
 
     timerRef.current = setInterval(() => {
-      setTimeLeft(t => {
-        if (t <= 1) {
-          if (timerRef.current) clearInterval(timerRef.current);
-          playSound("hotseat");
-          setLastTurnCorrect(turnCorrectRef.current);
-          setGuesserDeviceId(null);
-          setPhase("turnend");
-          return 0;
-        }
-
-        return t - 1;
-      });
+      setTimeLeft(t => Math.max(0, t - 1));
     }, 1000);
 
     return () => {
@@ -244,7 +254,12 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     };
   }, [phase, roundIndex, teamIndex]);
 
+  useEffect(() => {
+    if (phase === "play" && timeLeft === 0) endTurnRef.current();
+  }, [phase, timeLeft]);
+
   const startTurn = () => {
+    skipsRef.current = 0;
     turnCorrectRef.current = 0;
     setTurnCorrect(0);
     setTimeLeft(TURN_SECONDS);
@@ -267,6 +282,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   };
 
   const skipWord = () => {
+    skipsRef.current += 1;
     setCurrentWord(nextWord());
   };
 
@@ -524,13 +540,13 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                 ? { title: "Guess", body: "Say the word you think it is." }
                 : { title: "Describe", body: (inputMode === "phone" && teamStructure === "solo" ? "Everyone else describes the word." : "Their teammates describe the word.") + " No spelling, and no saying it." },
               teams.length === 1
-                ? { title: "Score", body: `Each word is worth ${POINTS_PER_WORD} points. Get as many as you can.` }
+                ? { title: "Score", body: `Each word is worth ${POINTS_PER_WORD} points. Get more words than the two computer players.` }
                 : { title: "Guess", body: `Guess as many as you can. Each word is worth ${POINTS_PER_WORD} points.` },
             ]}
           />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
           <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap", marginBottom: "24px" }}>
-            {teams.map((t, i) => (
+            {players.map((t, i) => (
               <div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 18px", fontWeight: "800", fontSize: "14px", color: "white", display: "flex", alignItems: "center", gap: "6px" }}>
                 {i + 1}. <TeamIcon team={t} color="white" /> {t.name}
               </div>
@@ -583,6 +599,8 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             />
           </div>
 
+          {isSolo && <RivalChoice value={level} onChange={setLevel} colors={START_COLORS} />}
+
           {wordListToggle}
           <button onClick={() => setPhase("intro")} className="hs-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#F97316", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
             <Icon name="flame" size={20} /> Let's Play!
@@ -630,7 +648,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     // (the cross-game running total) — the headline below already claims "guessed the most
     // words," but the ranking itself was reading the wrong field entirely. Two teams tied for the
     // top both get gold instead of an arbitrary array-order winner.
-    const ranking = denseRank(teams, t => (totalWordsByTeam[t.id] ?? 0) * POINTS_PER_WORD).sort((a, b) => b.value - a.value);
+    const ranking = denseRank(players, t => (totalWordsByTeam[t.id] ?? 0) * POINTS_PER_WORD).sort((a, b) => b.value - a.value);
     const winners = ranking.filter(r => r.rank === 0);
     const isTie = winners.length > 1;
     const headline = isTie
@@ -644,7 +662,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         <div style={{ position: "relative", zIndex: 1 }}>
           <div style={{ marginBottom: "6px" }}><Icon name="volcano" size={44} color="#FDBA74" /></div>
           <div style={{ fontWeight: "900", fontSize: "22px", color: "#FDBA74", marginBottom: "16px" }}>{headline}</div>
-          <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "10px", margin: "0 auto 20px", maxWidth: "760px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(players.length), gap: "10px", margin: "0 auto 20px", maxWidth: "760px" }}>
             {ranking.map(({ item: t, rank, value }) => (
               <div key={t.id} style={{ background: t.color.dark, border: "2px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "14px", padding: "12px" }}>
                 <div><RankBadge rank={rank} size={22} /></div>
@@ -740,6 +758,11 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
               <div style={{ color: "#86EFAC", fontWeight: "900", fontSize: "18px", marginBottom: "4px" }}>+{lastTurnCorrect * POINTS_PER_WORD} pts</div>
               <div style={{ color: "#FED7AA", fontWeight: "700" }}>Those points have been added to the scoreboard.</div>
             </div>
+            {players.filter(p => isRival(p.id)).map(p => (
+              <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", flexWrap: "wrap", background: p.color.dark, border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "14px", padding: "10px 14px", marginBottom: "10px", color: "white", fontWeight: "800", fontSize: "16px" }}>
+                <TeamIcon team={p} size={26} /> {p.name} guessed {rivalWords[p.id] ?? 0} word{rivalWords[p.id] === 1 ? "" : "s"}. <span style={{ color: "#86EFAC" }}>+{(rivalWords[p.id] ?? 0) * POINTS_PER_WORD} pts</span>
+              </div>
+            ))}
             <button onClick={goToNextTurn} className="hs-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#F97316", color: "white", border: "3px solid #1A1A2E", borderRadius: "14px", padding: "13px 34px", fontSize: "17px", fontWeight: "900", cursor: "pointer", boxShadow: "5px 5px 0 #1A1A2E" }}>
               {isLastTurn ? <><Icon name="trophy" size={18} /> See Final Results</> : teamIndex < teams.length - 1 ? "Next Team" : "Start Next Round"}
             </button>

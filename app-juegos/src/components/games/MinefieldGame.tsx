@@ -5,7 +5,7 @@ import type { GameProps, QuestionData } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
-import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { makeSoloCpuTeam, scoreSoloCpu, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { SelfAnswer } from "../solo/SelfAnswer";
@@ -111,7 +111,8 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
   const effectiveTeamCount = isSolo ? 2 : propTeams.length;
   const resumed = useRef(validateMinefieldSnapshot(initialGameState, effectiveTeamCount, grids.length)).current;
   const [opponentType, setOpponentType] = useState<"cpu" | "teacher">(() => resumed?.opponentType ?? "cpu");
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
+  const [cpuTeam] = useState(() => (isSolo ? makeSoloCpuTeam(propTeams[0], !!selfPlay) : null));
+  const cpuRef = useRef(cpuTeam);
   const teacherRef = useRef(isSolo ? makeTeacherTeam() : null);
   const [cpuScore, setCpuScore] = useState(() => resumed?.cpuScore ?? 0);
   const [teacherScore, setTeacherScore] = useState(() => resumed?.teacherScore ?? 0);
@@ -131,7 +132,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
   const [gameScoreByTeam, setGameScoreByTeam] = useState<Record<string | number, number>>(() => resumed?.gameScoreByTeam ?? {});
   const updateScore = (id: string | number, delta: number) => {
     setGameScoreByTeam(prev => ({ ...prev, [id]: (prev[id] ?? 0) + delta }));
-    if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
+    if (isSolo && cpuRef.current && id === cpuRef.current.id) { setCpuScore(s => s + delta); if (!selfPlay) scoreSoloCpu(cpuRef.current, delta); }
     else if (isSolo && id === teacherRef.current?.id) { setTeacherScore(s => s + delta); }
     else { onUpdateScore(id, delta); }
   };

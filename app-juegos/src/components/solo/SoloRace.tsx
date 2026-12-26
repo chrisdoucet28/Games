@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
 import { buildTrack, getZone, POWERUPS, TOTAL, ZONES, TRACK_BOTTOM_MARGIN, TRACK_TOP, type FxRing } from "../../lib/raceTrack";
 import { pickRivals, shuffled, stripQuotes, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type FixItem } from "../../lib/soloGames";
-import { d6, land, rivalRoll, travel, type Racer } from "../../lib/soloRace";
+import { d6, land, RIVAL_ROLLS, rivalRoll, travel, type Racer } from "../../lib/soloRace";
 import { setMusicContext } from "../../lib/music";
 import { playSound } from "../../lib/sounds";
 import { Icon, type IconName } from "../shared/Icon";
@@ -18,7 +18,6 @@ import { TICK_STARTS_AT } from "../../hooks/useTurnTimer";
 // shop. A right answer rolls the dice; a wrong one means staying put. Two computer players race too.
 // How often they answer right. Tuned by simulation (2026-12-26): a student who gets 85% right wins about
 // 7 in 10 races on Easy, half on Medium and a third on Hard.
-const RIVAL_ROLLS: Record<SoloLevel, number> = { easy: 0.55, medium: 0.75, hard: 0.88 };
 
 type Question = { kind: "mcq"; item: McqItem } | { kind: "fix" | "blank" | "speak"; item: FixItem };
 type Kind = Question["kind"];

@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { TeamIcon } from "../shared/TeamIcon";
+import { MASCOT_ICON_BY_EMOJI, MascotSprite, TeamIcon } from "../shared/TeamIcon";
 import { Icon, type IconName } from "../shared/Icon";
 import type { GameProps } from "../../types";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
-import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { makeSoloCpuTeam, scoreSoloCpu } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { SelfAnswer } from "../solo/SelfAnswer";
@@ -147,7 +147,8 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   // a passive prop. It can't actually answer a real question, so it just holds the potato for a
   // randomized, realistic stretch before passing it back (see the effect below).
   const isSolo = propTeams.length === 1;
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
+  const [cpuTeam] = useState(() => (isSolo ? makeSoloCpuTeam(propTeams[0], !!selfPlay) : null));
+  const cpuRef = useRef(cpuTeam);
   const [cpuScore, setCpuScore] = useState(0);
   // Memoized so `teams` is referentially stable across renders when nothing has actually
   // changed — effects in this file depend on `teams` by reference, and a fresh array literal
@@ -158,7 +159,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
   );
   const updateScore = (id: string | number, delta: number, opts?: { silent?: boolean }) => {
     if (statsRef.current[id]) statsRef.current[id].earned += delta;
-    if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
+    if (isSolo && cpuRef.current && id === cpuRef.current.id) { setCpuScore(s => s + delta); if (!selfPlay) scoreSoloCpu(cpuRef.current, delta); }
     else { onUpdateScore(id, delta, opts); }
   };
 
@@ -521,7 +522,7 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
 
         {isSolo && (
           <GameChoice
-            question="How fast is the computer?" colors={START_COLORS} helpId="start-opponent"
+            question={`How fast is ${cpuTeam?.name ?? "the other player"}?`} colors={START_COLORS} helpId="start-opponent"
             value={cpuDifficulty} onChange={setCpuDifficulty}
             choices={[
               { id: "easy", title: "Easy", body: "More time between your turns." },
@@ -703,13 +704,16 @@ export function HotPotatoGame({ questions, teams: propTeams, onUpdateScore, onEn
                     fill={isHolder ? t.color.bg : "white"} stroke={t.color.bg} strokeWidth={isHolder ? 3 : 2}
                     style={{ filter: isHolder ? `drop-shadow(0 0 9px ${t.color.bg}95)` : "none", transition: "all 0.4s" }} />
                   {/* the team's mascot (or a little figure) stands in its circle; the full name sits underneath */}
-                  <text
-                    x={pos.x} y={pos.y + 10} textAnchor="middle" fontSize={isHolder ? 32 : 26}
+                  <g
                     style={{
                       userSelect: "none", transformBox: "fill-box", transformOrigin: "center",
                       animation: isThrowing ? "figureThrow 0.5s ease-out" : isCatching ? "figureCatch 0.42s ease-out" : `figureBob 2s ease-in-out infinite ${i * 0.2}s`,
                     }}
-                  >{t.mascot ?? "🧍"}</text>
+                  >
+                    {MASCOT_ICON_BY_EMOJI[t.mascot ?? ""]
+                      ? <g transform={`translate(${pos.x - (isHolder ? 23 : 19)},${pos.y - (isHolder ? 23 : 19)})`}><MascotSprite mascot={t.mascot} fallback={null} size={isHolder ? 46 : 38} /></g>
+                      : <text x={pos.x} y={pos.y + 10} textAnchor="middle" fontSize={isHolder ? 32 : 26}>🧍</text>}
+                  </g>
                   {(() => {
                     const label = t.name.length > 16 ? t.name.slice(0, 15).trimEnd() + "…" : t.name;
                     const w = label.length * 9 + 22, top = pos.y + (isHolder ? 28 : 23);

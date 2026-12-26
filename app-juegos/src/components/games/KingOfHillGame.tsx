@@ -9,7 +9,7 @@ import { QuestionCard } from "../shared/QuestionCard";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
-import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { makeSoloCpuTeam, scoreSoloCpu, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones, CpuOrTeacher } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { SelfAnswer } from "../solo/SelfAnswer";
@@ -235,7 +235,8 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   // as the default at null forever, even after switching. Cheap plain objects either way; every
   // downstream check compares against a specific ref's .id, so having both allocated doesn't
   // change which one is ever actually treated as "the opponent."
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
+  const [cpuTeam] = useState(() => (isSolo ? makeSoloCpuTeam(propTeams[0], !!selfPlay) : null));
+  const cpuRef = useRef(cpuTeam);
   const teacherRef = useRef(isSolo ? makeTeacherTeam() : null);
   const [cpuScore, setCpuScore] = useState(() => resumed?.cpuScore ?? 0);
   const [teacherScore, setTeacherScore] = useState(() => resumed?.teacherScore ?? 0);
@@ -260,7 +261,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   const [gameScores, setGameScores] = useState<Record<string | number, number>>(() => resumed?.gameScores ?? Object.fromEntries(teams.map(t => [t.id, 0])));
   const updateScore = (id: string | number, delta: number) => {
     setGameScores(prev => ({ ...prev, [id]: (prev[id] ?? 0) + delta }));
-    if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
+    if (isSolo && cpuRef.current && id === cpuRef.current.id) { setCpuScore(s => s + delta); if (!selfPlay) scoreSoloCpu(cpuRef.current, delta); }
     else if (isSolo && id === teacherRef.current?.id) { setTeacherScore(s => s + delta); }
     else { onUpdateScore(id, delta); }
   };
@@ -511,11 +512,11 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
   const [timeoutNotice, setTimeoutNotice] = useState<{ teamId: string | number; retried: boolean } | null>(null);
 
   const handlePickTimeout = useCallback(() => {
-    const team = teams[activeTeamIdx];
+    const team = activeTeam;
     const alreadyUsed = retryUsedRef.current.has(team.id);
     if (!alreadyUsed) retryUsedRef.current.add(team.id);
     setTimeoutNotice({ teamId: team.id, retried: !alreadyUsed });
-  }, [teams, activeTeamIdx]);
+  }, [activeTeam]);
 
   const dismissTimeoutNotice = () => {
     const retried = timeoutNotice?.retried;

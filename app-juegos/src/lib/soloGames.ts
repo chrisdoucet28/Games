@@ -252,19 +252,9 @@ export async function getSoloQuestions(game: SoloGameId, topicIds: string[]): Pr
   return { mcq, sentences, fixes: all.filter(isBuildable), blanks, speaking, pool: [], enough: mcq.length > 0 && sentences.length > 0 };
 }
 
-export function shuffled<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
 
-export type Rival = { name: string; mascot: string };
-const RIVALS: Rival[] = [{ name: "Robo", mascot: "🤖" }, { name: "Hoot", mascot: "🦉" }, { name: "Dino", mascot: "🦖" }, { name: "Penny", mascot: "🐧" }];
-// Two computer players that never look like the student.
-export const pickRivals = (mascot: string): Rival[] => shuffled(RIVALS.filter(r => r.mascot !== mascot)).slice(0, 2);
+export { shuffled } from "../utils/shuffle";
+export { pickRivals, type Rival } from "./soloOpponent";
 
 const BEST_KEY = "classcade.soloBest";
 function readBests(): Record<string, number> {

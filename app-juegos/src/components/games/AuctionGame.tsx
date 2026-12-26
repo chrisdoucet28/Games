@@ -12,6 +12,11 @@ import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { AmbientBackdrop, AuctionStyles, ChipStack, MascotAvatar } from "../shared/AuctionStage";
 import { Icon } from "../shared/Icon";
+import { useRivals } from "../../hooks/useRivals";
+import { AUCTION_BETS, rivalMove } from "../../lib/auctionRivals";
+import { isSoloCpu } from "../../lib/soloOpponent";
+import type { SoloLevel } from "../../lib/soloGames";
+import { RivalChoice } from "../shared/RivalChoice";
 import { playSound } from "../../lib/sounds";
 import { setMusicContext, setMusicGame, stopMusic } from "../../lib/music";
 import {
@@ -65,6 +70,7 @@ function PhoneModeWaitingRoom({ teams, bets, connectedTeamIds, isBroke, allBetsP
           let statusLabel: React.ReactNode = <><Icon name="hourglass" size={12} /> Waiting…</>;
           let statusColor = "#9CA3AF";
           if (broke) { statusLabel = <><Icon name="sleep" size={12} /> Sitting out</>; statusColor = "#6B7280"; }
+          else if (isSoloCpu(t.id)) { statusLabel = <><Icon name="lock" size={12} /> Locked in</>; statusColor = "#4ADE80"; }
           else if (!connected) { statusLabel = <><Icon name="sleep" size={12} /> Not connected</>; statusColor = "#6B7280"; }
           else if (locked) { statusLabel = <><Icon name="lock" size={12} /> Locked in</>; statusColor = "#4ADE80"; }
           return (
@@ -109,23 +115,26 @@ type AuctionSnapshot = {
   qi: number;
   auctionBank: Record<string | number, number>;
   roundsWon: Record<string | number, number>;
+  level?: SoloLevel;
 };
 
 function validateAuctionSnapshot(raw: unknown, questionCount: number): AuctionSnapshot | undefined {
   const s = raw as Partial<AuctionSnapshot> | null | undefined;
   if (!s || typeof s.qi !== "number" || s.qi < 0 || s.qi >= questionCount) return undefined;
   if (!s.auctionBank || typeof s.auctionBank !== "object") return undefined;
-  return { qi: s.qi, auctionBank: s.auctionBank, roundsWon: s.roundsWon ?? {} };
+  return { qi: s.qi, auctionBank: s.auctionBank, roundsWon: s.roundsWon ?? {}, level: s.level === "easy" || s.level === "hard" ? s.level : "medium" };
 }
 
 const START_COLORS = darkStart("#FCD34D", "#DDD6FE");
 
-export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+export function AuctionGame({ questions, teams: propTeams, onUpdateScore: onRealScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const AUCTION_START = 200;
-  const BET_AMOUNTS = [25, 50, 100];
+  // One team: two computer players bet too. Nobody waits for them, and their corrections need no judging.
+  const { teams, updateScore: onUpdateScore, isSolo, isRival } = useRivals(propTeams, onRealScore);
 
   const resumed = useRef(validateAuctionSnapshot(initialGameState, questions.length)).current;
 
+  const [level, setLevel] = useState<SoloLevel>(() => resumed?.level ?? "medium");
   const [qi, setQi] = useState(() => resumed?.qi ?? 0);
   const [phase, setPhase] = useState<"intro" | "betting" | "result" | "final">(resumed ? "betting" : "intro");
   // No shared countdown hook here (Auction runs its own betting-window timing per phone/screen
@@ -157,7 +166,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   const [roundsWon, setRoundsWon] = useState<Record<string | number, number>>(() => resumed?.roundsWon ?? {});
 
   const [auctionBank, setAuctionBank] = useState<Record<string | number, number>>(() =>
-    resumed?.auctionBank ?? Object.fromEntries(teams.map(t => [t.id, AUCTION_START]))
+    ({ ...Object.fromEntries(teams.map(t => [t.id, AUCTION_START])), ...resumed?.auctionBank })
   );
 
   // "Play on Phones" mode — always defaults to screen, even on Resume (see the note on the intro
@@ -177,9 +186,9 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): AuctionSnapshot => ({ qi, auctionBank, roundsWon });
+    serializeStateRef.current = (): AuctionSnapshot => ({ qi, auctionBank, roundsWon, level });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, qi, auctionBank, roundsWon]);
+  }, [serializeStateRef, qi, auctionBank, roundsWon, level]);
 
   const auctionBankRef = useRef(auctionBank);
   const hasFlushedBankRef = useRef(false);
@@ -363,7 +372,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   const isBroke = (t: any) => (auctionBank[t.id] ?? 0) <= 0;
   // In phone mode, a team with no phone connected (forgotten, dead battery) must not block
   // resolveRound() forever — matches this app's general "teacher stays in control" posture.
-  const activeTeams = teams.filter(t => !isBroke(t) && (inputMode === "screen" || connectedTeamIds.has(t.id)));
+  const activeTeams = propTeams.filter(t => !isBroke(t) && (inputMode === "screen" || connectedTeamIds.has(t.id)));
 
   const allBetsPlaced = activeTeams.every(t => {
     const b = bets[t.id];
@@ -385,17 +394,19 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         msgs.push({ teamId: t.id, won: false, delta: 0, vote: null, amount: 0, satOut: true });
         return;
       }
-      const b = bets[t.id] || {};
+      const wasCorrect = !!s.isCorrect;
+      const behind = teams.some(o => (auctionBank[o.id] ?? 0) > (auctionBank[t.id] ?? 0));
+      const move = isRival(t.id) ? rivalMove(auctionBank[t.id] ?? 0, level, qi + 1 >= questions.length && behind) : null;
+      const b: Bet = move ? { vote: move.right === wasCorrect ? "true" : "false", amount: move.bet } : bets[t.id] || {};
       const amount = b.amount || 0;
       const votedCorrect = b.vote === "true";
-      const wasCorrect = !!s.isCorrect;
       const won = votedCorrect === wasCorrect;
 
       // Correction Mode: correctly calling a REJECTED sentence isn't enough on its own to collect
       // — the team also has to have written the fix, for the teacher to confirm, before the bank
       // actually moves. A losing bet, or a correct TRUE call, resolves immediately as always;
       // there's nothing to correct either way.
-      if (correctionMode && !wasCorrect && won) {
+      if (correctionMode && !wasCorrect && won && !move) {
         pendingIds.add(t.id);
         msgs.push({ teamId: t.id, won: true, delta: amount, vote: b.vote || null, amount, satOut: false, pendingCorrection: true });
         return;
@@ -501,7 +512,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
           const joinUrl = buildJoinUrl(sessionCode);
           return (
             <PhoneJoinPanel
-              sessionCode={sessionCode} joinUrl={joinUrl} teams={teams} connectedTeamIds={connectedTeamIds}
+              sessionCode={sessionCode} joinUrl={joinUrl} teams={propTeams} connectedTeamIds={connectedTeamIds}
               accent="#FCD34D" panelBg="linear-gradient(160deg,#3B0764,#1E1033)" borderColor="#FCD34D66"
             />
           );
@@ -517,6 +528,8 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             { id: "correct", icon: "pencil", title: "Teams correct it", body: "Teams write the correct sentence to win their bet. You judge it." },
           ]}
         />
+
+        {isSolo && <RivalChoice value={level} onChange={setLevel} colors={START_COLORS} />}
 
         <button onClick={() => setPhase("betting")} className="auction-btn" style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#F7C948", color: "#150F00", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "6px 6px 0 #1A1A2E" }}>
           <Icon name="hammer" size={20} /> Start the Auction!
@@ -576,7 +589,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       {inputMode === "phone" && sessionCode && !presetPhoneSession && (
         <PhoneReconnectBadge
           sessionCode={sessionCode} joinUrl={buildJoinUrl(sessionCode)}
-          teams={teams} connectedTeamIds={connectedTeamIds}
+          teams={propTeams} connectedTeamIds={connectedTeamIds}
           accent="#FCD34D" panelBg="linear-gradient(160deg,#3B0764,#1E1033)" borderColor="#FCD34D66"
         />
       )}
@@ -602,7 +615,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
           />
         ) : (
           <div>
-            <p style={{ textAlign: "center", fontWeight: "800", color: "#DDD6FE", fontSize: "15px", marginBottom: "14px" }}>Each team: choose TRUE or FALSE, then place your bet</p>
+            <p style={{ textAlign: "center", fontWeight: "800", color: "#DDD6FE", fontSize: "15px", marginBottom: "14px" }}>{isSolo ? "Choose TRUE or FALSE, then place your bet" : "Each team: choose TRUE or FALSE, then place your bet"}</p>
             <div style={{ display: "grid", gridTemplateColumns: teamsGridCols(teams.length), gap: "12px", marginBottom: "18px" }}>
               {teams.map(t => {
                 const b = bets[t.id] || {};
@@ -622,6 +635,19 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                     </div>
                   );
                 }
+
+                if (isRival(t.id)) return (
+                  <div key={t.id} style={{ background: `linear-gradient(160deg,${t.color.dark}44,#150C28)`, border: `2px solid ${t.color.bg}`, borderRadius: "16px", padding: "14px", textAlign: "center" }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", fontWeight: "900", color: "white", fontSize: "15px", marginBottom: "8px" }}>
+                      <MascotAvatar mascot={t.mascot} color={t.color.bg} /> {t.name}
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", marginBottom: "8px" }}>
+                      <ChipStack amount={auctionBank[t.id] ?? 0} />
+                      <span style={{ fontSize: "12px", fontWeight: "800", color: "#FCD34D" }}>{auctionBank[t.id] ?? 0}</span>
+                    </div>
+                    <div style={{ fontWeight: "800", fontSize: "13px", color: "#4ADE80", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="lock" size={12} /> Bet is ready</div>
+                  </div>
+                );
 
                 return (
                   <div key={t.id} style={{ background: `linear-gradient(160deg,${t.color.dark}44,#150C28)`, border: `2px solid ${t.color.bg}`, borderRadius: "16px", padding: "14px", animation: "cardIn 0.3s ease-out", boxShadow: `0 0 14px ${t.color.bg}33` }}>
@@ -652,7 +678,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                     </div>
 
                     <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      {BET_AMOUNTS.filter(amt => amt <= (auctionBank[t.id] ?? 0)).map(amt => (
+                      {AUCTION_BETS.filter(amt => amt <= (auctionBank[t.id] ?? 0)).map(amt => (
                         <button key={amt} onClick={() => setBetField(t.id, "amount", amt)} className="auction-btn" style={{
                           padding: "5px 10px", fontWeight: "700", fontSize: "13px", transition: "transform 0.15s ease",
                           border: `2px solid ${t.color.bg}`, borderRadius: "8px", cursor: "pointer",
@@ -681,7 +707,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
             <div style={{ textAlign: "center" }}>
               {activeTeams.length === 0 ? (
                 <>
-                  <p style={{ color: "#C4B5FD", fontSize: "13px", marginBottom: "8px" }}>All teams are out — proceed to next round!</p>
+                  <p style={{ color: "#C4B5FD", fontSize: "13px", marginBottom: "8px" }}>{isSolo ? "No points left to bet. You're back next round!" : "All teams are out — proceed to next round!"}</p>
                   <button onClick={resolveRound} className="auction-btn" style={{
                     display: "inline-flex", alignItems: "center", gap: "8px",
                     background: "#7C3AED", color: "white", border: "3px solid #1A1A2E", borderRadius: "14px",
@@ -697,7 +723,7 @@ export function AuctionGame({ questions, teams, onUpdateScore, onEnd, forceFinal
                     padding: "14px 36px", fontSize: "17px", fontWeight: "900",
                     cursor: allBetsPlaced ? "pointer" : "not-allowed", boxShadow: allBetsPlaced ? "5px 5px 0 #1A1A2E" : "none"
                   }}><Icon name="hammer" size={18} /> Reveal Answer</button>
-                  {!allBetsPlaced && <p style={{ color: "#9CA3AF", fontSize: "13px", marginTop: "8px" }}>All active teams must pick TRUE/FALSE and a bet amount</p>}
+                  {!allBetsPlaced && <p style={{ color: "#9CA3AF", fontSize: "13px", marginTop: "8px" }}>{isSolo ? "Pick TRUE or FALSE, and a bet" : "All active teams must pick TRUE/FALSE and a bet amount"}</p>}
                 </>
               )}
             </div>

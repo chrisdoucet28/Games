@@ -7,6 +7,10 @@ import type { SoundName } from "./sounds";
 export type Racer = { name: string; mascot: string; bg: string; dark: string; pos: number; coins: number; shields: number; skip: boolean; powerups: string[] };
 export type Landing = { racer: Racer; msg: string; color: string; icon: IconName; sfx?: SoundName; usedBanana: boolean };
 
+// How often a computer player gets the task right, and so rolls. Checked by simulation for the solo race: a student who gets 8 in 10 right wins
+// 7 in 10 races on Easy, half on Medium and a third on Hard.
+export const RIVAL_ROLLS = { easy: 0.55, medium: 0.75, hard: 0.88 } as const;
+
 export const d6 = () => 1 + Math.floor(Math.random() * 6);
 
 // A banana trap stops a car as soon as it is crossed.

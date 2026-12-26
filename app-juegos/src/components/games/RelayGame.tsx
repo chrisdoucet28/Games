@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon } from "../shared/Icon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -16,7 +16,7 @@ import { CustomWordsPanel } from "../shared/CustomWordsPanel";
 import { useWordDeck } from "../../hooks/useWordDeck";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, setMusicContext, stopMusic } from "../../lib/music";
-import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { useRivals } from "../../hooks/useRivals";
 import { guessPoints, MAX_POINTS, MIN_POINTS, QUESTIONS_PER_PERSON } from "../../lib/relay";
 import {
   generateSessionCode, openRelayChannel, closeChannel,
@@ -31,6 +31,8 @@ const GM = GAME_MODES.find(g => g.id === "relay")!;
 type Difficulty = "easy" | "medium" | "hard";
 const CPU_THINK_MS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 2200, medium: 1600, hard: 1000 };
 const CPU_RESULT_MS = 1400;
+// Once the student has finished, the computer players' last turns go by quickly.
+const CPU_ALONE_MS = 350;
 // The CPU never actually asks anything (see the comment on cpuTurnEffect below) — this is the
 // hidden per-question roll that decides whether its silent "question" resolves as a guess. Higher
 // = guesses sooner = scores more (earlier guesses are worth more points, see guessPoints) = a
@@ -134,21 +136,10 @@ function validateRelaySnapshot(raw: unknown, teamCount: number): RelaySnapshot |
 
 const START_COLORS = darkStart("#5EEAD4", "#CCFBF1", { panel: "rgba(0,0,0,0.22)" });
 
-export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
-  const isSolo = propTeams.length === 1;
-  // Constructed unconditionally so its identity never changes across renders (a useRef initializer
-  // only runs once at mount) — same idiom as Bounty Board's own cpuRef.
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
-  // Every render/turn-rotation/ranking codepath below reads `teams`, not `propTeams` — this is the
-  // one change that puts the CPU into the same round-robin as any real team.
-  const teams = useMemo(() => (isSolo ? [propTeams[0], cpuRef.current!] : propTeams), [isSolo, propTeams]);
+export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+  // One team: two computer players take their turns too. Everything below reads `teams` (the team and those two), not `propTeams`.
+  const { teams, updateScore, isSolo, isRival } = useRivals(propTeams, onRealScore);
   const resumed = useRef(validateRelaySnapshot(initialGameState, teams.length)).current;
-  // CPU never has a real backing team to report a score to — its own tally lives entirely in
-  // wordsByTeam (below), which the final ranking already reads straight off `teams`.
-  const updateScore = (teamId: string | number, delta: number) => {
-    if (isSolo && teamId === cpuRef.current?.id) return;
-    onUpdateScore(teamId, delta);
-  };
 
   const [phase, setPhase] = useState<Phase>(resumed ? "ready" : "welcome");
   // Screen mode only — a teacher-controlled toggle for the live-word card (screenShowsWord): swaps
@@ -334,7 +325,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
     lastWordSeenByTeamRef.current[currentKey] = word;
     setWordBankShownByTeam(prev => ({ ...prev, [currentKey]: false }));
   }, [currentKey, teamWords[currentKey]]);
-  const isCpuTurn = isSolo && currentTeam?.id === cpuRef.current?.id;
+  const isCpuTurn = !!currentTeam && isRival(currentTeam.id);
   const isTeamFinished = (teamKey: string) => (slotIndexByTeam[teamKey] ?? 0) >= totalTurnsForTeam(teamKey);
   const allTeamsFinished = teams.every(t => isTeamFinished(String(t.id)));
   // Whether the CURRENT reveal is a team completing a full lap (finishing this round and looping
@@ -440,7 +431,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
     // further swap in between) never show "get ready" again.
     if (nextNeedsReady) setNeedsReadyByTeam(prev => ({ ...prev, [nextKey]: false }));
     // CPU never gets the human "send someone up" beat — it has no one to send.
-    const skipToAsking = phoneFlow || (isSolo && teams[nextIdx].id === cpuRef.current?.id) || !nextNeedsReady;
+    const skipToAsking = phoneFlow || isRival(teams[nextIdx].id) || !nextNeedsReady;
     setPhase(skipToAsking ? "asking" : "ready");
   };
 
@@ -492,7 +483,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
     setQuestionsUsedByTeam(prev => ({ ...prev, [key]: newUsed }));
     if (swapped) {
       setNeedsReadyByTeam(nextNeedsReadyByTeam);
-      if (newSlot < totalTurnsForTeam(key) && key !== String(cpuRef.current?.id)) {
+      if (newSlot < totalTurnsForTeam(key) && !isRival(key)) {
         const fresh = drawWord();
         setTeamWords(prev => ({ ...prev, [key]: fresh }));
       }
@@ -597,7 +588,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
     if (phase !== "asking" || !isCpuTurn) return;
     const timer = setTimeout(() => {
       resolveTurn(Math.random() < CPU_GUESS_CHANCE_BY_DIFFICULTY[difficulty]);
-    }, CPU_THINK_MS_BY_DIFFICULTY[difficulty]);
+    }, isTeamFinished(String(propTeams[0].id)) ? CPU_ALONE_MS : CPU_THINK_MS_BY_DIFFICULTY[difficulty]);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, isCpuTurn, difficulty, turnSeq]);
@@ -878,7 +869,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                 : { title: "Come up", body: "One person from each team comes to the front. Each has a secret word to find." },
               { title: "Ask", body: together
                 ? `Ask yes/no questions about your word. You get up to ${QUESTIONS_PER_PERSON}.`
-                : `Ask one yes/no question. Then ${isSolo ? "the computer" : "the next team"} goes. You get up to ${QUESTIONS_PER_PERSON}.` },
+                : `Ask one yes/no question. Then ${isSolo ? "the computer players go" : "the next team goes"}. You get up to ${QUESTIONS_PER_PERSON}.` },
               { title: "Guess", body: `Fewer questions, more points: from ${MAX_POINTS} down to ${MIN_POINTS}.` },
             ]}
           />
@@ -976,12 +967,12 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
 
           {isSolo && (
             <GameChoice
-              question="How good is the computer?" colors={START_COLORS} helpId="start-difficulty"
+              question="How good are the computer players?" colors={START_COLORS} helpId="start-difficulty"
               value={difficulty} onChange={setDifficulty}
               choices={[
-                { id: "easy", title: "Easy", body: "It guesses slowly." },
+                { id: "easy", title: "Easy", body: "They guess slowly." },
                 { id: "medium", title: "Medium", body: "In between." },
-                { id: "hard", title: "Hard", body: "It guesses fast." },
+                { id: "hard", title: "Hard", body: "They guess fast." },
               ]}
             />
           )}
@@ -1019,11 +1010,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                 const key = String(t.id);
                 locked[key] = inputMode === "phone" ? Math.max(1, (connectedByTeam[key] ?? []).length) : peoplePerTeam;
               });
-              if (isSolo && cpuRef.current) {
-                // CPU mirrors the one real team's own locked count, so both sides play the same
-                // number of turns per round instead of the CPU racing through a mismatched budget.
-                locked[String(cpuRef.current.id)] = locked[String(propTeams[0].id)] ?? peoplePerTeam;
-              }
+              // The computer players get as many turns as the one real team.
+              if (isSolo) teams.slice(1).forEach(t => { locked[String(t.id)] = locked[String(propTeams[0].id)] ?? peoplePerTeam; });
               setLockedPeoplePerTeamByTeam(locked);
               setTeamPhaseByTeam({});
               setRevealByTeam({});
@@ -1065,7 +1053,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                 <div><RankBadge rank={rank} size={22} /></div>
                 <div style={{ fontWeight: "800", color: "white", fontSize: "14px", marginTop: "4px" }}><TeamIcon team={t} /> {t.name}</div>
                 <div style={{ color: "#5EEAD4", fontWeight: "900", fontSize: "16px", marginTop: "4px" }}>{value} pts</div>
-                <div style={{ fontSize: "11px", color: "#99F6E4", fontWeight: "700", marginTop: "4px" }}>{wordsByTeam[t.id] ?? 0} words guessed</div>
+                <div style={{ fontSize: "11px", color: "#99F6E4", fontWeight: "700", marginTop: "4px" }}>{wordsByTeam[t.id] ?? 0} {wordsByTeam[t.id] === 1 ? "word" : "words"} guessed</div>
               </div>
             ))}
           </div>
@@ -1123,7 +1111,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
                 }}>
                   <div style={{ fontWeight: "900", fontSize: "16px" }}><TeamIcon team={t} color="white" /> {t.name}</div>
                   <div style={{ color: "#5EEAD4", fontWeight: "900", fontSize: "30px", lineHeight: 1.1, marginTop: "6px" }}>{pointsByTeam[t.id] ?? 0}</div>
-                  <div style={{ fontSize: "11px", fontWeight: "800", opacity: 0.85 }}>points · {wordsByTeam[t.id] ?? 0} words</div>
+                  <div style={{ fontSize: "11px", fontWeight: "800", opacity: 0.85 }}>points · {wordsByTeam[t.id] ?? 0} {wordsByTeam[t.id] === 1 ? "word" : "words"}</div>
                   <div style={{ background: "rgba(0,0,0,0.3)", borderRadius: "10px", padding: "8px", marginTop: "10px", fontSize: "13px", fontWeight: "800", minHeight: "40px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
                     {tPhase === "done" && <>✅ Finished — sit down</>}
                     {tPhase === "reveal" && reveal && (guessedNow
@@ -1187,7 +1175,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
           <div key={t.id} style={{ background: t.color.dark, border: `2px solid ${t.id === currentTeam.id ? "#5EEAD4" : "#1A1A2E"}`, borderRadius: "12px", padding: "8px 14px", color: "white", fontSize: "12px", fontWeight: "800", textAlign: "center", opacity: finished ? 0.6 : 1 }}>
             <div><TeamIcon team={t} color="white" /> {t.name}</div>
             <div style={{ color: "#5EEAD4", fontSize: "14px" }}>{pointsByTeam[t.id] ?? 0} pts</div>
-            <div style={{ opacity: 0.85, fontWeight: "700" }}>{wordsByTeam[t.id] ?? 0} words</div>
+            <div style={{ opacity: 0.85, fontWeight: "700" }}>{wordsByTeam[t.id] ?? 0} {wordsByTeam[t.id] === 1 ? "word" : "words"}</div>
             {!finished && (roundsCount > 1 || peoplePerTeamFor(key) > 1) && (() => {
               const ppt = peoplePerTeamFor(key);
               const raw = slotIndexByTeam[key] ?? 0;
@@ -1255,9 +1243,9 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
             instead of a real word, no buttons, the effect resolves it on its own. */}
         {phase === "asking" && isCpuTurn && (
           <div style={{ background: "#022C22", border: "4px dashed #6B7280", borderRadius: "22px", padding: "34px 18px", textAlign: "center" }}>
-            <div style={{ marginBottom: "10px" }}><Icon name="robot" size={34} /></div>
-            <div style={{ fontWeight: "900", fontSize: "18px", color: "#5EEAD4", marginBottom: "6px" }}>CPU is asking questions…</div>
-            <div style={{ color: "#99F6E4", fontSize: "14px", fontWeight: "600" }}>Racing to guess its own word.</div>
+            <div style={{ marginBottom: "10px", fontSize: "40px" }}><TeamIcon team={currentTeam} /></div>
+            <div style={{ fontWeight: "900", fontSize: "18px", color: "#5EEAD4", marginBottom: "6px" }}>{currentTeam.name} asks a question…</div>
+            <div style={{ color: "#99F6E4", fontSize: "14px", fontWeight: "600" }}>{currentTeam.name} has a different word to find.</div>
           </div>
         )}
 
@@ -1340,8 +1328,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore, onEnd, f
 
         {phase === "reveal" && isCpuTurn && (
           <div style={{ background: "#022C22", border: "4px solid #6B7280", borderRadius: "22px", padding: "28px 18px", textAlign: "center", boxShadow: "6px 6px 0 #1A1A2E" }}>
-            <div style={{ fontSize: "40px", marginBottom: "6px" }}>🤖</div>
-            <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase" }}>CPU guessed it! +{revealInfo.points}</div>
+            <div style={{ fontSize: "40px", marginBottom: "6px" }}><TeamIcon team={currentTeam} /></div>
+            <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase" }}>{currentTeam.name} guessed it! +{revealInfo.points}</div>
           </div>
         )}
 

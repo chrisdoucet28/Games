@@ -10,7 +10,7 @@ import { denseRank } from "../../utils/ranking";
 import { RankBadge } from "../shared/RankBadge";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
-import { makeSoloCpuTeam, makeTeacherTeam } from "../../lib/soloOpponent";
+import { makeSoloCpuTeam, scoreSoloCpu, makeTeacherTeam } from "../../lib/soloOpponent";
 import { GameTitle, GameSteps, CpuOrTeacher } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { SelfAnswer } from "../solo/SelfAnswer";
@@ -206,7 +206,8 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
   // exactly like the CPU's random pick, just via an actual click.
   const isSolo = propTeams.length === 1;
   const teamCount = isSolo ? 2 : propTeams.length;
-  const cpuRef = useRef(isSolo ? makeSoloCpuTeam() : null);
+  const [cpuTeam] = useState(() => (isSolo ? makeSoloCpuTeam(propTeams[0], !!selfPlay) : null));
+  const cpuRef = useRef(cpuTeam);
   const teacherRef = useRef(isSolo ? makeTeacherTeam() : null);
   // Every per-team dictionary below (coordMap/fleets/hits/misses, and the snapshot validator) is
   // seeded against BOTH synthetic solo opponents up front, not just whichever one `opponentType`
@@ -228,7 +229,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
     [isSolo, propTeams, opponentType, cpuScore, teacherScore]
   );
   const updateScore = (id: string | number, delta: number, opts?: { silent?: boolean }) => {
-    if (isSolo && id === cpuRef.current?.id) { setCpuScore(s => s + delta); }
+    if (isSolo && cpuRef.current && id === cpuRef.current.id) { setCpuScore(s => s + delta); if (!selfPlay) scoreSoloCpu(cpuRef.current, delta); }
     else if (isSolo && id === teacherRef.current?.id) { setTeacherScore(s => s + delta); }
     else { onUpdateScore(id, delta, opts); }
   };
