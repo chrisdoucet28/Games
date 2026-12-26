@@ -12,7 +12,7 @@ import { GameTitle, GameSteps, ScreenOrPhones } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
-import { TopicTag } from "../shared/TopicTag";
+import { FormNote, TopicTag } from "../shared/TopicTag";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { playSound } from "../../lib/sounds";
@@ -30,6 +30,7 @@ import {
 import { phoneNeeds } from "../../lib/phoneCheck";
 import { reviewSentence } from "../../lib/ownSentence";
 import { SECOND_SENTENCES } from "../../data/secondSentences";
+import { formNote } from "../../lib/formNote";
 import { topicName } from "../../lib/topicName";
 
 const GM = GAME_MODES.find(g => g.id === "bounty")!;
@@ -660,6 +661,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
         totalRounds,
         promptText: currentPromptRef.current?.question ?? "",
         promptTopic: topicName(currentPromptRef.current?.sourceTopic),
+        promptNote: formNote(currentPromptRef.current) ?? undefined,
         promptNeeds: currentPromptRef.current ? phoneNeeds(currentPromptRef.current) : undefined,
         roundEntries: roundEntriesRef.current,
         bounties: bountiesRef.current,
@@ -922,6 +924,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
           <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "12px 40px", fontSize: "clamp(20px,3.4vw,30px)", lineHeight: 1.25, fontWeight: "900", color: "#78350F", position: "relative" }}>
             <TopicTag question={currentPrompt} color="#B45309" />
             {currentPrompt?.question}
+            <FormNote question={currentPrompt} color="#92400E" />
             <div style={{ position: "absolute", top: "6px", right: "6px" }}>
               <FlagPromptButton gameId="bounty" questionData={currentPrompt} />
             </div>

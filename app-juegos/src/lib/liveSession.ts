@@ -751,6 +751,7 @@ export type BountyBoardStatePayload = {
   totalRounds: number;
   promptText: string;
   promptTopic?: string; // shown above the word
+  promptNote?: string; // shown under it: the verb has to change (lib/formNote)
   promptNeeds?: PhoneNeeds; // what the phone checks before sending (lib/phoneCheck.ts)
   roundEntries: BountyRoundEntry[];
   bounties: Bounty[];
@@ -858,7 +859,7 @@ export type RocketFuelStatePayload = {
   // any device not currently working a prompt (between rounds, round just ended and is being
   // reviewed, this phone hasn't been dealt one yet, or its own clock has run out).
   // `needs`: what the phone checks before sending (lib/phoneCheck.ts).
-  promptByDevice: Record<string, { word?: string; question: string; topic?: string; needs?: PhoneNeeds }>;
+  promptByDevice: Record<string, { word?: string; question: string; topic?: string; note?: string; needs?: PhoneNeeds }>;
   // This device's own remaining seconds — see the header comment above. Absent until the device is
   // first dealt a prompt; present and possibly 0 once it has been (0 means it's done for this turn,
   // not disconnected).

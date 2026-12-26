@@ -75,7 +75,7 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
 
       <div style={{ marginBottom: "18px" }}>
         <div style={{ fontSize: "12px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>This round's word</div>
-        <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", fontWeight: "700", marginBottom: "10px" }}>{state.promptTopic && <div style={{ color: "#B45309", fontSize: "13px", fontWeight: "800", marginBottom: "2px" }}>{state.promptTopic}</div>}<span style={{ fontSize: "18px" }}>{state.promptText}</span></div>
+        <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", fontWeight: "700", marginBottom: "10px" }}>{state.promptTopic && <div style={{ color: "#B45309", fontSize: "13px", fontWeight: "800", marginBottom: "2px" }}>{state.promptTopic}</div>}<span style={{ fontSize: "18px" }}>{state.promptText}</span>{state.promptNote && <div style={{ color: "#92400E", fontSize: "14px", lineHeight: 1.35, marginTop: "4px" }}>{state.promptNote}</div>}</div>
 
         {myOpenBounty && state.isSolo && myOpenBounty.claimedBy === undefined && myOpenBounty.excludedTeamId !== teamId ? (
           // One team only: a computer player tried the student's sentence and got it wrong, so it comes back to the student.

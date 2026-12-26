@@ -7,7 +7,7 @@ import type { GameProps, QuestionData } from "../../types";
 import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { QuestionCard } from "../shared/QuestionCard";
-import { TopicTag } from "../shared/TopicTag";
+import { FormNote, TopicTag } from "../shared/TopicTag";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { GameTitle, GameSteps, ScreenOrPhones } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
@@ -27,6 +27,7 @@ import {
   type RocketFuelPhase, type RocketFuelStatePayload, type RocketFuelActionPayload,
 } from "../../lib/liveSession";
 import { phoneNeeds } from "../../lib/phoneCheck";
+import { formNote } from "../../lib/formNote";
 import { topicName } from "../../lib/topicName";
 
 const GM = GAME_MODES.find(g => g.id === "rocket")!;
@@ -703,7 +704,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore: onR
         : "final";
       const promptByDevice: RocketFuelStatePayload["promptByDevice"] = {};
       Object.entries(promptsByDeviceRef.current).forEach(([deviceId, q]) => {
-        promptByDevice[deviceId] = { word: q.word, question: q.question ?? "", topic: topicName(q.sourceTopic), needs: phoneNeeds(q) };
+        promptByDevice[deviceId] = { word: q.word, question: q.question ?? "", topic: topicName(q.sourceTopic), note: formNote(q) ?? undefined, needs: phoneNeeds(q) };
       });
       const payload: RocketFuelStatePayload = {
         phase: mappedPhase,
@@ -1065,6 +1066,7 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore: onR
                     <div style={{ color: "#A5B4FC", fontWeight: "800", fontSize: "14px", marginBottom: "10px" }}>Use this in a sentence</div>
                     <TopicTag question={currentQ} color="#FDE68A" />
                     <div style={{ color: "#E0E7FF", fontWeight: "900", fontSize: (currentQ.question?.length ?? 0) <= 24 ? "34px" : "24px", lineHeight: 1.25, overflowWrap: "anywhere" }}>{currentQ.question}</div>
+                    <FormNote question={currentQ} color="#C7D2FE" />
                   </div>
                   <button onClick={() => setReading(false)} className="rf-btn" style={{ width: "100%", background: "#4338CA", color: "white", border: "3px solid #1A1A2E", borderRadius: "14px", padding: "16px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}>I'm ready <Icon name="pencil" size={16} /></button>
                 </div>

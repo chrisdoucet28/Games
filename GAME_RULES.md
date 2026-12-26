@@ -75,6 +75,7 @@ Separate, shorter versions for one student. Students type or say the answer, as 
     before the computer players do. Same points as in class. Fixed rules for typical learner mistakes (`lib/grammarCheck.ts`, no AI) check
     the student's own sentence. A mistake makes it a poster for 40: the computer players try first, and a wrong fix sends it back to the
     student for more points. After three wrong fixes the answer is shown. The rules miss many mistakes, and then the sentence counts as right.
+    A verb that has not changed ("she break the ice") or a missing "be" ("he famous for") counts for every verb card (`scripts/check-word-forms.ts`).
     A sentence without the word on the card, or one that is too short, counts as a mistake too (`lib/ownSentence.ts`). A right computer
     player shows the card's example or its second sentence (`data/secondSentences.ts`); with none left it makes a mistake.
   - **Spy Among Us:** 4 rounds with three computer players. They "say" prepared sentences (`data/spyTalks.ts`), and the student can listen

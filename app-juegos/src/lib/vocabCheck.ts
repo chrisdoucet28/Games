@@ -1,5 +1,6 @@
 import { plainWords, writtenOut } from "./answerCheck";
 import { has, orderWords } from "./orderCheck";
+import { sameWord } from "./wordForms";
 
 // "Use this word in a sentence" (Rocket Fuel, Bounty Board): did the student use what the card asks for?
 // In class the teacher decides. Here only the word or the key words of the grammar are checked, never the
@@ -23,12 +24,17 @@ const low = (s: string) => s.toLowerCase().replace(/[‘’`´]/g, "'");
 export const core = (phrase: string) => /^(someone|somebody|something)$/i.test(phrase) ? phrase : phrase.replace(/^(subject \+ )?(be|is) (?=\S)/i, "").replace(/\b(someone|somebody|something)('s)?\b/gi, " ").trim();
 
 // "be used to" is not "used to": the sentence needs am, is, are, was...
-const BE = /\b(am|is|are|was|were|be|been|being|get|gets|got|getting|become|became|feel|feels|felt|seem|seems|seemed)\b|\w'(m|s|re)\b|\b(isn|aren|wasn|weren)'t\b/;
+const BE = /^(am|is|are|was|were|be|been|being|get|gets|got|getting|become|became|feel|feels|felt|seem|seems|seemed)$|.+'(m|s|re)$|^(isn|aren|wasn|weren)'t$/;
 
 function usesPhrase(text: string, phrase: string): boolean {
-  if (/^be \S/i.test(phrase) && !BE.test(low(text))) return false;
   const wanted = orderWords(core(phrase));
   if (!wanted) return false;
+  if (/^(be|is) \S/i.test(phrase)) {
+    // It has to be close: "I used to it when I was small" has "was", but in another part.
+    const words = low(text).replace(/[^a-z' -]/g, " ").split(/\s+/).filter(Boolean);
+    const at = words.findIndex((_, i) => wanted.every((choices, k) => choices.some(c => c === words[i + k] || sameWord(words[i + k] ?? "", c))));
+    if (at >= 0 ? !words.slice(Math.max(0, at - 4), at).some(w => BE.test(w)) : !words.some(w => BE.test(w))) return false;
+  }
   const said = plainWords(text), written = writtenOut(text).split(" ");
   return wanted.every(choices => choices.some(c => has(said, written, c, false)));
 }

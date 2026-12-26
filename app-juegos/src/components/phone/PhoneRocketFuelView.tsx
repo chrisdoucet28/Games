@@ -132,6 +132,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
           <div style={{ background: "rgba(0,0,0,0.4)", borderRadius: "18px", border: "3px solid #4338CA55", padding: "20px 12px", color: "#E0E7FF", fontWeight: "900", fontSize: "clamp(28px,10vw,40px)", lineHeight: 1.2, overflowWrap: "anywhere" }}>
             {myPrompt.topic && <div style={{ color: "#FDE68A", fontSize: "15px", lineHeight: 1.3, marginBottom: "6px" }}>{myPrompt.topic}</div>}
             {myPrompt.question}
+            {myPrompt.note && <div style={{ color: "#C7D2FE", fontSize: "14px", fontWeight: "700", lineHeight: 1.35, marginTop: "8px" }}>{myPrompt.note}</div>}
           </div>
         </div>
         {thinking ? (

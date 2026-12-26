@@ -11,7 +11,7 @@ import type { QuestionData, Team } from "../../types";
 import { BoardHeader, BountyCard, BountyStyles, CpuRoundEntryCard } from "../shared/BountyPieces";
 import { Icon } from "../shared/Icon";
 import { TeamIcon } from "../shared/TeamIcon";
-import { TopicTag } from "../shared/TopicTag";
+import { FormNote, TopicTag } from "../shared/TopicTag";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { SpeakAnswer, TypeAnswer } from "./SelfAnswer";
 import { bigButton, SOLO_INK } from "./soloStyles";
@@ -205,6 +205,7 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
               <div style={{ fontWeight: 900, fontSize: 14, color: "#B45309", marginBottom: 6 }}>Everyone writes a sentence with this</div>
               <TopicTag question={word} color="#7C2D12" />
               <div style={{ fontWeight: 900, fontSize: "clamp(20px,5vw,30px)", lineHeight: 1.25, marginBottom: 12, overflowWrap: "break-word" }}>{task.prompt}</div>
+              <FormNote question={word} color="#4B5563" />
               <SpeakAnswer key={round} task={{ ...task, typing: true }} question={word} onMark={handIn} anything />
             </div>
           )}

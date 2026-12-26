@@ -176,6 +176,12 @@ classroom habit: ask the owner.
   grammar structure with two syntactic slots that are inherently one grammar point (`"'so' +
   adjective + 'that'"`, `"'enough' + noun + 'to' + infinitive"`) is also fine — that's one
   structure, not two words.
+- **Ideas for later** live in `IDEAS.md` (repo root). When the owner likes an idea but it isn't built right away, add it there in the
+  same turn; when it is built, move it to `UPDATES.md`. Nothing on that list is approved to build.
+- **Word forms on cards**: cards show dictionary forms ("be used to"). `lib/formNote.ts` writes the note under them and
+  `lib/grammarCheck.ts` finds the wrong forms, so a new verb has to be in its lists. After adding `use vocabulary in a sentence`
+  items, run `npx tsx scripts/check-word-forms.ts` from `app-juegos/`: it tries right and wrong forms on every card and names verbs the
+  rules don't know.
 - **Bounty Board second sentences**: after adding a topic or changing its `use vocabulary in a sentence` items, run
   `npx tsx scripts/make-second-sentences.ts` and then `npx tsx scripts/check-own-sentences.ts` from `app-juegos/`. The first finds a second
   right sentence for each card in the topic's own content, for the second computer player. The second checks that the game never

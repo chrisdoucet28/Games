@@ -6,7 +6,7 @@ import { KeepSentence, taskText, worthReading } from "../../lib/studentSentences
 import { checkVocab } from "../../lib/vocabCheck";
 import { canListen, useSpeech } from "../../hooks/useSpeech";
 import { Icon } from "../shared/Icon";
-import { TopicTag } from "../shared/TopicTag";
+import { FormNote, TopicTag } from "../shared/TopicTag";
 import { bigButton, SOLO_INK } from "./soloStyles";
 
 // Takes the place of the question card and the teacher's Correct / Wrong buttons when a student plays a
@@ -68,6 +68,7 @@ export function SelfAnswer({ question, onAnswered, onStop, onDone, quick = false
       {question.type === "open prompt" && question.crewmateTopic && <div style={{ fontWeight: 900, fontSize: 17, marginBottom: 4 }}>{question.crewmateTopic}</div>}
       <TopicTag question={question} color="#B45309" />
       <div style={{ fontSize: "clamp(17px,2.6vw,22px)", lineHeight: 1.35, fontWeight: 800, marginBottom: 10, overflowWrap: "break-word" }}>{task.prompt}</div>
+      {result === null && <FormNote question={question} color="#4B5563" />}
       {question.type === "finish the sentence" && question.hint && result === null && <div style={{ fontSize: 14, fontStyle: "italic", color: "#4B5563", margin: "-4px 0 10px" }}>{question.hint}</div>}
       {result !== null ? (
         <div role="status">

@@ -1,7 +1,7 @@
 import type { QuestionData } from "../../types";
 import { FlagPromptButton } from "./FlagPromptButton";
 import { Icon } from "./Icon";
-import { TopicTag } from "./TopicTag";
+import { FormNote, TopicTag } from "./TopicTag";
 
 // A printed answer like "digital / technical" or "fired / let go" means either one is accepted —
 // an established authoring convention (~460 answers use it), not something specific to one game.
@@ -88,6 +88,7 @@ export function QuestionCard({ question, showAnswer, onReveal, gameId, big }: Qu
       <p style={{ fontSize: !big ? "22px" : (question.question?.length ?? 0) <= 14 ? "46px" : (question.question?.length ?? 0) <= 32 ? "32px" : "25px", fontWeight: "800", color: INK, margin: "0 0 18px", lineHeight: 1.4 }}>
         {question.question}
       </p>
+      <FormNote question={question} color={ORANGE_DEEP} />
 
       {isSpeaking ? (
         <div style={{ background: "white", border: `3px solid ${ORANGE}`, borderRadius: "14px", padding: "14px 16px", fontSize: "14px", color: ORANGE_DEEP, fontWeight: "700", position: "relative" }}>
