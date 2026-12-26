@@ -47,9 +47,11 @@ const CPU_ATTACK_PREFERENCE_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 
 // replacing the real teacher's Attacker/Defender/Neither judgment in solo. Same difficulty scaling
 // direction as the attack preference above: easy gives more time to think, hard gives less.
 const CONTEST_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 25, medium: 20, hard: 14 };
-// Playing alone: tapping letters takes longer than saying the word, and the computer can miss a free zone.
-const SELF_CONTEST_SECONDS: Record<Difficulty, number> = { easy: 40, medium: 30, hard: 20 };
-const SELF_CPU_CLAIM: Record<Difficulty, number> = { easy: 0.6, medium: 0.8, hard: 1 };
+// Playing alone. The clock is the student's only real opponent in a duel, so it has to be short enough to lose to.
+const SELF_CONTEST_SECONDS: Record<Difficulty, number> = { easy: 28, medium: 18, hard: 13 };
+const SELF_CPU_CLAIM: Record<Difficulty, number> = { easy: 0.85, medium: 1, hard: 1 };
+const SELF_CPU_ATTACK: Record<Difficulty, number> = { easy: 0.4, medium: 0.7, hard: 0.9 };
+const SELF_CPU_BEST_ZONE_CHANCE = 0.7; // how often it goes for the zone worth the most
 
 type ZoneDef = { id: string; icon: IconName; pts: number; label?: string; prefix?: string };
 
@@ -610,11 +612,13 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     const zoneIds = ZONES.map(z => z.id);
     const unclaimed = zoneIds.filter(id => owners[id] === undefined);
     const attackable = zoneIds.filter(id => owners[id] !== undefined && owners[id] !== cpuId);
-    const shouldAttack = attackable.length > 0 && (unclaimed.length === 0 || Math.random() < CPU_ATTACK_PREFERENCE_BY_DIFFICULTY[difficulty]);
+    const shouldAttack = attackable.length > 0 && (unclaimed.length === 0 || Math.random() < (selfPlay ? SELF_CPU_ATTACK : CPU_ATTACK_PREFERENCE_BY_DIFFICULTY)[difficulty]);
     const pool = shouldAttack ? attackable : unclaimed;
     if (pool.length === 0) return;
     const timer = setTimeout(() => {
-      pickZone(pool[Math.floor(Math.random() * pool.length)]);
+      const pts = (id: string) => ZONES.find(z => z.id === id)?.pts ?? 0;
+      const best = selfPlay && Math.random() < SELF_CPU_BEST_ZONE_CHANCE ? pool.reduce((a, b) => (pts(b) > pts(a) ? b : a)) : null;
+      pickZone(best ?? pool[Math.floor(Math.random() * pool.length)]);
     }, CPU_THINK_MS);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps

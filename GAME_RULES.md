@@ -28,6 +28,10 @@ Separate, shorter versions for one student. Students type or say the answer, as 
 - **Spoken answers** (or typed instead) are open. The browser turns speech into text. The game only checks that the student used the given
   words and said enough, then shows a model answer if there is one. It does not mark the grammar.
 - They look, sound and play as close to the classroom games as one student alone allows: same music, same sound effects.
+- **Computer players** answer right about 55-65% of the time on Easy, 75-85% on Medium and 85-95% on Hard (Vault Heist:
+  less sure after two locks in one turn). In Race Track they buy and use Rockets; in Sentence Auction one that is behind may
+  go ALL IN on the last sentence; in Castle Defense and King of the Hill they pick strong moves.
+  A duel in King of the Hill gives the student 28, 18 or 13 seconds (double in theme topics).
 - **Race Track:** the classroom board: 60 spaces, the same special spaces, coins and Shop, against two computer players.
   The classroom's zones: 1-15 type the correction, 16-30 choose, 31-45 type the missing word, 46-60 speaking task. Right = roll.
   Medium has 30 seconds to choose, 45 for a missing word and 75 for the rest; Hard 18, 30 and 50; Easy no clock.

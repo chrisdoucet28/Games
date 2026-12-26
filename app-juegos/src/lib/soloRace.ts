@@ -16,6 +16,24 @@ export function travel(from: number, spaces: number, track: TrackSpace[]): numbe
   return target;
 }
 
+// One right answer for a computer player. It plays the shop like a student would: it buys a Rocket as
+// soon as it can, and uses a Rocket or a Double Roll on its next roll. (Swap and Banana it leaves alone.)
+export function rivalRoll(r: Racer, track: TrackSpace[]): { racer: Racer; note: string; bananaAt: number | null } {
+  let coins = r.coins;
+  const powerups: string[] = r.powerups.filter(id => id === "rocket" || id === "double");
+  const rocketCost = POWERUPS.find(p => p.id === "rocket")!.cost;
+  if (!powerups.includes("rocket") && coins >= rocketCost) { coins -= rocketCost; powerups.push("rocket"); }
+  const spend = (id: string) => { const i = powerups.indexOf(id); if (i < 0) return false; powerups.splice(i, 1); return true; };
+  const double = spend("double");
+  if (r.skip && !double) return { racer: { ...r, coins, powerups, skip: false }, note: `${r.name} is stuck in the mud.`, bananaAt: null };
+  const rocket = spend("rocket");
+  const rolled = d6() + (double && !r.skip ? d6() : 0);
+  const at = travel(r.pos, rolled + (rocket ? 6 : 0), track);
+  const l = land({ ...r, coins, powerups, skip: false }, at, track);
+  const how = `${double ? (r.skip ? " out of the mud with a Double Roll" : " twice") : ""}`;
+  return { racer: l.racer, note: `${r.name} rolls${how}: ${rolled}${rocket ? " + 6 with a Rocket" : ""}.${l.icon === "check" ? "" : ` ${l.msg}`}`, bananaAt: l.usedBanana ? at : null };
+}
+
 export function land(r: Racer, at: number, track: TrackSpace[]): Landing {
   const you = r.name === "You";
   const v = (mine: string, theirs: string) => (you ? `You ${mine}` : `${r.name} ${theirs}`);

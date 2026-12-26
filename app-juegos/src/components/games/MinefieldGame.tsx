@@ -47,7 +47,7 @@ const selfGrid = (all: QuestionData[]): MinefieldGrid[] => Array.from({ length: 
   const q = all.slice(n * TOTAL, (n + 1) * TOTAL);
   return { topic: TOPIC_LABEL.get(q[0].sourceTopic ?? "") ?? "", instructions: "", colLabels: q.slice(0, COLS).map(x => x.question ?? ""), rowLabels: Array.from({ length: ROWS }, (_, r) => q[r * COLS]?.task ?? "") };
 });
-const SELF_CPU_SUCCESS = { easy: 0.5, medium: 0.65, hard: 0.85 };
+const SELF_CPU_SUCCESS = { easy: 0.6, medium: 0.83, hard: 0.95 };
 // How long the mine explosion banner holds the screen before anything else can happen — see
 // afterJudge below. Matches the boom animation's own setTimeout duration further down, so the
 // visual and the actual turn-lock release together.

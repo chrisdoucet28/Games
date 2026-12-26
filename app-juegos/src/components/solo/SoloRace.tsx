@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
 import { buildTrack, getZone, POWERUPS, TOTAL, ZONES, TRACK_BOTTOM_MARGIN, TRACK_TOP, type FxRing } from "../../lib/raceTrack";
 import { pickRivals, shuffled, stripQuotes, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type FixItem } from "../../lib/soloGames";
-import { d6, land, travel, type Racer } from "../../lib/soloRace";
+import { d6, land, rivalRoll, travel, type Racer } from "../../lib/soloRace";
 import { setMusicContext } from "../../lib/music";
 import { playSound } from "../../lib/sounds";
 import { Icon, type IconName } from "../shared/Icon";
@@ -16,7 +16,9 @@ import { TICK_STARTS_AT } from "../../hooks/useTurnTimer";
 
 // Race Track for one student, on the classroom game's own 60-space board, with its spaces, coins and
 // shop. A right answer rolls the dice; a wrong one means staying put. Two computer players race too.
-const RIVAL_ROLLS: Record<SoloLevel, number> = { easy: 0.42, medium: 0.58, hard: 0.74 };
+// How often they answer right. Tuned by simulation (2026-12-26): a student who gets 85% right wins about
+// 7 in 10 races on Easy, half on Medium and a third on Hard.
+const RIVAL_ROLLS: Record<SoloLevel, number> = { easy: 0.55, medium: 0.75, hard: 0.88 };
 
 type Question = { kind: "mcq"; item: McqItem } | { kind: "fix" | "blank" | "speak"; item: FixItem };
 type Kind = Question["kind"];
@@ -81,15 +83,12 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
     let over = false;
     for (let i = 1; i < next.length && !over; i += 1) {
       const r = next[i];
-      if (r.skip) { next[i] = { ...r, skip: false }; notes.push(`${r.name} is stuck in the mud.`); continue; }
       if (Math.random() >= RIVAL_ROLLS[level]) { notes.push(`${r.name} gets it wrong and stays.`); continue; }
-      const roll = d6();
-      const at = travel(r.pos, roll, race.current.track);
-      const l = land(r, at, race.current.track);
-      if (l.usedBanana) setBanana(at, false);
-      next[i] = { ...l.racer, powerups: [] };
-      notes.push(`${r.name} rolls ${roll}.${l.icon === "check" ? "" : ` ${l.msg}`}`);
-      over = l.racer.pos >= TOTAL;
+      const { racer, note, bananaAt } = rivalRoll(r, race.current.track);
+      if (bananaAt !== null) setBanana(bananaAt, false);
+      next[i] = racer;
+      notes.push(note);
+      over = racer.pos >= TOTAL;
     }
     commit(next);
     return { notes, over };
@@ -272,7 +271,7 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
             <div style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: 800, fontSize: 15, color: "#F3F4F6" }}><MascotSprite mascot={r.mascot} fallback={null} size={22} /> {r.name}</div>
             <div style={{ fontSize: 13, color: "#E5E7EB", fontWeight: 700, marginTop: 2 }}>Space {r.pos}/{TOTAL}</div>
             <div style={{ display: "flex", gap: 3, marginTop: 3, flexWrap: "wrap", minHeight: 18 }}>
-              {i === 0 && badge("coin", String(r.coins), "#3B2A05", "#FBBF24")}
+              {(i === 0 || r.coins > 0) && badge("coin", String(r.coins), "#3B2A05", "#FBBF24")}
               {r.shields > 0 && badge("shield", `×${r.shields}`, "#1E3A5F", "#93C5FD")}
               {r.skip && badge("mud", "stuck", "#4B2E0E", "#FCA5A5")}
             </div>

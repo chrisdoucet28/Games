@@ -24,7 +24,9 @@ const GM = GAME_MODES.find(g => g.id === "castle")!;
 const CPU_THINK_MS = 900;
 const CPU_ANSWER_MS = 900;
 const CPU_SUCCESS_CHANCE = 0.75;
-const SELF_CPU_SUCCESS = { easy: 0.5, medium: 0.68, hard: 0.85 };
+// Playing alone, it also picks its moves well (see its turn below), or one good student wins every time.
+const SELF_CPU_SUCCESS = { easy: 0.6, medium: 0.85, hard: 0.93 };
+const SELF_CPU_SHIELD_CHANCE = 0.2;
 
 // Levels are uncapped: each level needs more XP than the last (gap grows by XP_STEP per level),
 // and damage multiplier keeps climbing forever — there is no "max level".
@@ -487,6 +489,11 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
     if (!isSolo || phase !== "select-action" || activeTeam.id !== cpuRef.current?.id) return;
     const timer = setTimeout(() => {
       const mp = rpg[activeTeam.id]?.mp ?? 0;
+      if (selfPlay) {
+        const shielded = (rpg[activeTeam.id]?.shieldTurnsLeft ?? 0) > 0;
+        pickAction(mp >= MAGIC_MP_COST ? "magic" : !shielded && Math.random() < SELF_CPU_SHIELD_CHANCE ? "defend" : "sword");
+        return;
+      }
       const weights: Record<ActionId, number> = { sword: 45, magic: 20, defend: 20, focus: 15 };
       const pool = ACTION_DEFS.filter(a => !a.cost || mp >= a.cost).flatMap(a => Array(weights[a.id]).fill(a.id));
       pickAction(pool[Math.floor(Math.random() * pool.length)] as ActionId);

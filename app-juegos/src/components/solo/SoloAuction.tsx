@@ -15,16 +15,24 @@ const START = 200;
 const COLORS = [TEAM_COLORS[3], TEAM_COLORS[1], TEAM_COLORS[0]];
 const LOAN = 25; // the least anyone can have
 const BETS = [25, 50, 100];
-const RIVAL_ACCURACY: Record<SoloLevel, number> = { easy: 0.5, medium: 0.68, hard: 0.78 };
+// How often the computer players are right, how much they like each bet (25, 50, 100), and how often one
+// that is behind goes ALL IN on the last sentence, as the student can.
+const RIVALS: Record<SoloLevel, { right: number; betWeights: number[]; allIn: number }> = {
+  easy: { right: 0.65, betWeights: [1, 1, 1], allIn: 0.2 },
+  medium: { right: 0.78, betWeights: [1, 2, 3], allIn: 0.4 },
+  hard: { right: 0.86, betWeights: [1, 2, 3], allIn: 0.7 },
+};
 
 type Player = { name: string; mascot: string; bank: number };
 type Move = { right: boolean; bet: number };
 
 // Never below the smallest bet, or there would be nothing left to play with.
 const settle = (bank: number, m: Move) => Math.max(LOAN, m.right ? bank + m.bet : bank - m.bet);
-function rivalMove(bank: number, level: SoloLevel): Move {
-  const affordable = BETS.filter(b => b <= bank);
-  return { right: Math.random() < RIVAL_ACCURACY[level], bet: affordable[Math.floor(Math.random() * affordable.length)] ?? bank };
+function rivalMove(bank: number, level: SoloLevel, lastAndBehind: boolean): Move {
+  const { right, betWeights, allIn } = RIVALS[level];
+  const options = BETS.flatMap((b, i) => (b <= bank ? Array<number>(betWeights[i]).fill(b) : []));
+  const bet = lastAndBehind && Math.random() < allIn ? bank : options[Math.floor(Math.random() * options.length)] ?? bank;
+  return { right: Math.random() < right, bet };
 }
 
 export function SoloAuction({ questions, level, mascot, onFinish }: SoloGameProps) {
@@ -49,7 +57,7 @@ export function SoloAuction({ questions, level, mascot, onFinish }: SoloGameProp
     if (vote === null || bet === null || moves) return;
     const mine: Move = { right: vote === item.isCorrect, bet: bet === "all" ? bank : bet };
     if (bet === "all") setAllInUsed(true);
-    const all = [mine, ...players.slice(1).map(p => rivalMove(p.bank, level))];
+    const all = [mine, ...players.slice(1).map(p => rivalMove(p.bank, level, last && players.some(o => o.bank > p.bank)))];
     playSound("auction");
     setMoves(all);
     setAnswers(a => [...a, { item, correct: mine.right }]);

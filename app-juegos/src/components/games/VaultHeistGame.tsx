@@ -38,6 +38,11 @@ const CPU_SUCCESS_PROB_BY_DIFFICULTY: Record<Difficulty, number[]> = {
   medium: [0.65, 0.6, 0.5, 0.44, 0.36],
   hard: [0.78, 0.72, 0.62, 0.54, 0.46],
 };
+// Playing alone. It is nearly sure of the first two locks of a turn and then less so: strong enough to race
+// a good student, without often opening all five before the student has had a turn.
+const SELF_CPU_SUCCESS: Record<Difficulty, { firstTwo: number; after: number }> = {
+  easy: { firstTwo: 0.78, after: 0.5 }, medium: { firstTwo: 0.92, after: 0.65 }, hard: { firstTwo: 0.95, after: 0.75 },
+};
 
 const LOCK_COUNT = 5;
 // 25s was the only speed on offer, and felt too tight as a default — kept as the "hard" option,
@@ -608,7 +613,10 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
   useEffect(() => {
     if (!isSolo || phase !== "answer" || activeTeam.id !== cpuRef.current?.id) return;
     const lockIndex = Math.min(vaultLocks[activeTeam.id] ?? 0, LOCK_COUNT - 1);
-    const successProb = CPU_SUCCESS_PROB_BY_DIFFICULTY[cpuDifficulty][lockIndex];
+    // A turn ends at the first miss, so the streak is how many locks it has opened this turn.
+    const successProb = selfPlay
+      ? SELF_CPU_SUCCESS[selfPlay.level][statsRef.current[activeTeam.id].streak < 2 ? "firstTwo" : "after"]
+      : CPU_SUCCESS_PROB_BY_DIFFICULTY[cpuDifficulty][lockIndex];
     const timer = setTimeout(() => {
       if (Math.random() < successProb) handleCorrect(); else handleWrong();
     }, CPU_ANSWER_MS_BY_DIFFICULTY[difficulty]);
