@@ -1091,8 +1091,8 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
             )}
             {!selfPlay && phase === "answer" && (
               <>
-                <QuestionCard question={q} showAnswer={showAns} onReveal={() => { stop(); setShowAns(true); }} gameId="hill" />
-                {(showAns || q?.type === "speaking task") && (
+                <QuestionCard question={q} showAnswer={showAns} onReveal={isSolo && activeTeam.id !== propTeams[0].id ? undefined : () => { stop(); setShowAns(true); }} gameId="hill" />
+                {!(isSolo && activeTeam.id !== propTeams[0].id) && (showAns || q?.type === "speaking task") && (
                   <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
                     <button onClick={() => resolveUncontested(true)} className="ko-btn" style={{ background: "#22C55E", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="check" size={15} /> Correct! Claim!</button>
                     <button onClick={() => resolveUncontested(false)} className="ko-btn" style={{ background: "#EF4444", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="close" size={13} /> Wrong</button>

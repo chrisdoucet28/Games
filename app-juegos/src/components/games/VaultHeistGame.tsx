@@ -962,8 +962,8 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
             {selfPlay ? (myTurn && currentQuestion
               ? <SelfAnswer key={revealNonce} question={currentQuestion} onAnswered={ok => { handleReveal(); selfPlay.onAnswer(currentQuestion, ok); }} onDone={ok => { if (ok) handleCorrect(); else handleWrong(); }} />
               : <div style={{ textAlign: "center", fontWeight: 800, color: "#E8D8AE", padding: "18px 0" }}><Icon name="robot" size={30} /><br />{activeTeam.name} is working on the lock…</div>
-            ) : <QuestionCard question={currentQuestion} showAnswer={showAns} onReveal={handleReveal} gameId="vault" />}
-            {!selfPlay && currentQuestion && (showAns || currentQuestion?.type === "speaking task") && (
+            ) : <QuestionCard question={currentQuestion} showAnswer={showAns} onReveal={isSolo && activeTeam.id !== propTeams[0].id ? undefined : handleReveal} gameId="vault" />}
+            {!selfPlay && !(isSolo && activeTeam.id !== propTeams[0].id) && currentQuestion && (showAns || currentQuestion?.type === "speaking task") && (
               <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
                 <button onClick={handleCorrect} className="vault-next-btn" style={{ background: "#22C55E", color: "white", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer" }}><Icon name="check" size={15} /> Correct — Crack it!</button>
                 <button onClick={handleWrong} className="vault-next-btn" style={{ background: "#EF4444", color: "white", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer" }}><Icon name="close" size={13} /> Wrong</button>

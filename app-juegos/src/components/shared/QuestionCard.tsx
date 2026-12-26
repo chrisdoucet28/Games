@@ -16,7 +16,7 @@ function hasAlternateAnswers(answer: string | undefined): boolean {
 interface QuestionCardProps {
   question: QuestionData | null;
   showAnswer: boolean;
-  onReveal: () => void;
+  onReveal?: () => void; // left out while a computer player answers: no Reveal button
   gameId: string;
   // Rocket Fuel: the whole prompt is usually one word, so it can fill the card. Longer prompts step down.
   big?: boolean;
@@ -138,14 +138,14 @@ export function QuestionCard({ question, showAnswer, onReveal, gameId, big }: Qu
             .qc-reveal-btn:hover { filter: brightness(1.08); }
             .qc-reveal-btn:active { transform: translate(6px, 6px); box-shadow: 0 0 0 ${INK}; }
           `}</style>
-          <button onClick={onReveal} className="qc-reveal-btn" style={{
+          {onReveal && <button onClick={onReveal} className="qc-reveal-btn" style={{
             color: "white", border: `3px solid ${INK}`, borderRadius: "999px", padding: "13px 34px",
             fontSize: "16px", fontWeight: "900", cursor: "pointer", letterSpacing: "0.05em",
             textTransform: "uppercase", display: "inline-flex", alignItems: "center", gap: "9px",
             textShadow: `2px 2px 0 ${ORANGE_DEEP}`,
           }}>
             <Icon name="eye" size={18} color="white" /> Reveal Answer
-          </button>
+          </button>}
         </>
       )}
     </div>

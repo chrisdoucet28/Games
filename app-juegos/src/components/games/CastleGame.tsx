@@ -955,8 +955,8 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
         )}
         {!selfPlay && phase === "answer" && (
           <>
-            <QuestionCard question={q} showAnswer={showAns} onReveal={handleReveal} gameId="castle" />
-            {q && (showAns || q?.type === "speaking task") && (
+            <QuestionCard question={q} showAnswer={showAns} onReveal={isSolo && activeTeam.id !== propTeams[0].id ? undefined : handleReveal} gameId="castle" />
+            {q && !(isSolo && activeTeam.id !== propTeams[0].id) && (showAns || q?.type === "speaking task") && (
               <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
                 <button onClick={handleCorrect} className="castle-next-btn" style={{ background: "#22C55E", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="check" size={15} /> Correct — {actionDef?.label}!</button>
                 <button onClick={handleWrong} className="castle-next-btn" style={{ background: "#EF4444", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}><Icon name="close" size={13} /> Wrong</button>

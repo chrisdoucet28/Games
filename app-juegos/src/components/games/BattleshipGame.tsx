@@ -853,15 +853,15 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
               <div style={{ background: "#0F2440", border: "3px solid #60A5FA", borderRadius: "16px", padding: "20px", textAlign: "center" }}>
                 <div style={{ fontSize: "12px", fontWeight: "700", color: "#93C5FD", marginBottom: "8px", textTransform: "uppercase", letterSpacing: "0.05em", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="mic" size={13} /> Speaking Challenge</div>
                 <div style={{ fontSize: "clamp(15px,2.5vw,19px)", fontWeight: "800", color: "white", lineHeight: 1.5, marginBottom: "16px" }}>{currentQ.question}</div>
-                <p style={{ color: "#93C5FD", fontSize: "13px", marginBottom: "14px" }}>Team speaks their answer — teacher judges.</p>
+                {!(isSolo && activeTeam.id !== propTeams[0].id) && <><p style={{ color: "#93C5FD", fontSize: "13px", marginBottom: "14px" }}>Team speaks their answer — teacher judges.</p>
                 <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
                   <button onClick={() => launchMissile(true)} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#22C55E", color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="check" size={15} /> Good! FIRE!</button>
                   <button onClick={() => launchMissile(false)} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#EF4444", color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="close" size={14} /> Not quite — Miss</button>
-                </div>
+                </div></>}
               </div>
             ) : (
               <>
-                <QuestionCard question={currentQ} showAnswer={showAns} onReveal={() => setShowAns(true)} gameId="battleship" />
+                <QuestionCard question={currentQ} showAnswer={showAns} onReveal={isSolo && activeTeam.id !== propTeams[0].id ? undefined : () => setShowAns(true)} gameId="battleship" />
                 {showAns && (
                   <div style={{ display: "flex", gap: "10px", justifyContent: "center", marginTop: "12px" }}>
                     <button onClick={() => launchMissile(true)} className="bship-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#22C55E", color: "white", border: "none", borderRadius: "12px", padding: "12px 24px", fontSize: "16px", fontWeight: "700", cursor: "pointer", transition: "transform 0.15s ease" }}><Icon name="check" size={15} /> Correct! FIRE!</button>
