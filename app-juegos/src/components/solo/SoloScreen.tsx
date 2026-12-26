@@ -17,6 +17,7 @@ import { Icon } from "../shared/Icon";
 import { MissedList, RewardBox } from "../shared/RoundSummary";
 import { darkStart } from "../shared/startColors";
 import { SoloAuction } from "./SoloAuction";
+import { SoloBounty } from "./SoloBounty";
 import { SoloClassroom } from "./SoloClassroom";
 import { SoloPicker } from "./SoloPicker";
 import { SoloRace } from "./SoloRace";
@@ -28,7 +29,7 @@ import { bigButton } from "./soloStyles";
 // same XP as for a quiz, because a finished game is saved as a practice round.
 const INK = "#0C1E3D";
 const SKY = "#0369A1";
-const OWN: Partial<Record<SoloGameId, React.ComponentType<SoloGameProps>>> = { whack: SoloWhack, auction: SoloAuction, racetrack: SoloRace };
+const OWN: Partial<Record<SoloGameId, React.ComponentType<SoloGameProps>>> = { whack: SoloWhack, auction: SoloAuction, racetrack: SoloRace, bounty: SoloBounty };
 const MASCOT_KEY = "classcade.studentMascot";
 // The practice_rounds table takes at most 50 questions per round.
 const MAX_SAVED = 50;

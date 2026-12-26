@@ -14,6 +14,9 @@ import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { playSound } from "../../lib/sounds";
+import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
+import { SelfAnswer } from "../solo/SelfAnswer";
 import { setMusicGame, stopMusic } from "../../lib/music";
 import {
   generateSessionCode, openRocketChannel, closeChannel,
@@ -253,7 +256,20 @@ function validateRocketFuelSnapshot(raw: unknown, teamCount: number): RocketFuel
 
 const START_COLORS = darkStart("#A5B4FC", "#E0E7FF");
 
-export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, paused, onTogglePause }: GameProps) {
+// A student alone (selfPlay) races one computer rocket. It mostly keeps the student's own pace, so speaking and typing
+// are equally fair: a round's fuel is 80% of the student's tries + 20% of `usual`, times a number between `low` and `high`.
+const SELF_CPU_FUEL = {
+  easy: { usual: 4, low: 0.45, high: 0.8 }, medium: { usual: 6, low: 0.7, high: 0.98 }, hard: { usual: 8, low: 0.82, high: 1.08 },
+} as const;
+// In class the judging between sentences uses up the bonus seconds. Alone there is none, so a round gives this many at most.
+const SELF_BONUS_SECONDS = 60;
+
+export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onEnd, selfPlay, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession, paused, onTogglePause }: GameProps) {
+  const [selfCpu] = useState(makeSoloCpuTeam);
+  const selfRival = selfPlay ? selfCpu : null;
+  const selfBonusRef = useRef(0);
+  const selfTriesRef = useRef(0);
+  const teams = useMemo(() => (selfRival ? [propTeams[0], selfRival] : propTeams), [selfRival, propTeams]);
   const resumed = useRef(validateRocketFuelSnapshot(initialGameState, teams.length)).current;
 
   const pool = useRef((() => {
@@ -262,7 +278,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
     return [...finalPool].sort(() => Math.random() - 0.5);
   })()).current;
 
-  const [phase, setPhase] = useState<"intro" | "team-turn" | "team-end" | "launchpad" | "igniting" | "launching" | "final">(resumed ? "team-turn" : "intro");
+  const [phase, setPhase] = useState<"intro" | "team-turn" | "team-end" | "launchpad" | "igniting" | "launching" | "final">(resumed || selfPlay ? "team-turn" : "intro");
   // Custom Suno tension track — see GAME_OVERRIDES in lib/music.ts.
   useEffect(() => {
     setMusicGame("rocket");
@@ -366,11 +382,21 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       // Silent: this is the secret-fuel reveal, the one moment this game is actually built
       // around — the ignition sound above is what should carry it, not a "correct" chime
       // stacked once per team on top.
-      onUpdateScore(team.id, basePts + bonus, { silent: true });
+      if (team.id !== selfRival?.id) onUpdateScore(team.id, basePts + bonus, { silent: true });
     });
     setBonusAwarded(bonuses);
     setPhase("final");
-  }, [teams, onUpdateScore]);
+  }, [teams, onUpdateScore, selfRival]);
+
+  useSelfFinish(selfPlay, phase === "final", () => {
+    const [mine, theirs] = teams.map(t => fuelRef.current[t.id] ?? 0);
+    return {
+      won: mine > theirs,
+      headline: mine > theirs ? "Your rocket flew the highest!" : mine === theirs ? "Both rockets flew just as high!" : "The computer's rocket flew higher!",
+      result: `You made ${mine} ${mine === 1 ? "sentence" : "sentences"}. The computer made ${theirs}.`,
+      best: { value: mine, unit: "sentences" },
+    };
+  });
 
   useEffect(() => {
     if (!forceFinalRef) return;
@@ -445,7 +471,8 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // Resuming drops straight into "team-turn" for the team who was up, skipping the intro screen —
   // but unlike startTeamTurn(), it doesn't draw a first prompt, so do that once on mount.
   useEffect(() => {
-    if (resumed && inputMode !== "phone") drawPrompt();
+    if (selfPlay) startTeamTurn(0);
+    else if (resumed && inputMode !== "phone") drawPrompt();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -453,6 +480,13 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // ever dealt prompts there, so there's nothing to clear), and correct in phone mode, where every
   // team is live at once and the round has to end for everyone together.
   const endTurn = () => {
+    if (selfPlay && selfRival) {
+      const { usual, low, high } = SELF_CPU_FUEL[selfPlay.level];
+      const fuel = Math.round((selfTriesRef.current * 0.8 + usual * 0.2) * (low + Math.random() * (high - low)));
+      selfBonusRef.current = 0;
+      selfTriesRef.current = 0;
+      fuelRef.current[selfRival.id] = (fuelRef.current[selfRival.id] ?? 0) + fuel;
+    }
     teams.forEach(t => clearPromptsForTeam(t.id));
     setPhase("team-end");
   };
@@ -558,6 +592,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
     // a distinct correct/wrong chime would actively break the game (fuel is a secret until launch;
     // two different sounds here would let the room hear who's fuelling up just by ear).
     playSound("tick");
+    selfTriesRef.current += 1;
     if (correct) {
       fuelRef.current[activeTeam.id] = (fuelRef.current[activeTeam.id] ?? 0) + 1;
       turnFuelRef.current += 1;
@@ -566,7 +601,9 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
       // cumulative fuelRef above.
       if (teams.length === 1) roundFuelRef.current[round] = (roundFuelRef.current[round] ?? 0) + 1;
       // See TIME_BONUS_OPTIONS — the reward is time, never points, so this never touches scoring.
-      const bonus = TIME_BONUS_OPTIONS[Math.floor(Math.random() * TIME_BONUS_OPTIONS.length)];
+      const rolled = TIME_BONUS_OPTIONS[Math.floor(Math.random() * TIME_BONUS_OPTIONS.length)];
+      const bonus = selfPlay ? Math.min(rolled, SELF_BONUS_SECONDS - selfBonusRef.current) : rolled;
+      selfBonusRef.current += bonus;
       addTime(bonus);
       // Only pop the banner for an actual bonus — TIME_BONUS_OPTIONS now includes 0, and a "+0s
       // bonus!" banner would read as a glitch rather than "you just didn't get one this time."
@@ -595,7 +632,8 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
   // Screen mode only — teams still take turns on the one shared screen (see the module comment
   // in liveSession.ts for why phone mode doesn't).
   const nextTeam = () => {
-    const next = teamIdx + 1;
+    // Alone, the computer fills its tank out of sight: nobody waits for its turn.
+    const next = selfPlay ? teams.length : teamIdx + 1;
     if (next >= teams.length) {
       if (round >= TOTAL_ROUNDS) { setPhase("launchpad"); return; }
       setRound(r => r + 1);
@@ -938,7 +976,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
             <Icon name="rocket" size={15} />
             {inputMode === "phone"
               ? <>Every team is fuelling up — {round > TOTAL_ROUNDS ? "Bonus Round" : `Round ${round}/${TOTAL_ROUNDS}`}</>
-              : <>{activeTeam.name}'s turn — {round > TOTAL_ROUNDS ? "Bonus Round" : `Round ${round}/${TOTAL_ROUNDS}`}, Team {teamIdx + 1} of {teams.length}</>}
+              : <>{activeTeam.name}'s turn — {round > TOTAL_ROUNDS ? "Bonus Round" : `Round ${round}/${TOTAL_ROUNDS}`}{!selfPlay && <>, Team {teamIdx + 1} of {teams.length}</>}</>}
           </span>
           {phase === "team-turn" && (
             <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -967,7 +1005,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
                   {paused ? <><Icon name="play" size={11} /> Resume</> : <><Icon name="pause" size={11} /> Pause</>}
                 </button>
               )}
-              <button onClick={endTurn} className="rf-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(0,0,0,0.25)", color: "white", border: "1.5px solid rgba(255,255,255,0.4)", borderRadius: "10px", padding: "6px 14px", fontSize: "12px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap", transition: "transform 0.15s ease" }}><Icon name="stop" size={11} /> {inputMode === "phone" ? "End Round" : "End Turn"}</button>
+              {!selfPlay && <button onClick={endTurn} className="rf-btn" style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(0,0,0,0.25)", color: "white", border: "1.5px solid rgba(255,255,255,0.4)", borderRadius: "10px", padding: "6px 14px", fontSize: "12px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap", transition: "transform 0.15s ease" }}><Icon name="stop" size={11} /> {inputMode === "phone" ? "End Round" : "End Turn"}</button>}
             </div>
           )}
         </div>
@@ -1040,6 +1078,19 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
                   );
                 })}
               </div>
+            ) : selfPlay && currentQ ? (
+              reading ? (
+                <div style={{ maxWidth: "520px", margin: "0 auto", textAlign: "center" }}>
+                  <div style={{ background: "linear-gradient(160deg,#1E1B4B,#0B0B2E)", border: "4px solid #4338CA", borderRadius: "24px", padding: "20px 16px", marginBottom: "14px", boxShadow: "0 0 36px rgba(67,56,202,0.4)" }}>
+                    <div style={{ color: "#A5B4FC", fontWeight: "800", fontSize: "14px", marginBottom: "10px" }}>Use this in a sentence</div>
+                    <div style={{ color: "#E0E7FF", fontWeight: "900", fontSize: (currentQ.question?.length ?? 0) <= 24 ? "34px" : "24px", lineHeight: 1.25, overflowWrap: "anywhere" }}>{currentQ.question}</div>
+                  </div>
+                  <button onClick={() => setReading(false)} className="rf-btn" style={{ width: "100%", background: "#4338CA", color: "white", border: "3px solid #1A1A2E", borderRadius: "14px", padding: "16px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}>I'm ready <Icon name="pencil" size={16} /></button>
+                </div>
+              ) : (
+                <SelfAnswer key={readingKeyRef.current} question={currentQ} quick
+                  onAnswered={ok => { selfPlay.onAnswer(currentQ, ok); if (!ok) setShowAnswer(true); }} onDone={judge} />
+              )
             ) : (
               <div style={{ maxWidth: "520px", margin: "0 auto" }}>
                 <QuestionCard question={currentQ} showAnswer={showAnswer} onReveal={() => setShowAnswer(true)} gameId="rocket" big />
@@ -1063,12 +1114,12 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
             <div style={{ background: "#312E81", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: "16px", padding: "20px", marginBottom: "16px" }}>
               <div style={{ marginBottom: "6px" }}><Icon name="rocket" size={34} /></div>
               <div style={{ fontWeight: "900", fontSize: "20px", color: "white", marginBottom: "8px" }}>
-                {inputMode === "phone" ? "Every tank is sealed!" : `${activeTeam.name}'s tank is sealed!`}
+                {inputMode === "phone" ? "Every tank is sealed!" : selfPlay ? "Your tank is sealed!" : `${activeTeam.name}'s tank is sealed!`}
               </div>
               <div style={{ fontSize: "14px", color: "#C7D2FE" }}>
                 {submissions.length > 0
                   ? "Review what they sent in from their phones:"
-                  : inputMode === "phone" ? "Nice work, everyone! On to the next round." : "Nice work! Time for the next team."}
+                  : selfPlay ? "The computer filled its tank too. How much fuel does it have? You'll see at the launch." : inputMode === "phone" ? "Nice work, everyone! On to the next round." : "Nice work! Time for the next team."}
               </div>
             </div>
 
@@ -1115,7 +1166,7 @@ export function RocketFuelGame({ questions, teams, onUpdateScore, onEnd, forceFi
             >
               {inputMode === "phone"
                 ? (round >= TOTAL_ROUNDS ? <><Icon name="rocket" size={18} /> Go to Launchpad</> : <><Icon name="next" size={18} /> Start Round {round + 1}</>)
-                : (teamIdx + 1 >= teams.length
+                : (selfPlay || teamIdx + 1 >= teams.length
                   ? (round >= TOTAL_ROUNDS ? <><Icon name="rocket" size={18} /> Go to Launchpad</> : <><Icon name="next" size={18} /> Start Round {round + 1}</>)
                   : <><Icon name="next" size={18} /> Next Team's Turn</>)}
             </button>

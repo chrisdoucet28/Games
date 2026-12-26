@@ -27,6 +27,8 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Three more games students can play alone.** Rocket Fuel, Bounty Board and Spy Among Us, so 15 of the 17 games now
+  work alone. In Spy Among Us three computer players talk about a topic, and the student listens and finds the odd one out.
 - **(Dec 26) Tougher computer players in the solo games.** In Race Track, Sentence Auction, Vault Heist, King of the Hill,
   Castle Defense and Minefield they are right more often and play smarter, so winning on Medium takes some work.
 - **(Dec 25) Word Whack shows what each team got wrong.** After every turn the screen lists the questions the team missed, with

@@ -16,6 +16,8 @@ const GAMES: Partial<Record<SoloGameId, React.ComponentType<GameProps>>> = {
   minefield: lazy(() => import("../games/MinefieldGame").then(m => ({ default: m.MinefieldGame }))),
   zombie: lazy(() => import("../games/ZombieSiegeGame").then(m => ({ default: m.ZombieSiegeGame }))),
   cards: lazy(() => import("../games/CardShuffleGame").then(m => ({ default: m.CardShuffleGame }))),
+  rocket: lazy(() => import("../games/RocketFuelGame").then(m => ({ default: m.RocketFuelGame }))),
+  spy: lazy(() => import("../games/SpyAmongUsGame").then(m => ({ default: m.SpyAmongUsGame }))),
   orderup: lazy(() => import("../games/OrderUpGame").then(m => ({ default: m.OrderUpGame }))),
 };
 // "Player 1" and not "You", because the games write sentences such as "Player 1 ran out of time!".

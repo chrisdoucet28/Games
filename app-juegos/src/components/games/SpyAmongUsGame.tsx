@@ -7,7 +7,11 @@ import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
 import { splitPromptExample } from "../../utils/promptExample";
 import { RankBadge } from "../shared/RankBadge";
-import { makeTeacherTeam } from "../../lib/soloOpponent";
+import { makeSpyCpuTeams, makeTeacherTeam } from "../../lib/soloOpponent";
+import { useSelfFinish } from "../../hooks/useSelfFinish";
+import { canReadAloud, readAloud, stopReading } from "../../lib/readAloud";
+import { plainWords } from "../../lib/answerCheck";
+import { SpeakAnswer } from "../solo/SelfAnswer";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
@@ -155,7 +159,37 @@ function spyTopicExplanation(round: SpyRound, spyRound: SpyRound, samePair: bool
 
 const START_COLORS = darkStart("#38BDF8", "#CBD5E1");
 
-export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onEnd, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
+// A student alone (selfPlay) plays 4 rounds with three computer players, whose talks are written for every
+// round (data/spyTalks.ts). `vote`: how often each one votes for the real spy. `guess`: how often a caught
+// computer spy guesses the topic.
+const SELF_ROUNDS = 4;
+const SELF_RIVALS = { easy: { vote: 0.35, guess: 0.3 }, medium: { vote: 0.5, guess: 0.45 }, hard: { vote: 0.7, guess: 0.65 } } as const;
+const SMALL_WORDS = new Set("about after also always because been before could does doing have having here into just like more much never only other really some something than that their them then there these they thing things this very want went were what when where which will with would your".split(" "));
+const bigWords = (text: string) => plainWords(text).filter(w => w.length > 3 && !SMALL_WORDS.has(w));
+
+// The student is the spy exactly once, and not in the first round.
+function selfSpyOrder(rounds: number): number[] {
+  const mine = rounds > 1 ? 1 + Math.floor(Math.random() * (rounds - 1)) : -1;
+  return Array.from({ length: rounds }, (_, i) => (i === mine ? 0 : 1 + Math.floor(Math.random() * 3)));
+}
+
+type Talk = { team: Team; text: string; voice: number };
+
+function TalkCard({ talk }: { talk: Talk }) {
+  return (
+    <div style={{ background: "#FFFFFF", color: "#1A1A2E", border: "3px solid #1A1A2E", borderRadius: 14, padding: "10px 12px", textAlign: "left" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+        <span style={{ fontWeight: 900, fontSize: 15, color: talk.team.color.dark }}><TeamIcon team={talk.team} /> {talk.team.name}</span>
+        {talk.voice >= 0 && canReadAloud() && (
+          <button type="button" onClick={() => readAloud(talk.text, talk.voice)} aria-label={`Listen to ${talk.team.name}`} style={{ background: "#E0F2FE", color: "#0369A1", border: "none", borderRadius: 10, minHeight: 36, padding: "6px 12px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name="soundOn" size={14} /> Listen</button>
+        )}
+      </div>
+      <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4, overflowWrap: "break-word" }}>“{talk.text}”</div>
+    </div>
+  );
+}
+
+export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onEnd, selfPlay, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const DISCUSS_SECONDS = 120;
   // Solo play makes the teacher the second live participant — Spy Among Us already has a
   // fully-built, fully-tested 2-player ruleset (isTwoPlayer below), so this just needs to make
@@ -165,7 +199,11 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // in simply pushes `teams` to length 3, which is enough on its own to route the whole game
   // through the already-built group ruleset (isTwoPlayer below) instead of the 2-player one, with
   // no further branching needed anywhere else in this file (feedback f54fe95b).
-  const isSolo = propTeams.length === 1;
+  const isSolo = propTeams.length === 1 && !selfPlay;
+  const totalRounds = selfPlay ? Math.min(SELF_ROUNDS, questions.length) : questions.length;
+  const [selfOrder] = useState(() => selfSpyOrder(totalRounds));
+  const [selfCpus] = useState(() => (selfPlay ? makeSpyCpuTeams(propTeams[0]?.mascot) : []));
+  const [selfTalk, setSelfTalk] = useState("");
   const canTeacherOptIn = propTeams.length === 2;
   // Read once, from a resumed game's own save — effectiveTeamCount (below) needs to know whether
   // the teacher was part of that save BEFORE `teams` itself can be built, so this can't wait for
@@ -185,8 +223,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // changed — a fresh array literal every render would break any effect/callback that depends
   // on `teams` by reference.
   const teams = useMemo(
-    () => (teacherJoining ? [...propTeams, { ...teacherTeamRef.current, score: teacherScore }] : propTeams),
-    [teacherJoining, propTeams, teacherScore]
+    () => (selfPlay ? [propTeams[0], ...selfCpus] : teacherJoining ? [...propTeams, { ...teacherTeamRef.current, score: teacherScore }] : propTeams),
+    [selfPlay, selfCpus, teacherJoining, propTeams, teacherScore]
   );
   // Points earned in THIS game only — team.score is the cross-game running total, so the final
   // screen ranking by it declared whoever was ahead overall the winner even when another team
@@ -197,6 +235,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const updateScore = (id: string | number, delta: number) => {
     setGameScoreByTeam(prev => ({ ...prev, [id]: (prev[id] ?? 0) + delta }));
     if (teacherJoining && id === teacherTeamRef.current.id) { setTeacherScore(s => s + delta); }
+    else if (selfPlay && id !== propTeams[0].id) { /* a computer player: its points are in gameScoreByTeam */ }
     else { onUpdateScore(id, delta); }
   };
   const isTwoPlayer = teams.length === 2;
@@ -234,7 +273,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   };
   const [spyRi, setSpyRi] = useState(() => pickSpyRi(resumed?.ri ?? 0));
   useEffect(() => { usedSpyRisRef.current.add(spyRi); }, [spyRi]);
-  const [spyTeamIdx, setSpyTeamIdx] = useState(() => resumed?.spyTeamIdx ?? randomTeamIndex());
+  const [spyTeamIdx, setSpyTeamIdx] = useState(() => (selfPlay ? selfOrder[0] : resumed?.spyTeamIdx ?? randomTeamIndex()));
   // Cross-round tallies for the final results screen — everything else here (votes, guesses) resets
   // every round. "Spy wins" = escaped the vote outright or guessed the real topic after being
   // caught; "crew wins" = correctly voted for the spy, or correctly guessed the spy's topic.
@@ -252,6 +291,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // fresh phone-mode round would have opened on (mirrors enterRoundStartPhase's own branching) —
   // every team already has its role privately via its own phone either way.
   const [phase, setPhase] = useState<Phase>(() => {
+    if (selfPlay) return "peek";
     if (!resumed) return "intro";
     if (!presetPhoneSession) return "peek";
     return isTwoPlayer ? "speak-2p" : "discuss";
@@ -539,6 +579,25 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     enterRoundStartPhase();
   };
 
+  useSelfFinish(selfPlay, phase === "final", () => {
+    const points = teams.map(t => gameScoreByTeam[t.id] ?? 0), best = Math.max(...points.slice(1));
+    const winner = teams[points.indexOf(best, 1)];
+    return {
+      won: points[0] > best,
+      headline: points[0] > best ? "You outsmarted everyone!" : points[0] === best ? "A tie!" : `${winner?.name} outsmarted everyone!`,
+      result: `You: ${points[0]} pts. ${teams.slice(1).map((t, i) => `${t.name}: ${points[i + 1]}`).join(". ")}.`,
+    };
+  });
+  useEffect(() => stopReading, []);
+  // A computer spy that was caught guesses the topic by itself, after a moment.
+  const cpuGuessRef = useRef<() => void>(() => {});
+  const cpuGuessing = !!selfPlay && phase === "spy-guess" && spyTeamIdx > 0;
+  useEffect(() => {
+    if (!cpuGuessing) return;
+    const t = setTimeout(() => cpuGuessRef.current(), 2500);
+    return () => clearTimeout(t);
+  }, [cpuGuessing]);
+
   const round = questions[ri] as SpyRound | undefined;
   if (!round) {
     return (
@@ -572,6 +631,15 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     ),
   ) as string[];
   const spyGuessOptions = seededShuffle(topicPool, ri);
+
+  useEffect(() => {
+    cpuGuessRef.current = () => {
+      const wrong = spyGuessOptions.filter(o => o !== round.crewmateTopic && o !== round.spyTopic);
+      const guess = Math.random() < SELF_RIVALS[selfPlay?.level ?? "medium"].guess || !wrong.length ? round.crewmateTopic! : wrong[Math.floor(Math.random() * wrong.length)];
+      setSpyGuess(guess);
+      resolveSpyGuess(guess);
+    };
+  });
 
   const runOrderRoll = useCallback(
     (indicesToRoll: number[], existingRolls: Record<number, number>) => {
@@ -676,14 +744,15 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   }, [phase]);
 
   const nextRound = () => {
-    if (ri + 1 >= questions.length) {
+    setSelfTalk("");
+    if (ri + 1 >= totalRounds) {
       setPhase("final");
       return;
     }
 
     setRi((value) => value + 1);
     setSpyRi(pickSpyRi(ri + 1, spyRi));
-    const newSpyIdx = randomTeamIndex();
+    const newSpyIdx = selfPlay ? selfOrder[ri + 1] : randomTeamIndex();
     setSpyTeamIdx(newSpyIdx);
     const newSpyId = teams[newSpyIdx]?.id;
     if (newSpyId !== undefined) {
@@ -706,7 +775,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     setTp2SpeakOrder([...teams].sort(() => Math.random() - 0.5));
   };
 
-  const resolveVotes = () => {
+  const resolveVotes = (votes: Record<string | number, string | number>) => {
     const voteCountMap: Record<string | number, number> = {};
     teams.forEach((team) => {
       voteCountMap[team.id] = 0;
@@ -738,7 +807,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     }
   };
 
-  const resolveSpyGuess = () => {
+  const resolveSpyGuess = (spyGuess: string | null) => {
     if (spyGuess === round.crewmateTopic) {
       updateScore(spyTeam.id, 60);
       setSpyWinsByTeam((prev) => ({ ...prev, [spyTeam.id]: (prev[spyTeam.id] ?? 0) + 1 }));
@@ -753,6 +822,42 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     // entirely), since both end on the same "reveal" phase showing who the spy really was.
     playSound("spy");
     setPhase("reveal");
+  };
+
+  // Alone: what every player says this round. The three crewmate talks go to the computer crewmates in order.
+  const selfMe = propTeams[0]?.id;
+  const talkOf = (team: Team): Talk | null => {
+    const voice = teams.findIndex(t => t.id === team.id) - 1;
+    if (voice < 0) return selfTalk ? { team, text: selfTalk, voice } : null;
+    const crew = teams.slice(1).filter(t => !isSpy(t.id));
+    const text = round.talks?.[isSpy(team.id) ? 3 : crew.findIndex(t => t.id === team.id)];
+    return text ? { team, text, voice } : null;
+  };
+  // The computer players vote too. When the student is the spy, words the others also used make them harder to find.
+  const selfVotes = () => {
+    if (!selfPlay) return votes;
+    const { vote } = SELF_RIVALS[selfPlay.level];
+    const heard = new Set((round.talks ?? []).slice(0, 3).flatMap(bigWords));
+    const blendsIn = isSpy(selfMe) && bigWords(selfTalk).some(w => heard.has(w));
+    const all: Record<string | number, string | number> = { ...votes };
+    teams.slice(1).forEach(t => {
+      const others = teams.filter(o => o.id !== t.id && !isSpy(o.id));
+      all[t.id] = !isSpy(t.id) && Math.random() < (blendsIn ? vote * 0.6 : isSpy(selfMe) && !selfTalk ? 0.9 : vote) ? spyTeam.id : others[Math.floor(Math.random() * others.length)].id;
+    });
+    setVotes(all);
+    if (!isSpy(selfMe)) selfPlay.onAnswer({ type: "spy vote", question: `One player had a different topic: “${round.talks?.[3] ?? ""}”`, answer: revealExplanation, sourceTopic: round.sourceTopic }, votes[selfMe] === spyTeam.id);
+    return all;
+  };
+  const selfTask = { kind: "open" as const, prompt: "", needs: [], min: 8 };
+  const selfSpeaks = (ok: boolean, text: string) => {
+    selfPlay?.onAnswer({ ...round, type: "speaking task", question: (isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt) ?? "", answer: isSpy(selfMe) ? round.talks?.[3] : round.talks?.[0] }, ok);
+    setSelfTalk(text);
+    nextSpeaker();
+  };
+  const nextSpeaker = () => {
+    stopReading();
+    if (speakIdx + 1 < speakOrder.length) setSpeakIdx(value => value + 1);
+    else setPhase("vote");
   };
 
   const castVote = (voterId: string | number, suspectId: string | number) => {
@@ -781,7 +886,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     setPhase("reveal-2p");
   };
 
-  const allVoted = teams.every((team) => votes[team.id] !== undefined);
+  const allVoted = (selfPlay ? teams.slice(0, 1) : teams).every((team) => votes[team.id] !== undefined);
   const timerPct = (timeLeft / DISCUSS_SECONDS) * 100;
   const timerColor = timeLeft > 15 ? "#22C55E" : timeLeft > 8 ? "#F59E0B" : "#EF4444";
 
@@ -1015,7 +1120,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           }}
         >
           <span style={{ color: "white", fontWeight: "900", fontSize: "16px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Icon name="ufo" size={15} /> Spy Among Us{isTwoPlayer ? " - 1v1" : ""} - Round {ri + 1}/{questions.length}
+            <Icon name="ufo" size={15} /> Spy Among Us{isTwoPlayer ? " - 1v1" : ""} - Round {ri + 1}/{totalRounds}
           </span>
           <span
             style={{
@@ -1067,7 +1172,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               <div style={{ fontWeight: "900", fontSize: "22px", color: "white", marginBottom: "12px" }}>
                 <TeamIcon team={peekTeam} /> {peekTeam.name} - your turn to look!
               </div>
-              <div style={{ fontSize: "14px", color: "#94A3B8", marginBottom: "16px" }}>Everyone else: eyes down!</div>
+              {!selfPlay && <div style={{ fontSize: "14px", color: "#94A3B8", marginBottom: "16px" }}>Everyone else: eyes down!</div>}
 
               {!revealed ? (
                 <button
@@ -1145,7 +1250,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   <button
                     onClick={() => {
                       setRevealed(false);
-                      if (peekIdx + 1 < teams.length) {
+                      if (!selfPlay && peekIdx + 1 < teams.length) {
                         setPeekIdx((value) => value + 1);
                       } else {
                         // Same discuss-before-speaking rule as enterRoundStartPhase — everyone
@@ -1170,15 +1275,15 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                       cursor: "pointer",
                     }}
                   >
-                    Okay, I've read it - head down!
-                    {peekIdx + 1 < teams.length ? ` (Next: ${teams[peekIdx + 1].name})` : " (Start discussion!)"}
+                    {selfPlay ? "Okay, I've read it" : "Okay, I've read it - head down!"}
+                    {selfPlay ? "" : peekIdx + 1 < teams.length ? ` (Next: ${teams[peekIdx + 1].name})` : " (Start discussion!)"}
                   </button>
                 </div>
                 );
               })()}
             </div>
 
-            <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
+            <div style={{ display: selfPlay ? "none" : "flex", gap: "8px", justifyContent: "center" }}>
               {teams.map((team, index) => (
                 <div
                   key={team.id}
@@ -1191,6 +1296,14 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 />
               ))}
             </div>
+          </div>
+        )}
+
+        {selfPlay && (phase === "discuss" || phase === "vote" || (phase === "speak" && speakTeam.id === selfMe)) && (
+          <div style={{ background: isSpy(selfMe) ? "#7F1D1D" : "#1D4ED8", border: "3px solid #1A1A2E", borderRadius: 14, padding: "10px 12px", marginBottom: 12, color: "#FFFFFF", textAlign: "center" }}>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>{isSpy(selfMe) ? "You are the SPY! Your topic:" : "Your topic:"}</div>
+            <div style={{ fontSize: 19, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? spyRound.spyTopic : round.crewmateTopic}</div>
+            {phase === "discuss" && <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45, marginTop: 6 }}>{isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt}</div>}
           </div>
         )}
 
@@ -1211,8 +1324,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 <Icon name="satellite" size={15} /> Prepare your answer!
               </div>
               <p style={{ color: "#CBD5E1", fontSize: "14px", margin: "0 0 14px" }}>
-                Each team thinks about what they will say. Discuss quietly with your team and do not say your topic out
-                loud.
+                {selfPlay ? "Think about what you will say. Talk about your topic, but never say what it is." : "Each team thinks about what they will say. Discuss quietly with your team and do not say your topic out loud."}
               </p>
               <div style={{ maxWidth: "300px", margin: "0 auto" }}>
                 <div
@@ -1374,17 +1486,20 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               <div style={{ fontWeight: "900", fontSize: "20px", color: "white", marginBottom: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
                 <Icon name="mic" size={17} /> <TeamIcon team={speakTeam} /> {speakTeam.name} - speak now!
               </div>
-              <div style={{ fontSize: "14px", color: "#94A3B8", marginBottom: "14px" }}>
-                Answer your prompt. Other teams: listen carefully for anything that seems off.
-              </div>
-              <button
-                onClick={() => {
-                  if (speakIdx + 1 < speakOrder.length) {
-                    setSpeakIdx((value) => value + 1);
-                  } else {
-                    setPhase("vote");
-                  }
-                }}
+              {selfPlay ? (
+                speakTeam.id !== selfMe && talkOf(speakTeam) && <div style={{ marginBottom: 14 }}><TalkCard talk={talkOf(speakTeam)!} /></div>
+              ) : (
+                <div style={{ fontSize: "14px", color: "#94A3B8", marginBottom: "14px" }}>
+                  Answer your prompt. Other teams: listen carefully for anything that seems off.
+                </div>
+              )}
+              {selfPlay && speakTeam.id === selfMe ? (
+                <div style={{ background: "#FFFFFF", color: "#1A1A2E", border: "3px solid #1A1A2E", borderRadius: 14, padding: 12 }}>
+                  <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>Say 2 or 3 sentences about your topic.</div>
+                  <SpeakAnswer key={ri} task={selfTask} onMark={selfSpeaks} />
+                </div>
+              ) : <button
+                onClick={nextSpeaker}
                 className="sau-btn"
                 style={{
                   background: speakTeam.color.bg,
@@ -1399,7 +1514,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 }}
               >
                 Done - {speakIdx + 1 < speakOrder.length ? `Next: ${speakOrder[speakIdx + 1].name}` : "Go to vote!"}
-              </button>
+              </button>}
             </div>
 
             <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap" }}>
@@ -1441,11 +1556,16 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               <div style={{ marginBottom: "4px" }}><Icon name="warning" size={26} color="#FCA5A5" /></div>
               <div style={{ fontWeight: "900", fontSize: "17px", color: "#FCA5A5" }}>SOUND THE ALARM</div>
               <p style={{ color: "#E2E8F0", fontWeight: "700", fontSize: "14px", margin: "6px 0 0" }}>
-                Who do you think is the spy? Each team votes.
+                {selfPlay ? (isSpy(selfMe) ? "You're the spy! Vote for someone else and hope they don't vote for you." : "Who was talking about a different topic?") : "Who do you think is the spy? Each team votes."}
               </p>
             </div>
+            {selfPlay && selfPlay.level !== "hard" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 14 }}>
+                {speakOrder.map(talkOf).filter(t => t !== null).map(t => <TalkCard key={t.team.id} talk={t} />)}
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "16px" }}>
-              {teams.map((voter) => (
+              {(selfPlay ? teams.slice(0, 1) : teams).map((voter) => (
                 <div
                   key={voter.id}
                   style={{
@@ -1489,7 +1609,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
             <div style={{ textAlign: "center" }}>
               <button
-                onClick={resolveVotes}
+                onClick={() => resolveVotes(selfPlay ? selfVotes() : votes)}
                 disabled={!allVoted}
                 className="sau-btn"
                 style={{
@@ -1507,12 +1627,20 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               >
                 <Icon name="warning" size={16} /> Count the votes!
               </button>
-              {!allVoted && <p style={{ color: "#64748B", fontSize: "13px", marginTop: "6px" }}>Waiting for all teams to vote</p>}
+              {!allVoted && !selfPlay && <p style={{ color: "#64748B", fontSize: "13px", marginTop: "6px" }}>Waiting for all teams to vote</p>}
             </div>
           </div>
         )}
 
-        {phase === "spy-guess" && (
+        {cpuGuessing && (
+          <div role="status" style={{ background: "#7F1D1D", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "24px", color: "white", boxShadow: "5px 5px 0 #1A1A2E", textAlign: "center" }}>
+            <div style={{ marginBottom: "10px" }}><Icon name="search" size={36} /></div>
+            <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "8px" }}>{spyTeam.name} was the spy, and you caught them!</div>
+            <div style={{ fontSize: "15px" }}>{spyTeam.name} can still win points. They are guessing your topic…</div>
+          </div>
+        )}
+
+        {phase === "spy-guess" && !cpuGuessing && (
           <div style={{ textAlign: "center" }}>
             <div
               style={{
@@ -1553,7 +1681,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 ))}
               </div>
               <button
-                onClick={resolveSpyGuess}
+                onClick={() => resolveSpyGuess(spyGuess)}
                 disabled={!spyGuess}
                 className="sau-btn"
                 style={{
@@ -1661,7 +1789,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   display: "inline-flex", alignItems: "center", gap: "8px",
                 }}
               >
-                {ri + 1 >= questions.length ? <><Icon name="trophy" size={17} /> See Final Results</> : "Next Round"}
+                {ri + 1 >= totalRounds ? <><Icon name="trophy" size={17} /> See Final Results</> : "Next Round"}
               </button>
             </div>
           </div>
@@ -1990,7 +2118,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                       display: "inline-flex", alignItems: "center", gap: "8px",
                     }}
                   >
-                    {ri + 1 >= questions.length ? <><Icon name="trophy" size={17} /> See Final Results</> : "Next Round"}
+                    {ri + 1 >= totalRounds ? <><Icon name="trophy" size={17} /> See Final Results</> : "Next Round"}
                   </button>
                 </div>
               </div>

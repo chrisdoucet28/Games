@@ -386,6 +386,9 @@ classroom habit: ask the owner.
   Rewrote both sides of all 3 rounds to the same plain register. A new topic's labels should
   still be checked by eye against this same standard — nothing automated catches a repeat of
   either failure mode.
+  **Every round also needs prepared talks** for the solo game: 4 short talks (3 crewmates, then the spy) in `src/data/spyTalks.ts`.
+  When you add, reword or rename a round, update its talks and run `npx tsx scripts/check-spy-talks.ts` from `app-juegos/`
+  (it fails if a round has no talks or if talks are left over from an old name).
 - **`cardTasks` — non-negotiable, check on every single new topic**: every game that reads
   `cardTasks` (`CastleGame.tsx`, `CardShuffleGame.tsx`, `ZombieSiegeGame.tsx`,
   `BattleshipGame.tsx`, `KingOfHillGame.tsx`, `RaceTrackGame.tsx`) renders it as `type: "speaking

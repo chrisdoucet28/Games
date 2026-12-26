@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { QuestionData } from "../../types";
 import { checkOpen, checkTyped } from "../../lib/answerCheck";
 import { soloTask, type SoloTask } from "../../lib/soloTasks";
+import { checkVocab } from "../../lib/vocabCheck";
 import { canListen, useSpeech } from "../../hooks/useSpeech";
 import { Icon } from "../shared/Icon";
 import { bigButton, SOLO_INK } from "./soloStyles";
@@ -15,6 +16,7 @@ const LABEL: Record<string, string> = {
   "rewrite sentences": "Write the sentence",
   "finish the sentence": "Finish the sentence",
   "fill in the blank": "Write the missing word",
+  "use vocabulary in a sentence": "Use this in a sentence",
   "quick question": "Quick question",
   "open prompt": "Add to the prompt",
   "speaking task": "Speaking",
@@ -161,7 +163,7 @@ export function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: 
   const showTyping = typing || blocked;
   const choose = (t: boolean) => { if (!task.typing) prefersTyping = t; setTyping(t); setMessage(""); };
   const check = () => {
-    const missing = checkOpen(text, task);
+    const missing = (task.vocab && checkVocab(text, task.vocab)) ?? checkOpen(text, task);
     if (missing) setMessage(missing); else onMark(true, text.trim());
   };
   const speak = (more: boolean) => { before.current = more ? text : ""; if (!more) setText(""); setMessage(""); start(); };

@@ -23,7 +23,7 @@ export function orderWords(label: string): string[][] | null {
   return words.length > 0 ? words : null;
 }
 
-const has = (said: string[], written: string[], need: string, exact: boolean) => OWNER.has(need)
+export const has = (said: string[], written: string[], need: string, exact: boolean) => OWNER.has(need)
   ? written.some(w => OWNER.has(w))
   : need.split(" ").every(part => said.includes(part) || (!exact && (written.some(w => sameWord(w, part)) || writtenOut(part).split(" ").every(p => written.some(w => sameWord(w, p))))));
 

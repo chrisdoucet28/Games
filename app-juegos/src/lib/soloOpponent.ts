@@ -1,4 +1,5 @@
 import type { Team, TeamColor } from "../types";
+import { TEAM_COLORS } from "../data/constants";
 
 // Deliberately NOT drawn from TEAM_COLORS (src/data/constants.ts) — that palette is reserved
 // for teams a human actually picked; the CPU needs to look unmistakably non-pickable.
@@ -29,4 +30,10 @@ export const TEACHER_ID = "teacher" as const;
 
 export function makeTeacherTeam(): Team {
   return { id: TEACHER_ID, name: "Teacher", color: TEACHER_COLOR, mascot: "🧑‍🏫", score: 0 };
+}
+
+// The three computer players of the solo Spy Among Us.
+export function makeSpyCpuTeams(mascot?: string | null): Team[] {
+  return [["Robo", "🤖"], ["Hoot", "🦉"], ["Dino", "🦖"], ["Penny", "🐧"]].filter(([, m]) => m !== mascot).slice(0, 3)
+    .map(([name, m], i) => ({ id: `cpu${i}`, name, mascot: m, color: TEAM_COLORS[[0, 2, 3][i]], score: 0 }));
 }

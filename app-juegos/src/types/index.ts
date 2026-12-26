@@ -61,6 +61,8 @@ export interface TeamColor {
     // can scope its guess options back down to "everything from this one topic" instead of the
     // whole mixed pool.
     spySourceTopic?: string;
+    // Solo Spy Among Us only (data/spyTalks.ts): what three crewmates say, then what the spy says.
+    talks?: string[];
     // Same idea as spySourceTopic, but for VaultHeistGame's rewrite-sentence questions: which
     // selected topic (by TOPIC_OPTIONS value/key) this question came from. Needed because generic
     // transform tags like "negative"/"question" are shared across dozens of topics spanning many

@@ -167,6 +167,39 @@ export const SOLO_GAMES: {
     levelQuestion: "How patient are the customers?",
     levels: [{ id: "easy", title: "Easy", body: "Very patient." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "In a hurry." }],
   },
+  {
+    id: "rocket", name: "Rocket Fuel", icon: "rocket", blurb: "Make sentences with new words to fuel your rocket.", minutes: "6 min",
+    accent: "#A5B4FC", muted: "#E0E7FF", bg: "radial-gradient(ellipse at 50% 110%,#312E81 0%,#0B0B2E 55%,#030014 100%)",
+    steps: [
+      { title: "Think", body: "A word appears. You get 10 seconds to think before the clock starts." },
+      { title: "Make a sentence", body: "Say or type your own sentence with it. Every sentence is fuel, and sometimes extra time." },
+      { title: "Launch", body: "After 2 rounds the rockets launch. Fly higher than the computer!" },
+    ],
+    levelQuestion: "How much fuel does the computer get?",
+    levels: [{ id: "easy", title: "Easy", body: "Not much." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "A lot. You need to be quick." }],
+  },
+  {
+    id: "bounty", name: "Bounty Board", icon: "sheriffStar", blurb: "Write sentences, then fix the wrong ones for a bounty.", minutes: "9 min",
+    accent: "#FCD34D", muted: "#FDE9C0", bg: "radial-gradient(ellipse at 50% -10%,#92400E 0%,#451A03 45%,#1C0A00 100%)",
+    steps: [
+      { title: "Write", body: "Write your own sentence with the word on the board." },
+      { title: "Hunt", body: "A wrong sentence becomes a WANTED poster. Claim it before someone else does." },
+      { title: "Fix it", body: "Correct the sentence to win the bounty. Every wrong try makes it worth more." },
+    ],
+    levelQuestion: "How good are the computer players?",
+    levels: [{ id: "easy", title: "Easy", body: "Slow to claim." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Quick, and usually right." }],
+  },
+  {
+    id: "spy", name: "Spy Among Us", icon: "ufo", blurb: "Everyone talks about the same topic, except the spy. Who is it?", minutes: "8 min",
+    accent: "#38BDF8", muted: "#CBD5E1", bg: "radial-gradient(ellipse at 50% -15%,#1E293B 0%,#0F172A 55%,#020617 100%)",
+    steps: [
+      { title: "Read", body: "You get a secret topic. Everyone has the same one, except the spy. Sometimes that's you!" },
+      { title: "Speak", body: "Say or type 2 or 3 sentences about it, but don't give the topic away. Listen to the others." },
+      { title: "Vote", body: "Vote for the spy. A caught spy can still win points by guessing your topic." },
+    ],
+    levelQuestion: "How good are the computer players?",
+    levels: [{ id: "easy", title: "Easy", body: "They often vote wrong." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Sharp, and you hear each talk only once." }],
+  },
 ];
 
 export const soloGame = (id: string | null) => SOLO_GAMES.find(g => g.id === id) ?? null;
@@ -188,7 +221,7 @@ function isBuildable(item: PracticeItem): item is FixItem {
 export async function getSoloQuestions(game: SoloGameId, topicIds: string[]): Promise<SoloQuestions> {
   if (!OWN_COMPONENT.includes(game)) {
     const pool = await getSoloPool(game as SoloPoolGame, topicIds);
-    return { mcq: [], sentences: [], fixes: [], blanks: [], speaking: [], pool, enough: pool.length >= MIN_POOL };
+    return { mcq: [], sentences: [], fixes: [], blanks: [], speaking: [], pool, enough: pool.length >= (game === "spy" ? 3 : MIN_POOL) };
   }
   const asItems = (types: string[]) => (game !== "racetrack" ? Promise.resolve([]) : poolOf(topicIds, types).then(qs => qs.map((q): FixItem => ({ kind: "reveal", sourceTopic: q.sourceTopic ?? "", question: q }))));
   const [all, blanks, speaking] = await Promise.all([getPracticeQuestions(topicIds), asItems(["fill in the blank"]), asItems(["speaking task"])]);

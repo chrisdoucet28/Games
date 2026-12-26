@@ -5,6 +5,7 @@ import { TOPIC_OPTIONS } from "../data/topicOptions";
 import { plainWords } from "./answerCheck";
 import { near, PAST } from "./wordForms";
 import { orderWords } from "./orderCheck";
+import { vocabNeeds, type VocabNeeds } from "./vocabCheck";
 
 // The questions for the solo versions of the classroom games. The student does what the class does:
 // types the word or the sentence, or says their own sentence. Nobody is there to judge, so a typed question
@@ -15,7 +16,7 @@ export type SoloTask =
   | { kind: "type"; prompt: string; accepted: string[]; start?: string; long: boolean; label?: string; cue?: string }
   // Spoken or typed freely. `needs` are words to use; see checkOpen for what can and can't be checked.
   // `compare`: the class answer, when a computer can't be sure about the student's. The student then compares the two.
-  | { kind: "open"; prompt: string; starter?: string; sample?: string; needs: string[]; share?: number; min: number; mistake?: string; compare?: string; typing?: boolean };
+  | { kind: "open"; prompt: string; starter?: string; sample?: string; needs: string[]; share?: number; min: number; mistake?: string; compare?: string; typing?: boolean; vocab?: VocabNeeds };
 
 const shuffle = <T,>(items: T[]): T[] => {
   const out = [...items];
@@ -165,13 +166,14 @@ export function soloTask(q: QuestionData): SoloTask | null {
     case "correct grammar mistakes": return correct(question, answer);
     case "rewrite sentences": return rewrite(q, question, answer);
     case "finish the sentence": return { kind: "open", prompt: `${question} …`, starter: question, sample: `${question} ${answer}`, needs: [], min: 1 };
+    case "use vocabulary in a sentence": return { kind: "open", prompt: question, sample: answer, needs: [], min: Math.max(2, Math.min(4, new Set(plainWords(answer)).size)), vocab: vocabNeeds(question, answer) };
     case "fill in the blank": return blank(question, answer);
     case "quick question": return quickQuestion(question, answer);
     default: return null;
   }
 }
 
-export type SoloPoolGame = "battleship" | "vault" | "castle" | "hill" | "hotpotato" | "minefield" | "zombie" | "cards" | "orderup";
+export type SoloPoolGame = "battleship" | "vault" | "castle" | "hill" | "hotpotato" | "minefield" | "zombie" | "cards" | "orderup" | "rocket" | "bounty" | "spy";
 
 type Grid = { colLabels: string[]; rowLabels: string[] };
 type Entry = {
@@ -191,7 +193,7 @@ const mix = <T,>(buckets: T[][]): T[] => {
   return out;
 };
 
-const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup">, string[]> = {
+const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup" | "bounty" | "spy">, string[]> = {
   battleship: ["correct grammar mistakes"],
   vault: ["rewrite sentences"],
   castle: ["choose correct grammar", "correct grammar mistakes", "fill in the blank", "speaking task"],
@@ -199,6 +201,7 @@ const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup">, string[]> = 
   hotpotato: ["quick question"],
   zombie: ["finish the sentence", "speaking task", "open prompt"],
   cards: ["speaking task"],
+  rocket: ["use vocabulary in a sentence"],
 };
 
 export async function getSoloPool(game: SoloPoolGame, topicIds: string[]): Promise<QuestionData[]> {
@@ -213,6 +216,16 @@ export async function getSoloPool(game: SoloPoolGame, topicIds: string[]): Promi
     ...(library[id]?.questions ?? []).filter(q => q.type === "rewrite sentences" && q.transform),
     ...(library[id]?.hotSeatWords ?? []).filter(w => orderWords(w.word) !== null).map(w => ({ word: w.word }) as QuestionData),
   ].map(q => ({ ...q, sourceTopic: id }))));
+  // All rounds of the topics, with what the computer players say. The game plays the first few and takes its list of topics to guess from the rest.
+  if (game === "spy") {
+    const { SPY_TALKS } = await import("../data/spyTalks");
+    return mix(topicIds.map(id => (library[id]?.spyRounds ?? []).flatMap(r => {
+      const talks = SPY_TALKS[id]?.[r.crewmateTopic ?? ""];
+      return talks ? [{ ...r, talks, type: "speaking task", question: r.crewmatePrompt, spySourceTopic: id, sourceTopic: id }] : [];
+    })));
+  }
+  // The words, and the wrong sentences the computer players write.
+  if (game === "bounty") return poolOf(topicIds, ["use vocabulary in a sentence", "correct grammar mistakes"]);
   // With theme topics only, every hill is a speaking move ("Give your opinion: ..."), as in class.
   const themes = topicIds.every(id => TOPIC_OPTIONS.find(t => t.value === id)?.focus === "theme");
   return poolOf(topicIds, game === "hill" && themes ? ["speaking task"] : TYPES[game]);
