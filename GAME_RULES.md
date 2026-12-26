@@ -65,7 +65,10 @@ Separate, shorter versions for one student. Students type or say the answer, as 
     (`data/hotSeatClues.ts`) take the place of teammates, and the student types the word. One hint: 15 points, two: 10, three: 5. The gaps show
     how many letters. Skipping is free. The computer players get as many words as the student got through (at least 4), so typing speed
     doesn't decide who wins. Grammar labels ("gerund as subject") are left out, so eight grammar topics have too few words on their own.
-- Not made for one student yet: Word Relay.
+  - **Word Relay** (its own screen, same look): the classroom's "all at once" way to play. 6 secret words, 5 questions for each. The student
+    sees ten possible words, chooses yes/no questions with prepared answers (`data/relayQuestions.ts`), crosses words out and types a
+    guess. One guess after each question, same points as in class (300/230/160/80/10). A spelling mistake costs nothing. Two
+    computer players look for their own words. Needs a topic with at least 10 words that can be guessed.
 - Everything below is about the classroom versions.
 
 **Sentences for the teacher.** A student in a class can send the sentences they made in a solo game to their teacher (at most 12 a game,

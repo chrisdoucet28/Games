@@ -173,7 +173,7 @@ export function soloTask(q: QuestionData): SoloTask | null {
   }
 }
 
-export type SoloPoolGame = "battleship" | "vault" | "castle" | "hill" | "hotpotato" | "minefield" | "zombie" | "cards" | "orderup" | "rocket" | "bounty" | "spy" | "hotseat";
+export type SoloPoolGame = "battleship" | "vault" | "castle" | "hill" | "hotpotato" | "minefield" | "zombie" | "cards" | "orderup" | "rocket" | "bounty" | "spy" | "hotseat" | "relay";
 
 type Grid = { colLabels: string[]; rowLabels: string[] };
 type Entry = {
@@ -193,7 +193,7 @@ const mix = <T,>(buckets: T[][]): T[] => {
   return out;
 };
 
-const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup" | "bounty" | "spy" | "hotseat">, string[]> = {
+const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup" | "bounty" | "spy" | "hotseat" | "relay">, string[]> = {
   battleship: ["correct grammar mistakes"],
   vault: ["rewrite sentences"],
   castle: ["choose correct grammar", "correct grammar mistakes", "fill in the blank", "speaking task"],
@@ -234,6 +234,18 @@ export async function getSoloPool(game: SoloPoolGame, topicIds: string[]): Promi
       seen.add(key);
       return [{ type: "hot seat", word, question: clues[0], hint: clues[1], answer: word, sourceTopic: id }];
     })));
+  }
+  // The same words, each with the yes/no questions of its topic.
+  if (game === "relay") {
+    const [{ HOT_SEAT_CLUES }, { RELAY_QUESTIONS }] = await Promise.all([import("../data/hotSeatClues"), import("../data/relayQuestions")]);
+    return mix(topicIds.map(id => {
+      const relay = (RELAY_QUESTIONS[id] ?? []).map(([text, yes]) => ({ text, yes: new Set(yes.toLowerCase().split(";")) }));
+      const words = new Map((library[id]?.hotSeatWords ?? []).map(({ word }) => [word.toLowerCase(), word]));
+      return relay.length === 0 ? [] : [...words].flatMap(([key, word]): QuestionData[] => {
+        const clues = HOT_SEAT_CLUES[key];
+        return clues ? [{ type: "hot seat", word, question: clues[0], hint: clues[1], answer: word, sourceTopic: id, relay } as QuestionData] : [];
+      });
+    }));
   }
   // The words, and the wrong sentences the computer players write.
   if (game === "bounty") return poolOf(topicIds, ["use vocabulary in a sentence", "correct grammar mistakes"]);

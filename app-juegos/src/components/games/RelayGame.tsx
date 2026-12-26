@@ -17,32 +17,13 @@ import { useWordDeck } from "../../hooks/useWordDeck";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, setMusicContext, stopMusic } from "../../lib/music";
 import { makeSoloCpuTeam } from "../../lib/soloOpponent";
+import { guessPoints, MAX_POINTS, MIN_POINTS, QUESTIONS_PER_PERSON } from "../../lib/relay";
 import {
   generateSessionCode, openRelayChannel, closeChannel,
   type RelayPhase, type RelayStatePayload, type RelayActionPayload, type RelayTeamState,
 } from "../../lib/liveSession";
 
 const GM = GAME_MODES.find(g => g.id === "relay")!;
-
-// Every person gets this many questions of their own before their team has to swap them out. The
-// owner's call after a real class: a flat 5 per student (15 per person was far too many — a team of
-// 3 was spending 45). A team's total is therefore 5 x however many people the teacher says are on
-// it. Using up the 5 without guessing forces a swap to the next teammate, so one stuck word can't
-// stall the team.
-const QUESTIONS_PER_PERSON = 5;
-// A guessed word is worth MAX_POINTS on the very first question, falling in a straight line to
-// MIN_POINTS on the last, rounded to the nearest 10 (5 questions: 300 / 230 / 160 / 80 / 10). Rewards
-// the team that guesses first, and sits on the same scale as the other games' point totals.
-const MAX_POINTS = 300;
-const MIN_POINTS = 10;
-
-// `questionNumber` is the 1-based question the guess happened on, `budget` that person's own total.
-function guessPoints(questionNumber: number, budget: number): number {
-  if (budget <= 1) return MAX_POINTS;
-  const q = Math.min(Math.max(questionNumber, 1), budget);
-  const raw = MIN_POINTS + (MAX_POINTS - MIN_POINTS) * (budget - q) / (budget - 1);
-  return Math.round(raw / 10) * 10;
-}
 
 // Solo only — how long the CPU "thinks" before its own turn resolves, and how long its result sits
 // on screen before auto-continuing. Matches Vault Heist's CPU_ANSWER_MS_BY_DIFFICULTY /

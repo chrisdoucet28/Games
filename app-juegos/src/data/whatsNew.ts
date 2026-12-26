@@ -12,7 +12,7 @@ export const WHATS_NEW: WhatsNewItem[] = [
   { date: "2026-12-26", icon: "phone", title: "Phones check the word first", body: "In Rocket Fuel, Bounty Board and Order Up, phones tell students when the word is missing. You still mark the grammar." },
   { date: "2026-12-26", icon: "chat", title: "Read your students' sentences", body: "Students can send you the sentences they make when they play alone. Open Students, then tap Good or correct them." },
   { date: "2026-12-25", icon: "hammer", title: "Word Whack shows the mistakes", body: "After each turn you see the questions the team got wrong and the right answers. The review at the end shows which team missed what." },
-  { date: "2026-12-25", icon: "controller", title: "Games students can play alone", body: "Sixteen games now have versions for one player. Students choose a game and a topic, or what your class covered." },
+  { date: "2026-12-25", icon: "controller", title: "Games students can play alone", body: "All 17 games now have versions for one player. Students choose a game and a topic, or what your class covered." },
   { date: "2026-12-25", icon: "phone", title: "Can't scan? Type the code", body: "Students can go to playclasscade.com/join and type the game code on your screen. No account needed." },
   { date: "2026-12-25", icon: "chart", title: "A better page for students", body: "Students can see their quiz scores, what to review and every lesson they finished. After a quiz they can try the ones they missed." },
   { date: "2026-12-23", icon: "people", title: "Add your students", body: "The new Students button gives each class a class code. Students join with it and practice at home." },
