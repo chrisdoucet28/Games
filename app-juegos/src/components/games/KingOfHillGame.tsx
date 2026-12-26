@@ -961,7 +961,7 @@ export function KingOfHillGame({ questions, teams: propTeams, onUpdateScore, onE
     const owner = ownerId !== undefined ? teams.find(t => t.id === ownerId) : null;
     const isChosen = chosenZone === zId;
     const isContested = contest?.zoneId === zId;
-    const canPick = phase === "pick" && (!selfPlay || myTurn);
+    const canPick = phase === "pick" && activeTeam.id !== cpuTeam?.id;
     return (
       <div key={zId} onClick={() => canPick && pickZone(zId)} className="ko-zone" style={{
         position: "relative", overflow: "hidden",

@@ -916,13 +916,13 @@ export function CastleGame({ questions, teams: propTeams, onUpdateScore, onEnd, 
 
         <div style={{ background: activeTeam.color.bg, border: "3px solid #1A1A2E", borderRadius: "14px", padding: "10px 16px", marginBottom: "12px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", boxShadow: "4px 4px 0 #1A1A2E" }}>
           <span style={{ color: "white", fontWeight: "900", fontSize: "16px", textShadow: "0 1px 3px rgba(0,0,0,0.4)", display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="castle" size={16} /> {activeTeam.name} — {phaseHeaderText()}</span>
-          {(phase === "pick-target" || phase === "select-action") && (!selfPlay || myTurn) && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
+          {(phase === "pick-target" || phase === "select-action") && activeTeam.id !== cpuTeam?.id && <TurnTimerBar timeLeft={timeLeft} totalSeconds={TURN_SECONDS} />}
         </div>
 
-        {selfPlay && !myTurn && (phase === "select-action" || phase === "answer") && (
+        {activeTeam.id === cpuTeam?.id && (phase === "select-action" || (selfPlay && phase === "answer")) && (
           <div style={{ textAlign: "center", fontWeight: 800, color: "#D1FAE5", padding: "14px 0" }}><Icon name="robot" size={28} /><br />{phase === "answer" && actionDef ? `${activeTeam.name} tries to ${actionDef.verb}…` : `${activeTeam.name} is thinking…`}</div>
         )}
-        {phase === "select-action" && (!selfPlay || myTurn) && (
+        {phase === "select-action" && activeTeam.id !== cpuTeam?.id && (
           <div style={{ textAlign: "center" }}>
             <p style={{ fontWeight: "700", color: "#E5E7EB", marginBottom: "12px" }}>Choose your action:</p>
             <div style={{ display: "flex", gap: "10px", justifyContent: "center", flexWrap: "wrap" }}>

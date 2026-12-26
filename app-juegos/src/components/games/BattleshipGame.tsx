@@ -783,7 +783,7 @@ export function BattleshipGame({ questions, teams: propTeams, onUpdateScore, onE
                           const isMiss = teamMisses.includes(coord);
                           const isPending = pendingCoord === coord && isTarget;
                           const isMissileHere = missile !== null && missile.teamId === team.id && missile.coord === coord;
-                          const canFire = phase === "pick-coord" && (!selfPlay || myTurn) && isTarget && !isHit && !isMiss && !eliminated && !isActive;
+                          const canFire = phase === "pick-coord" && activeTeam.id !== cpuTeam?.id && isTarget && !isHit && !isMiss && !eliminated && !isActive;
                           const fx = cellFx && cellFx.teamId === team.id && cellFx.coord === coord ? cellFx : null;
                           return (
                             <button key={coord} onClick={() => canFire && pickCoord(coord)} className="bship-cell" style={{

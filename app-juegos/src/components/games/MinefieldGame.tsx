@@ -571,7 +571,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
                   const isRev = revealed.has(idx);
                   const isMine = isRev && mines.has(idx);
                   const isSel = selectedTile === idx;
-                  const disabled = isRev || phase !== "pick";
+                  const disabled = isRev || phase !== "pick" || t.id === cpuTeam?.id;
                   let bg;
                   let label: React.ReactNode;
                   let cursor;
