@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { WhackMole } from "../shared/WhackMole";
+import { WhackMisses } from "../shared/WhackMisses";
 import { Icon } from "../shared/Icon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { GameProps } from "../../types";
@@ -10,7 +11,7 @@ import { TurnTimerBar } from "../shared/TurnTimerBar";
 import {
   useMoleGame, parseChoices, mergeUniqueRounds, TOTAL_HOLES,
   BASE_HIT_PTS, COMBO_STEP, MAX_COMBO_BONUS,
-  type Difficulty, type ParsedMCQ,
+  type Difficulty, type MissedMCQ, type ParsedMCQ,
 } from "../../hooks/useMoleGame";
 import { teamsGridCols, GAME_MODES, GAME_ICONS } from "../../data/constants";
 import { denseRank } from "../../utils/ranking";
@@ -192,6 +193,13 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   // phone's turnReport (phone-mode turns), since the hook itself isn't running during the latter.
   const [lastTurnScore, setLastTurnScore] = useState(0);
   const [lastTurnBestCombo, setLastTurnBestCombo] = useState(0);
+  // What each team got wrong: this turn's for the turn-end screen, the whole game's for the final review.
+  const [lastTurnMissed, setLastTurnMissed] = useState<MissedMCQ[]>([]);
+  const [teamMisses, setTeamMisses] = useState<Record<string, MissedMCQ[]>>({});
+  const recordMisses = (teamId: string | number, missed: MissedMCQ[]) => {
+    setLastTurnMissed(missed);
+    setTeamMisses(prev => ({ ...prev, [String(teamId)]: [...(prev[String(teamId)] ?? []), ...missed] }));
+  };
   // Every question that's come up this whole game, across every team's every turn — the post-game
   // review list. Never resets mid-game; only the pool's own "never repeats" cursor determines what
   // shows up next.
@@ -290,6 +298,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
     setPlayedRounds(prev => mergeUniqueRounds(prev, game.playedRounds));
     setLastTurnScore(finalTurnScore);
     setLastTurnBestCombo(game.bestCombo);
+    recordMisses(activeTeam.id, game.missed);
     setPhase("turn-end");
   };
 
@@ -300,6 +309,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
   const skipDisconnectedTurn = () => {
     setLastTurnScore(0);
     setLastTurnBestCombo(0);
+    setLastTurnMissed([]);
     setPhase("turn-end");
   };
 
@@ -465,6 +475,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
       setPlayedRounds(prev => mergeUniqueRounds(prev, report.playedRounds));
       setLastTurnScore(report.finalScore);
       setLastTurnBestCombo(report.bestCombo);
+      recordMisses(report.teamId, report.missed ?? []);
       setPhase("turn-end");
     });
 
@@ -642,6 +653,11 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
     const headline = isTie
       ? `${winners.map(w => w.item.name).join(" & ")} tied for the most whacks!`
       : `${winners[0]?.item.name} whacked the most!`;
+    // The questions teams got wrong come first, marked with who got them wrong and what they hit.
+    const review = playedRounds.map(r => {
+      const wrong = teams.map(team => ({ team, picks: (teamMisses[String(team.id)] ?? []).filter(m => m.prompt === r.prompt && m.choices.join() === r.choices.join()).map(m => m.picked) })).filter(w => w.picks.length > 0);
+      return { r, wrong, picks: new Set(wrong.flatMap(w => w.picks)) };
+    }).sort((a, b) => b.wrong.length - a.wrong.length);
     return (
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         <AmbientBackdrop />
@@ -662,22 +678,23 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
           <div style={{ maxWidth: "700px", margin: "0 auto 20px", textAlign: "left" }}>
             <div style={{ textAlign: "center", fontWeight: "900", fontSize: "16px", color: "#BEF264", marginBottom: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}><Icon name="clipboard" size={15} /> Review the Questions</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(260px,1fr))", gap: "8px" }}>
-              {playedRounds.map((r, i) => (
-                <div key={i} style={{ background: "rgba(255,255,255,0.06)", border: "2px solid #1A1A2E", borderRadius: "10px", padding: "10px 12px" }}>
+              {review.map(({ r, wrong, picks }, i) => (
+                <div key={i} style={{ background: "rgba(255,255,255,0.06)", border: `2px solid ${wrong.length > 0 ? "#FCA5A5" : "#1A1A2E"}`, borderRadius: "10px", padding: "10px 12px" }}>
                   <div style={{ fontSize: "13px", fontWeight: "700", color: "white", marginBottom: "6px" }}>{r.prompt}</div>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
                     {r.choices.map((c, ci) => (
                       <span key={ci} style={{
                         padding: "3px 10px", borderRadius: "999px", fontSize: "12px", fontWeight: "800",
                         background: ci === r.correctIdx ? "rgba(190,242,100,0.18)" : "rgba(255,255,255,0.05)",
-                        border: `1.5px solid ${ci === r.correctIdx ? "#BEF264" : "rgba(255,255,255,0.18)"}`,
-                        color: ci === r.correctIdx ? "#BEF264" : "#9CA3AF",
+                        border: `1.5px solid ${ci === r.correctIdx ? "#BEF264" : picks.has(c) ? "#FCA5A5" : "rgba(255,255,255,0.18)"}`,
+                        color: ci === r.correctIdx ? "#BEF264" : picks.has(c) ? "#FCA5A5" : "#9CA3AF",
                         display: "inline-flex", alignItems: "center", gap: "4px",
                       }}>
-                        {ci === r.correctIdx && <Icon name="check" size={11} />}{c}
+                        {ci === r.correctIdx ? <Icon name="check" size={11} /> : picks.has(c) && <Icon name="close" size={9} />}{c}
                       </span>
                     ))}
                   </div>
+                  {wrong.length > 0 && <div style={{ fontSize: "13px", fontWeight: 800, color: "#FECACA", marginTop: "8px" }}>Missed by {wrong.map(w => w.team.name).join(", ")}</div>}
                 </div>
               ))}
             </div>
@@ -782,6 +799,7 @@ export function WordWhackGame({ questions, teams, onUpdateScore, onEnd, forceFin
                 ? (round >= TOTAL_ROUNDS ? <><Icon name="trophy" size={18} /> See Final Results</> : <><Icon name="next" size={18} /> Start Round {round + 1}</>)
                 : <><Icon name="next" size={18} /> Next Team's Turn</>}
             </button>
+            <WhackMisses missed={lastTurnMissed} />
           </div>
         )}
       </div>

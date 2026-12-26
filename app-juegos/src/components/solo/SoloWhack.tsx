@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { TOTAL_HOLES, useMoleGame } from "../../hooks/useMoleGame";
 import { useSideways } from "../../hooks/useSideways";
+import { useTurnClock } from "../../hooks/useTurnClock";
 import type { McqItem, SoloAnswer, SoloGameProps } from "../../lib/soloGames";
-import { playSound } from "../../lib/sounds";
 import { Icon } from "../shared/Icon";
 import { TurnPhonePrompt } from "../shared/TurnPhonePrompt";
 import { WhackMole } from "../shared/WhackMole";
+import { SoundButtons } from "./SoundButtons";
 import { panel, pill } from "./soloStyles";
 
 // Word Whack for one student: the classroom game's own moles, speeds and points, one 90-second turn.
@@ -22,39 +23,26 @@ export function SoloWhack({ questions, level, mascot, onFinish, onLeave }: SoloG
   const [started, setStarted] = useState(() => sideways || !canTurn());
   if (sideways && !started) setStarted(true);
   const [count, setCount] = useState(3);
-  const [timeLeft, setTimeLeft] = useState(TURN_SECONDS);
   const timeLeftRef = useRef(TURN_SECONDS);
   const answersRef = useRef<SoloAnswer[]>([]);
-  const finishedRef = useRef(false);
-  const playing = count <= 0 && timeLeft > 0;
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [over, setOver] = useState(false);
 
   const game = useMoleGame({
-    pool: questions.mcq, difficulty: level, startRoundIdx: 0, active: playing, resetKey: 0, turnTimeLeftRef: timeLeftRef,
+    pool: questions.mcq, difficulty: level, startRoundIdx: 0, active: startedAt !== null && !over, resetKey: 0, turnTimeLeftRef: timeLeftRef,
     // The pool holds McqItems, so what comes back is one too.
-    onAnswer: (item, correct) => { answersRef.current.push({ item: item as McqItem, correct }); if (!correct) playSound("wrong"); },
+    onAnswer: (item, correct) => { answersRef.current.push({ item: item as McqItem, correct }); },
   });
 
   useEffect(() => {
     if (!started || count <= 0) return;
-    const t = setTimeout(() => setCount(c => c - 1), 700);
+    const t = setTimeout(() => { setCount(count - 1); if (count === 1) setStartedAt(Date.now()); }, 700);
     return () => clearTimeout(t);
   }, [started, count]);
 
-  useEffect(() => {
-    if (count > 0) return;
-    const endAt = Date.now() + TURN_SECONDS * 1000;
-    const t = setInterval(() => {
-      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-      timeLeftRef.current = left;
-      setTimeLeft(left);
-      if (left === 0) clearInterval(t);
-    }, 200);
-    return () => clearInterval(t);
-  }, [count]);
-
-  useEffect(() => {
-    if (timeLeft > 0 || finishedRef.current) return;
-    finishedRef.current = true;
+  // The classroom turn clock, with its music, its ticking last seconds and its end sound.
+  const { timeLeft } = useTurnClock(TURN_SECONDS, startedAt, () => {
+    setOver(true);
     const answers = answersRef.current;
     onFinish({
       won: answers.length > 0 && answers.filter(a => a.correct).length / answers.length >= 0.7,
@@ -63,7 +51,8 @@ export function SoloWhack({ questions, level, mascot, onFinish, onLeave }: SoloG
       best: { value: game.turnScore, unit: "points" },
       answers,
     });
-  }, [timeLeft, game.turnScore, game.bestCombo, onFinish]);
+  });
+  useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
 
   // The moles are drawn as big as the room left on this screen allows.
   const gridRef = useRef<HTMLDivElement>(null);
@@ -89,7 +78,7 @@ export function SoloWhack({ questions, level, mascot, onFinish, onLeave }: SoloG
 
   if (!started) return (
     <div style={screen}>
-      <div>{leave}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>{leave}<SoundButtons /></div>
       <div style={{ margin: "auto", textAlign: "center", paddingBottom: 60 }}>
         <TurnPhonePrompt>Your {TURN_SECONDS} seconds start when it's sideways.<br />Nothing happens? Turn off the rotation lock on your phone.</TurnPhonePrompt>
       </div>
@@ -104,6 +93,7 @@ export function SoloWhack({ questions, level, mascot, onFinish, onLeave }: SoloG
         <span style={{ ...pill, color: "#BEF264" }}><Icon name="star" size={14} /> {game.turnScore}</span>
         <span style={{ ...pill, background: game.combo > 0 ? "#F59E0B" : pill.background, color: game.combo > 0 ? "#1F1300" : "#FDE68A" }}><Icon name="flame" size={14} /> Combo {game.combo}</span>
         <span style={{ ...pill, color: timeLeft <= 10 ? "#FCA5A5" : "#FFFFFF" }}><Icon name="clock" size={14} /> {timeLeft}s</span>
+        <SoundButtons compact />
       </div>
       <div style={{ ...panel, textAlign: "center", padding: "6px 14px", minHeight: 58, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
         <div style={{ fontWeight: 800, fontSize: "clamp(18px,5vh,26px)", lineHeight: 1.2, color: "#FFFFFF" }}>{game.prompt || "Get ready…"}</div>

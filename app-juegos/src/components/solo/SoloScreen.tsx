@@ -5,8 +5,8 @@ import { useStudentSession } from "../../hooks/useStudentSession";
 import { setMetaDescription } from "../../lib/pageMeta";
 import { PLAY_DESCRIPTION, PLAY_TITLE } from "../../lib/seo";
 import { getSoloQuestions, MAX_SOLO_TOPICS, saveBest, soloGame, soloUrl, type SoloGameId, type SoloLevel, type SoloGameProps, type SoloOutcome, type SoloQuestions } from "../../lib/soloGames";
-import { setMusicEnabled, stopMusic } from "../../lib/music";
-import { isSoundEnabled, playSound, setSoundEnabled } from "../../lib/sounds";
+import { setMusicGame, startGameMusic, stopMusic } from "../../lib/music";
+import { playSound } from "../../lib/sounds";
 import { soloTask } from "../../lib/soloTasks";
 import { getWardrobe } from "../../lib/studentWardrobe";
 import type { PracticeItem } from "../../lib/practiceContent";
@@ -21,6 +21,7 @@ import { SoloClassroom } from "./SoloClassroom";
 import { SoloPicker } from "./SoloPicker";
 import { SoloRace } from "./SoloRace";
 import { SoloWhack } from "./SoloWhack";
+import { SoundButtons } from "./SoundButtons";
 import { bigButton } from "./soloStyles";
 
 // /play: solo games for one student, no account needed (same as /practice). Logged-in students earn the
@@ -57,7 +58,6 @@ export function SoloScreen() {
   const [round, setRound] = useState(0);
   const [outcome, setOutcome] = useState<(SoloOutcome & { before: number | null; isNew: boolean }) | null>(null);
   const [mascot, setMascot] = useState(deviceMascot);
-  const [soundOn, setSoundOn] = useState(isSoundEnabled);
   const { isStudent, loggedIn } = useStudentSession();
   const { reward, report, reset, retry } = useRoundReward(isStudent);
   const isStudentRef = useRef(isStudent);
@@ -79,8 +79,15 @@ export function SoloScreen() {
       .catch(err => { console.error("Solo game questions failed to load", err); if (!cancelled) setLoadFailed(true); });
     return () => { cancelled = true; };
   }, [phase, topicKey, gameId]);
-  // The classroom games bring their own music, which would play on after the game.
-  useEffect(() => { if (phase !== "play") stopMusic(); }, [phase]);
+  // The music would play on after the game.
+  useEffect(() => { if (phase !== "play") { stopMusic(); setMusicGame(null); } }, [phase]);
+  // In class the winners' fanfare comes on the next screen, after the game's own end sound.
+  const won = phase === "done" && !!outcome?.won;
+  useEffect(() => {
+    if (!won) return;
+    const t = setTimeout(() => playSound("win"), 2500);
+    return () => clearTimeout(t);
+  }, [won]);
   useEffect(() => stopMusic, []);
 
   const toStartPage = () => { setQuestions(null); setPhase("ready"); window.scrollTo(0, 0); };
@@ -89,7 +96,7 @@ export function SoloScreen() {
     window.history.replaceState(null, "", soloUrl(g, t));
     toStartPage();
   };
-  const start = () => { reset(); setOutcome(null); setRound(r => r + 1); setPhase("play"); window.scrollTo(0, 0); };
+  const start = () => { if (gameId) startGameMusic(gameId); reset(); setOutcome(null); setRound(r => r + 1); setPhase("play"); window.scrollTo(0, 0); };
 
   const finish = useCallback((o: SoloOutcome) => {
     if (!gameId) return;
@@ -97,7 +104,8 @@ export function SoloScreen() {
     setOutcome({ ...o, ...best });
     setPhase("done");
     window.scrollTo(0, 0);
-    if (o.won) playSound("win");
+    // The classroom games play this themselves.
+    if (OWN[gameId]) playSound("roundComplete");
     const saved = firstTries(o.answers).slice(0, MAX_SAVED);
     if (isStudentRef.current && saved.length > 0) {
       void report({
@@ -113,7 +121,7 @@ export function SoloScreen() {
   const topBar = (label: string, onClick: () => void) => (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "10px 14px", background: "rgba(0,0,0,.28)" }}>
       <button type="button" onClick={onClick} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,.16)", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 40, padding: "8px 14px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name="back" size={13} /> {label}</button>
-      <button type="button" aria-pressed={soundOn} onClick={() => { setSoundEnabled(!soundOn); setMusicEnabled(!soundOn); setSoundOn(!soundOn); }} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,.16)", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 40, padding: "8px 14px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name={soundOn ? "soundOn" : "soundOff"} size={15} /> Sound {soundOn ? "on" : "off"}</button>
+      <SoundButtons />
     </div>
   );
 

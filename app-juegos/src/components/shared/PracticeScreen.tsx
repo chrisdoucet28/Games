@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TOPIC_OPTIONS } from "../../data/topicOptions";
-import { LEVELS_META } from "../../data/constants";
 import { BackBar } from "./BackBar";
-import { FOCUS_ORDER, FOCUS_LABEL, matchesTopicSearch } from "../../data/learnTopics";
+import { TopicPicker } from "./TopicPicker";
 import { getPracticeQuestions, type PracticeItem } from "../../lib/practiceContent";
 import { setMetaDescription } from "../../lib/pageMeta";
 import { PRACTICE_TITLE, PRACTICE_DESCRIPTION } from "../../lib/seo";
@@ -26,7 +25,6 @@ const BG = "#F0F9FF";
 const SESSION_LENGTHS = [10, 15, 25];
 const DEFAULT_SESSION_LENGTH = 15;
 
-const FOCUS_FILTERS = [{ id: "all", label: "All" }, ...FOCUS_ORDER.map(f => ({ id: f, label: FOCUS_LABEL[f] }))];
 const TOPIC_LABEL_BY_ID: Record<string, string> = Object.fromEntries(TOPIC_OPTIONS.map(t => [t.value, t.label]));
 const SELECTABLE_TOPICS = TOPIC_OPTIONS.filter(t => t.value !== "ai");
 
@@ -53,9 +51,6 @@ export function PracticeScreen() {
   const roundIdRef = useRef("");
 
   const [screen, setScreen] = useState<"picker" | "quiz" | "summary">("picker");
-  const [levelFilter, setLevelFilter] = useState("all");
-  const [focusFilter, setFocusFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectedTopics, setSelectedTopics] = useState<string[]>(() => {
     const params = new URLSearchParams(window.location.search);
     // ?topics=a,b,c (comma-separated) -- used by "Practice everything covered" on a class's
@@ -77,18 +72,6 @@ export function PracticeScreen() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
   const [missed, setMissed] = useState<PracticeItem[]>([]);
-
-  const filteredTopics = useMemo(() => {
-    return SELECTABLE_TOPICS.filter(t =>
-      (levelFilter === "all" || t.level === levelFilter) &&
-      (focusFilter === "all" || t.focus === focusFilter) &&
-      matchesTopicSearch(t.label, searchTerm)
-    );
-  }, [levelFilter, focusFilter, searchTerm]);
-
-  const toggleTopic = (value: string) => {
-    setSelectedTopics(prev => prev.includes(value) ? prev.filter(v => v !== value) : [...prev, value]);
-  };
 
   // The same questions they just got wrong, as a new round.
   const retryMissed = () => {
@@ -184,11 +167,7 @@ export function PracticeScreen() {
       <div style={{ maxWidth: "480px", margin: "0 auto", padding: "24px 20px 100px" }}>
         {screen === "picker" && (
           <PracticePicker
-            levelFilter={levelFilter} setLevelFilter={setLevelFilter}
-            focusFilter={focusFilter} setFocusFilter={setFocusFilter}
-            searchTerm={searchTerm} setSearchTerm={setSearchTerm}
-            filteredTopics={filteredTopics}
-            selectedTopics={selectedTopics} toggleTopic={toggleTopic}
+            selectedTopics={selectedTopics} setSelectedTopics={setSelectedTopics}
             sessionLength={sessionLength} setSessionLength={setSessionLength}
             onStart={startQuiz}
           />
@@ -228,87 +207,26 @@ export function PracticeScreen() {
 }
 
 interface PracticePickerProps {
-  levelFilter: string; setLevelFilter: (v: string) => void;
-  focusFilter: string; setFocusFilter: (v: string) => void;
-  searchTerm: string; setSearchTerm: (v: string) => void;
-  filteredTopics: typeof TOPIC_OPTIONS;
-  selectedTopics: string[]; toggleTopic: (v: string) => void;
+  selectedTopics: string[]; setSelectedTopics: (topics: string[]) => void;
   sessionLength: number; setSessionLength: (n: number) => void;
   onStart: () => void;
 }
 
-function PracticePicker({ levelFilter, setLevelFilter, focusFilter, setFocusFilter, searchTerm, setSearchTerm, filteredTopics, selectedTopics, toggleTopic, sessionLength, setSessionLength, onStart }: PracticePickerProps) {
+function PracticePicker({ selectedTopics, setSelectedTopics, sessionLength, setSessionLength, onStart }: PracticePickerProps) {
   return (
     <div>
-      <div style={{ marginBottom: "16px" }}>
-        <div style={{ color: "#6B7280", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>Level</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          {LEVELS_META.map(l => (
-            <button key={l.id} onClick={() => setLevelFilter(l.id)} style={chipStyle(levelFilter === l.id, l.color)}>
-              {l.id === "all" ? "All" : l.id}
-            </button>
-          ))}
-        </div>
+      <h2 style={{ color: INK, fontSize: "18px", fontWeight: 900, margin: "0 0 12px" }}>What do you want to practice?</h2>
+      <div style={{ marginBottom: "24px" }}>
+        <TopicPicker selected={selectedTopics} onChange={setSelectedTopics} />
       </div>
 
       <div style={{ marginBottom: "20px" }}>
-        <div style={{ color: "#6B7280", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>Focus</div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-          {FOCUS_FILTERS.map(f => (
-            <button key={f.id} onClick={() => setFocusFilter(f.id)} style={chipStyle(focusFilter === f.id, SKY)}>
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ marginBottom: "20px" }}>
-        <div style={{ color: "#6B7280", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>Questions per round</div>
+        <h2 style={{ color: INK, fontSize: "18px", fontWeight: 900, margin: "0 0 10px" }}>How many questions?</h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {SESSION_LENGTHS.map(n => (
             <button key={n} onClick={() => setSessionLength(n)} style={chipStyle(sessionLength === n, SKY)}>{n}</button>
           ))}
         </div>
-      </div>
-
-      <div style={{ position: "relative", marginBottom: "14px" }}>
-        <Icon name="search" size={14} color="#9CA3AF" style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
-        <input
-          type="text"
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-          placeholder="Search topics..."
-          style={{
-            width: "100%", boxSizing: "border-box", padding: "9px 34px 9px 32px",
-            border: "2px solid #E5E7EB", borderRadius: "10px", fontSize: "13px",
-            fontWeight: "600", color: INK, outline: "none",
-          }}
-        />
-        {searchTerm !== "" && (
-          <button
-            type="button"
-            onClick={() => setSearchTerm("")}
-            aria-label="Clear search"
-            style={{ position: "absolute", right: "8px", top: "50%", transform: "translateY(-50%)", background: "#F3F4F6", border: "none", borderRadius: "50%", width: "18px", height: "18px", color: "#6B7280", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >
-            <Icon name="close" size={9} />
-          </button>
-        )}
-      </div>
-
-      <div style={{ color: "#6B7280", fontSize: "12px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>
-        Topics ({filteredTopics.length})
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "24px" }}>
-        {filteredTopics.map(t => (
-          <button key={t.value} onClick={() => toggleTopic(t.value)} style={chipStyle(selectedTopics.includes(t.value), "#F59E0B")}>
-            {selectedTopics.includes(t.value) && <Icon name="check" size={11} color="white" style={{ marginRight: "5px" }} />}
-            {t.label}
-          </button>
-        ))}
-        {filteredTopics.length === 0 && (
-          <p style={{ color: "#6B7280", fontSize: "13px" }}>No topics match this filter — try a different search, level, or focus.</p>
-        )}
       </div>
 
       <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "white", borderTop: `2px solid ${INK}`, padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>

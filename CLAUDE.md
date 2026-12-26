@@ -467,6 +467,10 @@ classroom habit: ask the owner.
   numbered steps, not a paragraph) and `GameChoice` (a plain question with choices that say what they
   do, never an ON/OFF switch explained in small grey text). Each game passes its own colors.
 
+- **Topic groups for students (`data/topicGroups.ts`)**: solo games and the practice quiz list topics in small groups. After
+  adding a topic, put its id in one group and run `npx tsx scripts/check-topic-groups.ts` from `app-juegos/`.
+- **Sound files are mp3 only** (older iPhones can't play ogg). iPhones also ignore `audio.volume`, so play sounds through
+  `lib/sounds.ts` / `lib/music.ts`, never with a bare `new Audio()`.
 - **"What's new" popup** (`data/whatsNew.ts`): when something teachers would want to know about goes live,
   add it at the top of that list as well as to UPDATES.md. Every teacher sees the popup once a month,
   from the 5th; it shows the newest three items. The home page's "?" help (`welcome` in

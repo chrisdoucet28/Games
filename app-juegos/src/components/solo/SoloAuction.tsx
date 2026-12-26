@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { setMusicContext } from "../../lib/music";
 import { pickRivals, type SoloAnswer, type SoloGameProps, type SoloLevel } from "../../lib/soloGames";
 import { playSound } from "../../lib/sounds";
 import { Icon } from "../shared/Icon";
@@ -36,6 +37,10 @@ export function SoloAuction({ questions, level, mascot, onFinish }: SoloGameProp
   const [moves, setMoves] = useState<Move[] | null>(null);
   const [answers, setAnswers] = useState<SoloAnswer[]>([]);
 
+  // As in class: tense music while betting, the calmer track while reading the result.
+  const betting = moves === null;
+  useEffect(() => { setMusicContext(betting ? "tension" : "gameplay"); }, [betting]);
+
   const item = deck[round];
   const bank = players[0].bank;
   const last = round + 1 >= deck.length;
@@ -45,7 +50,7 @@ export function SoloAuction({ questions, level, mascot, onFinish }: SoloGameProp
     const mine: Move = { right: vote === item.isCorrect, bet: bet === "all" ? bank : bet };
     if (bet === "all") setAllInUsed(true);
     const all = [mine, ...players.slice(1).map(p => rivalMove(p.bank, level))];
-    playSound(mine.right ? "correct" : "wrong");
+    playSound("auction");
     setMoves(all);
     setAnswers(a => [...a, { item, correct: mine.right }]);
     setPlayers(ps => ps.map((p, i) => ({ ...p, bank: settle(p.bank, all[i]) })));

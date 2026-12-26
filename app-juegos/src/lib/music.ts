@@ -1,3 +1,5 @@
+import { createTrack, getVolume, setVolume, soundOverSilentSwitch, volumeLocked } from "./audioVolume";
+
 // Background music — separate from lib/sounds.ts (SFX) on purpose: its own mute toggle/volume,
 // so a teacher can keep the correct/wrong dings but kill the music bed, or vice versa. Three
 // looping tracks crossfade based on where the class currently is:
@@ -244,9 +246,7 @@ const LOOP_TRIM_END_S: Record<string, number> = {
 function getPlayer(src: string): HTMLAudioElement {
   let el = players.get(src);
   if (!el) {
-    el = new Audio(src);
-    el.loop = true;
-    el.volume = 0;
+    el = createTrack(src);
     const trim = LOOP_TRIM_END_S[src.split("/").pop() ?? ""];
     if (trim) {
       el.addEventListener("timeupdate", () => {
@@ -260,10 +260,16 @@ function getPlayer(src: string): HTMLAudioElement {
 
 // Plain RAF-driven volume ramp — good enough for a ~0.7s crossfade between two loops, no need
 // for Web Audio API gain nodes at this scale.
+// A new fade replaces the one still running on the same track. Without that, music that switched away and back
+// within FADE_MS had its old fade-out finish last and pause the track, leaving the game silent.
+const fades = new WeakMap<HTMLAudioElement, symbol>();
 function fadeTo(el: HTMLAudioElement, target: number, ms: number) {
-  const start = el.volume;
+  const fade = Symbol();
+  fades.set(el, fade);
+  const start = getVolume(el);
   const startTime = performance.now();
   function step(now: number) {
+    if (fades.get(el) !== fade) return;
     // Clamped on both ends, not just the upper one — requestAnimationFrame's timestamp isn't
     // guaranteed to come from the exact same clock reading as the performance.now() captured
     // above (seen in practice on mobile browsers, especially right after a backgrounded tab
@@ -273,7 +279,7 @@ function fadeTo(el: HTMLAudioElement, target: number, ms: number) {
     // The final Math.max/Math.min on the assignment itself is a second, independent guard so an
     // out-of-range value can never reach el.volume regardless of how t was computed.
     const t = Math.min(1, Math.max(0, (now - startTime) / ms));
-    el.volume = Math.max(0, Math.min(1, start + (target - start) * t));
+    setVolume(el, Math.max(0, Math.min(1, start + (target - start) * t)));
     if (t < 1) {
       requestAnimationFrame(step);
     } else if (target === 0) {
@@ -291,14 +297,15 @@ function fadeTo(el: HTMLAudioElement, target: number, ms: number) {
 // toggle, arm a one-time listener for the next real interaction anywhere on the page and retry
 // whatever should currently be playing then.
 let autoplayRetryArmed = false;
+// "click" as well, because touching a phone screen only counts as a gesture once the finger lifts.
+const RETRY_ON = ["pointerdown", "click", "keydown"] as const;
 
 function armAutoplayRetry() {
   if (autoplayRetryArmed) return;
   autoplayRetryArmed = true;
   const retry = () => {
     autoplayRetryArmed = false;
-    document.removeEventListener("pointerdown", retry);
-    document.removeEventListener("keydown", retry);
+    RETRY_ON.forEach(e => document.removeEventListener(e, retry));
     // Re-read current state rather than closing over the original src/context — the teacher may
     // have already navigated somewhere else by the time this first gesture actually happens.
     // Not gated on el.paused: calling play() on an already-playing element is a harmless no-op,
@@ -314,8 +321,7 @@ function armAutoplayRetry() {
       if (el) el.play().catch(err => { if (err?.name === "NotAllowedError") armAutoplayRetry(); });
     }
   };
-  document.addEventListener("pointerdown", retry, { once: true });
-  document.addEventListener("keydown", retry, { once: true });
+  RETRY_ON.forEach(e => document.addEventListener(e, retry, { once: true }));
 }
 
 function fadeInSrc(src: string, volume: number) {
@@ -352,6 +358,7 @@ export function setMusicEnabled(next: boolean): void {
 // same track back in afterwards. Not persisted — closing the tab mid-video leaves the setting as it was.
 let suspended = false;
 export function setMusicSuspended(next: boolean): void {
+  soundOverSilentSwitch(!next);
   if (suspended === next) return;
   suspended = next;
   if (next) {
@@ -361,6 +368,17 @@ export function setMusicSuspended(next: boolean): void {
   } else if (enabled && currentSrc && currentContext) {
     fadeInSrc(currentSrc, resolveVolume(currentContext, currentGameId));
   }
+}
+
+// Starts a game's music from the tap on its Start button. An iPhone only lets a track start during a tap, so
+// there the game's other track, which comes in later by itself, is unlocked now too.
+export function startGameMusic(gameId: string): void {
+  setMusicGame(gameId);
+  setMusicContext("gameplay");
+  if (!enabled || !volumeLocked()) return;
+  const src = resolveSrc("tension", gameId);
+  const el = getPlayer(src);
+  el.play().then(() => { if (currentSrc !== src) el.pause(); }).catch(() => {});
 }
 
 // Idempotent — safe to call every render/effect run without retriggering the fade. Re-resolves
@@ -437,7 +455,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     el.pause();
   } else if (enabled && currentContext) {
-    el.volume = 0;
+    setVolume(el, 0);
     el.play()
       .then(() => fadeTo(el, resolveVolume(currentContext as MusicContext, currentGameId), FADE_MS))
       .catch(err => { if (err?.name === "NotAllowedError") armAutoplayRetry(); });

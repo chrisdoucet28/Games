@@ -1,3 +1,6 @@
+import { playClip, volumeLocked } from "./audioVolume";
+
+// Every file is an mp3: older iPhones can't play ogg at all.
 // Game sound effects. Two tiers:
 //  - Tier 1 (correct/wrong/tick/timesUp/win): shared feedback routed through the chokepoints
 //    that already exist for these events (updateScore, useTurnTimer, the confetti trigger)
@@ -21,7 +24,7 @@
 const SOUND_FILES = {
   correct: "/sounds/correct.mp3",
   wrong: "/sounds/wrong.mp3",
-  tick: "/sounds/tick.ogg",
+  tick: "/sounds/tick.mp3",
   timesUp: "/sounds/times-up.mp3",
   win: "/sounds/win.mp3",
   // A shorter, distinct sting for each GAME's own final screen — deliberately not "win" a second
@@ -31,28 +34,28 @@ const SOUND_FILES = {
   // A physical dice-roll clatter (kenney.nl Casino Audio, CC0) — plays once at the start of the
   // roll animation in every game that has one (Vault Heist and Spy Among Us's turn-order rolls,
   // King of the Hill's turn-order roll, Castle/Race Track's attack rolls).
-  dice: "/sounds/dice.ogg",
+  dice: "/sounds/dice.mp3",
   // Tier 2 — one per game, keyed by GAME_MODES id.
-  auction: "/sounds/auction.ogg",
-  battleship: "/sounds/battleship.ogg",
-  cards: "/sounds/cardshuffle.ogg",
-  castle: "/sounds/castle.ogg",
+  auction: "/sounds/auction.mp3",
+  battleship: "/sounds/battleship.mp3",
+  cards: "/sounds/cardshuffle.mp3",
+  castle: "/sounds/castle.mp3",
   hotpotato: "/sounds/hotpotato.mp3",
-  hotseat: "/sounds/hotseat.ogg",
+  hotseat: "/sounds/hotseat.mp3",
   hill: "/sounds/hill.mp3",
   // A contested zone (attacking a team that already owns it) — the clash of a duel actually
   // starting, distinct from the hill's own capture/victory cue above.
   hillClash: "/sounds/hillclash.mp3",
-  minefield: "/sounds/minefield.ogg",
+  minefield: "/sounds/minefield.mp3",
   orderup: "/sounds/orderup.mp3",
   // Placeholder — no Western/bounty-themed asset exists yet, reusing Vault Heist's stakes/danger
   // cue (same DEFAULT_TIER2_VOLUME level below) until a dedicated sound is sourced.
-  bounty: "/sounds/vault.ogg",
+  bounty: "/sounds/vault.mp3",
   // Placeholder — no dedicated relay-handoff asset yet, reusing Hot Seat's own sting since both
   // are word-guessing party games with a similar "got it!" beat (same tuned-down volume below,
   // that file mixes hot relative to the rest of the Tier 2 set).
-  relay: "/sounds/hotseat.ogg",
-  rocket: "/sounds/rocket.ogg",
+  relay: "/sounds/hotseat.mp3",
+  rocket: "/sounds/rocket.mp3",
   // A quick, low-key engine rev — not a full "vroom" — for Race Track's "Start Race!" and
   // finish-line (triggerWin) moments. Deliberately left off "Next Task →" since that fires on
   // every single task, far too often for even a short cue not to get grating. Kept modest (see
@@ -73,8 +76,8 @@ const SOUND_FILES = {
   rtLucky: "/sounds/rt-lucky.mp3",
   rtPowerup: "/sounds/rt-powerup.mp3",
   spy: "/sounds/spy.mp3",
-  vault: "/sounds/vault.ogg",
-  whack: "/sounds/whack.ogg",
+  vault: "/sounds/vault.mp3",
+  whack: "/sounds/whack.mp3",
   zombie: "/sounds/zombie.mp3",
 } as const;
 
@@ -240,6 +243,10 @@ const CUTOFF_FADE_MS = 200;
 
 export function playSound(name: SoundName): void {
   if (!enabled) return;
+  if (volumeLocked()) {
+    playClip(SOUND_FILES[name], SOUND_VOLUME[name], SOUND_MAX_MS[name]).catch(err => console.warn(`[sounds] "${name}" failed to play:`, err));
+    return;
+  }
   const base = getPreloaded(name);
   const instance = base.cloneNode(true) as HTMLAudioElement;
   instance.volume = SOUND_VOLUME[name];

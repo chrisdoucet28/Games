@@ -1,7 +1,7 @@
 import { supabase } from "./supabaseClient";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { TeamColor } from "../types";
-import type { ParsedMCQ, Difficulty } from "../hooks/useMoleGame";
+import type { ParsedMCQ, MissedMCQ, Difficulty } from "../hooks/useMoleGame";
 
 // Short, hand-typeable fallback code — excludes visually ambiguous characters (0/O, 1/I/l) since
 // a teacher might read it aloud, or a student might type it in manually if scanning fails.
@@ -223,6 +223,8 @@ export type WhackTurnReportPayload = {
   bestCombo: number;
   endRoundIdx: number;
   playedRounds: ParsedMCQ[];
+  // Optional, so a phone still on an older build can report too.
+  missed?: MissedMCQ[];
 };
 
 // Broadcast phone -> teacher's screen while a phone-driven turn is running: once the moment the

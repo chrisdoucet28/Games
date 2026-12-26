@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
+import { playSound } from "../../lib/sounds";
 import type { SoloAnswer, SoloGameId, SoloGameProps } from "../../lib/soloGames";
 import type { GameProps, QuestionData, SelfPlay, Team } from "../../types";
 
@@ -53,7 +54,11 @@ export function SoloClassroom({ gameId, questions, level, mascot, onFinish, onLe
     <div style={gameId === "minefield" ? { margin: 10, padding: "14px 10px", borderRadius: 20, background: "#FFFFFF", color: "#1A1A2E" } : { padding: 20 }}>
       <Suspense fallback={null}>
         <Game questions={questions.pool} teams={teams} selfPlay={selfPlay} onEnd={onLeave}
-          onUpdateScore={(_, delta) => { scoreRef.current += delta; setScore(scoreRef.current); }} />
+          onUpdateScore={(_, delta, opts) => {
+            // The same rule as in class (updateScore in LessonGamesGenerator).
+            if (!opts?.silent && delta !== 0) playSound(delta > 0 ? "correct" : "wrong");
+            scoreRef.current += delta; setScore(scoreRef.current);
+          }} />
       </Suspense>
     </div>
   );

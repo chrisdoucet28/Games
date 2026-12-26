@@ -3,6 +3,7 @@ import { TEAM_COLORS } from "../../data/constants";
 import { buildTrack, getZone, POWERUPS, TOTAL, ZONES, TRACK_BOTTOM_MARGIN, TRACK_TOP, type FxRing } from "../../lib/raceTrack";
 import { pickRivals, shuffled, stripQuotes, type SoloAnswer, type SoloGameProps, type SoloLevel, type McqItem, type FixItem } from "../../lib/soloGames";
 import { d6, land, travel, type Racer } from "../../lib/soloRace";
+import { setMusicContext } from "../../lib/music";
 import { playSound } from "../../lib/sounds";
 import { Icon, type IconName } from "../shared/Icon";
 import { DiceFace, RaceBoard, RaceTrackStyles } from "../shared/RaceBoard";
@@ -11,6 +12,7 @@ import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { soloTask } from "../../lib/soloTasks";
 import { SpeakAnswer, TypeAnswer } from "./SelfAnswer";
 import { bigButton, SOLO_INK } from "./soloStyles";
+import { TICK_STARTS_AT } from "../../hooks/useTurnTimer";
 
 // Race Track for one student, on the classroom game's own 60-space board, with its spaces, coins and
 // shop. A right answer rolls the dice; a wrong one means staying put. Two computer players race too.
@@ -150,7 +152,6 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
 
   const answer = (correct: boolean, timedOut = false) => {
     if (phase !== "task") return;
-    playSound(correct ? "correct" : "wrong");
     setAnswers(a => [...a, { item: question.item, correct }]);
     setShopOpen(false);
     if (correct) { setPhase("rolling"); roll(); }
@@ -164,13 +165,25 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
   useEffect(() => {
     if (seconds === null || phase !== "task") return;
     const endAt = Date.now() + seconds * 1000;
+    let before = seconds;
     const t = setInterval(() => {
       const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      if (left === before) return;
+      before = left;
       setTimeLeft(left);
-      if (left === 0) { clearInterval(t); answerRef.current(false, true); }
+      if (left > 0 && left <= TICK_STARTS_AT) playSound("tick");
+      if (left === 0) { clearInterval(t); playSound("timesUp"); answerRef.current(false, true); }
     }, 250);
     return () => clearInterval(t);
   }, [turn, seconds, phase]);
+
+  // The classroom race's sounds: an engine at the start and the finish, and the final-lap music once
+  // someone reaches the last zone (it stays on, even if a trap sends them back).
+  const finished = racers.some(r => r.pos >= TOTAL);
+  useEffect(() => { playSound("racetrack"); }, []);
+  useEffect(() => { if (finished) playSound("racetrack"); }, [finished]);
+  const lastZone = racers.some(r => r.pos > ZONES[ZONES.length - 2].end);
+  useEffect(() => { if (lastZone) setMusicContext("tension"); }, [lastZone]);
 
   const next = () => {
     if (!effect) return;

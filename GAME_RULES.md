@@ -27,7 +27,7 @@ Separate, shorter versions for one student. Students type or say the answer, as 
 - **Typed answers** are marked by the computer. Capitals, punctuation and short forms don't matter, and a small slip gets one more try.
 - **Spoken answers** (or typed instead) are open. The browser turns speech into text. The game only checks that the student used the given
   words and said enough, then shows a model answer if there is one. It does not mark the grammar.
-- They look and play as close to the classroom games as one student alone allows.
+- They look, sound and play as close to the classroom games as one student alone allows: same music, same sound effects.
 - **Race Track:** the classroom board: 60 spaces, the same special spaces, coins and Shop, against two computer players.
   The classroom's zones: 1-15 type the correction, 16-30 choose, 31-45 type the missing word, 46-60 speaking task. Right = roll.
   Medium has 30 seconds to choose, 45 for a missing word and 75 for the rest; Hard 18, 30 and 50; Easy no clock.
@@ -81,6 +81,8 @@ Separate, shorter versions for one student. Students type or say the answer, as 
   resets, new question.
 - Moles go down faster as time runs out. Mole speed: Easy, Medium, Hard.
 - Phones: the playing team hits the moles on its own phone.
+- After each turn, "Look at these again" lists that team's wrong answers with the right ones (also on its phone). The final
+  review shows which team missed each question.
 
 ### Sentence Auction (`auction`)
 - Everyone sees one sentence. Each team decides true or false **and** bets 25, 50, 100 or everything,

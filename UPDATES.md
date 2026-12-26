@@ -27,6 +27,13 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 25) Word Whack shows what each team got wrong.** After every turn the screen lists the questions the team missed, with
+  the word they hit and the right one. The review at the end shows which team missed each question. Phones show it too.
+- **(Dec 25) Shorter topic lists for students.** Solo games and the practice quiz now show one level at a time, in small groups
+  such as "Past and perfect tenses", instead of one very long list.
+- **(Dec 25) Solo games sound like the classroom games:** the same music and sound effects, with separate Music and Sounds buttons.
+- **(Dec 25) Music no longer goes silent in the middle of a game** when it changes twice in under a second. This was in the
+  classroom games too.
 - **(Dec 25) Nine more games students can play alone.** Battleship, Vault Heist, King of the Hill, Castle Defense, Hot
   Potato, Order Up, Minefield, Zombie Siege and Card Shuffle now run against the computer, or solo. Students type their
   answers, or say them out loud in the speaking games. Typed answers are marked. Spoken ones are checked only for the

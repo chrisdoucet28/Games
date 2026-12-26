@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import type { WhackStatePayload, WhackTurnReportPayload, WhackTurnClockPayload } from "../../lib/liveSession";
 import { WhackMole } from "../shared/WhackMole";
-import { useMoleGame, TOTAL_HOLES } from "../../hooks/useMoleGame";
+import { useMoleGame, TOTAL_HOLES, type MissedMCQ } from "../../hooks/useMoleGame";
+import { WhackMisses } from "../shared/WhackMisses";
 import { useSideways } from "../../hooks/useSideways";
 import { useTurnClock } from "../../hooks/useTurnClock";
 import { TurnPhonePrompt } from "../shared/TurnPhonePrompt";
@@ -23,7 +24,8 @@ const CLOCK_SYNC_MS = 3000;
 
 // The turn's start moment is kept in sessionStorage too, so reloading the page mid-turn picks the
 // SAME clock back up instead of handing the student a fresh 90s.
-type SavedTurn = { startedAt: number; result?: { score: number; combo: number } };
+type TurnResult = { score: number; combo: number; missed?: MissedMCQ[] };
+type SavedTurn = { startedAt: number; result?: TurnResult };
 const turnStorageKey = (deviceId: string, turnId: string) => `ww-turn:${deviceId}:${turnId}`;
 function loadSavedTurn(deviceId: string, turnId: string): SavedTurn | null {
   try {
@@ -63,7 +65,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
   // instead of a dead mole grid until the screen broadcasts the next turn — kept up even after
   // the screen's turn-end broadcast clears activeTeamId, since the turnId only changes once a
   // genuinely new turn starts.
-  type TurnState = { turnId: string; startedAt: number | null; result: { score: number; combo: number } | null };
+  type TurnState = { turnId: string; startedAt: number | null; result: TurnResult | null };
   const [turnState, setTurnState] = useState<TurnState>(() => {
     const saved = loadSavedTurn(deviceId, turnId);
     return { turnId, startedAt: saved?.startedAt ?? null, result: saved?.result ?? null };
@@ -93,7 +95,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
 
   const handleTurnEnd = () => {
     if (reported || !isMyTurn) return;
-    const result = { score: game.turnScore, combo: game.bestCombo };
+    const result = { score: game.turnScore, combo: game.bestCombo, missed: game.missed };
     setTurnState({ turnId, startedAt, result });
     if (startedAt !== null) saveTurn(deviceId, turnId, { startedAt, result });
     onTurnReport({
@@ -103,6 +105,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
       bestCombo: game.bestCombo,
       endRoundIdx: game.roundIdxRef.current,
       playedRounds: game.playedRounds,
+      missed: game.missed,
     });
   };
 
@@ -177,6 +180,7 @@ export function PhoneWordWhackView({ state, teamId, deviceId, onTurnReport, onTu
         <div style={{ fontWeight: "900", fontSize: "20px", color: "#BEF264", marginBottom: "6px" }}>Nice work!</div>
         <div style={{ fontWeight: "800", fontSize: "28px", marginBottom: "4px" }}>+{lastResult?.score ?? 0} pts</div>
         <div style={{ fontSize: "13px", color: "#D9F99D" }}>Best combo: 🔥 x{lastResult?.combo ?? 0}</div>
+        <WhackMisses missed={lastResult?.missed ?? []} compact />
       </div>
     );
   }

@@ -1,13 +1,13 @@
-import { useMemo, useState } from "react";
-import { FOCUS_LABEL, LESSON_TOPICS, LEVEL_COLOR, LEVEL_ORDER, matchesTopicSearch } from "../../data/learnTopics";
+import { useState } from "react";
+import { LESSON_TOPICS } from "../../data/learnTopics";
 import { MAX_SOLO_TOPICS, SOLO_GAMES, type SoloGameId } from "../../lib/soloGames";
 import type { CoveredClass } from "../student/CoveredForYouCard";
 import { Icon } from "../shared/Icon";
+import { TopicPicker } from "../shared/TopicPicker";
 
 // Choose a game, then what to practise in it. Used by the Play tab on the student page and by /play.
 const INK = "#0C1E3D";
 const SKY = "#0369A1";
-const MUTED = "#4B5563";
 const TOPIC_BY_ID = new Map(LESSON_TOPICS.map(t => [t.id, t]));
 
 export function SoloPicker({ classes = [], startLevel = "", initialGame = null, initialTopics = [], onStart }: {
@@ -16,13 +16,8 @@ export function SoloPicker({ classes = [], startLevel = "", initialGame = null, 
 }) {
   const [game, setGame] = useState<SoloGameId | null>(initialGame);
   const [topics, setTopics] = useState<string[]>(initialTopics);
-  // The student's level can arrive a moment after the page does; until they tap a level, follow it.
-  const [pickedLevel, setPickedLevel] = useState<string | null>(null);
-  const level = pickedLevel ?? (LEVEL_ORDER.includes(startLevel) ? startLevel : "A1");
-  const [search, setSearch] = useState("");
 
   const covered = classes.map(c => ({ ...c, topicIds: c.topicIds.filter(id => TOPIC_BY_ID.has(id)) })).filter(c => c.topicIds.length > 0);
-  const shown = useMemo(() => LESSON_TOPICS.filter(t => search.trim() ? matchesTopicSearch(t.meta.label, search) : t.meta.level === level), [search, level]);
   const toggle = (id: string) => setTopics(ts => ts.includes(id) ? ts.filter(t => t !== id) : ts.length >= MAX_SOLO_TOPICS ? ts : [...ts, id]);
   const ready = !!game && topics.length > 0;
 
@@ -78,25 +73,8 @@ export function SoloPicker({ classes = [], startLevel = "", initialGame = null, 
         );
       })}
 
-      <div style={small}>{covered.length > 0 ? "Or any other topic" : "Pick one or more topics"}</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
-        {LEVEL_ORDER.map(lv => {
-          const on = !search.trim() && lv === level;
-          return <button key={lv} type="button" aria-pressed={on} onClick={() => { setPickedLevel(lv); setSearch(""); }} style={{ minWidth: "50px", minHeight: "42px", borderRadius: "12px", border: `2px solid ${on ? LEVEL_COLOR[lv] : "#CBD5E1"}`, background: on ? LEVEL_COLOR[lv] : "#FFFFFF", color: on ? "#FFFFFF" : MUTED, fontSize: "15px", fontWeight: 900, fontFamily: "inherit", cursor: "pointer" }}>{lv}</button>;
-        })}
-        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search all topics" aria-label="Search all topics"
-          style={{ flex: "1 1 150px", minWidth: 0, minHeight: "42px", boxSizing: "border-box", padding: "8px 12px", borderRadius: "12px", border: "2px solid #CBD5E1", fontSize: "16px", fontWeight: 600, color: INK, background: "#FFFFFF" }} />
-      </div>
-      {(["grammar", "vocabulary", "theme"] as const).map(focus => {
-        const list = shown.filter(t => (t.meta.focus ?? "grammar") === focus);
-        return list.length === 0 ? null : (
-          <div key={focus} style={{ marginBottom: "12px" }}>
-            <div style={{ fontSize: "13px", fontWeight: 800, color: MUTED, margin: "6px 0" }}>{FOCUS_LABEL[focus]}</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>{list.map(t => chip(t.id))}</div>
-          </div>
-        );
-      })}
-      {shown.length === 0 && <p style={{ color: MUTED, fontSize: "14px" }}>No topics match "{search}".</p>}
+      {covered.length > 0 && <div style={small}>Or any other topic</div>}
+      <TopicPicker selected={topics} onChange={setTopics} max={MAX_SOLO_TOPICS} startLevel={startLevel} />
 
       <div style={{ position: "sticky", bottom: "10px", marginTop: "18px" }}>
         <button type="button" disabled={!ready} onClick={() => { if (game && topics.length > 0) onStart(game, topics); }}

@@ -3,12 +3,12 @@ import type { QuestionData } from "../../types";
 import { checkOpen, checkTyped } from "../../lib/answerCheck";
 import { soloTask, type SoloTask } from "../../lib/soloTasks";
 import { canListen, useSpeech } from "../../hooks/useSpeech";
-import { playSound } from "../../lib/sounds";
 import { Icon } from "../shared/Icon";
 import { bigButton, SOLO_INK } from "./soloStyles";
 
 // Takes the place of the question card and the teacher's Correct / Wrong buttons when a student plays a
-// classroom game alone: the student types or says the answer here, and the computer checks it.
+// classroom game alone: the student types or says the answer here, and the computer checks it. It makes no
+// sound itself: the game plays its own, exactly as when a teacher taps Correct or Wrong.
 const LABEL: Record<string, string> = {
   "choose correct grammar": "Choose the right one",
   "correct grammar mistakes": "Correct the mistake",
@@ -44,7 +44,6 @@ export function SelfAnswer({ question, onAnswered, onStop, onDone, quick = false
     setSaid(text);
     onAnswered?.(correct);
     if (quick && correct) { onDone(true); return; }
-    playSound(correct ? "correct" : "wrong");
     setResult(correct);
   };
   const open = task.kind === "open" && !task.compare;

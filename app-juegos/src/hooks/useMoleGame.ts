@@ -27,6 +27,8 @@ export const DUCK_MS: Record<Difficulty, [number, number, number, number]> = {
 };
 
 export type ParsedMCQ = { prompt: string; choices: string[]; correctIdx: number };
+// A question answered wrong, with the answer that was hit.
+export type MissedMCQ = ParsedMCQ & { picked: string };
 
 // "choose correct grammar" content already embeds its options in the question text itself,
 // e.g. "'___ you ever tried sushi?' (Have/Did/Do)" — parsing that out means the entire existing
@@ -103,6 +105,7 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
   const [turnScore, setTurnScore] = useState(0);
   const [fx, setFx] = useState<Fx | null>(null);
   const [playedRounds, setPlayedRounds] = useState<ParsedMCQ[]>([]);
+  const [missed, setMissed] = useState<MissedMCQ[]>([]);
 
   const fxIdRef = useRef(0);
   const currentRef = useRef<ParsedMCQ | null>(null);
@@ -155,6 +158,7 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
     setBestCombo(0);
     setTurnScore(0);
     setPlayedRounds([]);
+    setMissed([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resetKey]);
 
@@ -192,6 +196,8 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
       comboRef.current = 0;
       setCombo(0);
       spawnFx(mole.holeIdx, "miss");
+      const item = currentRef.current;
+      if (item) setMissed(prev => [...prev, { prompt: item.prompt, choices: item.choices, correctIdx: item.correctIdx, picked: mole.text }]);
     }
     setMoles([]);
     // A brief pause before the next mole pops up — long enough to see the hit/miss fx land and to
@@ -199,5 +205,5 @@ export function useMoleGame({ pool, difficulty, startRoundIdx, active, resetKey,
     roundTimerRef.current = setTimeout(() => spawnRound(), 260);
   };
 
-  return { moles, prompt, combo, bestCombo, turnScore, fx, hitMole, playedRounds, roundIdxRef };
+  return { moles, prompt, combo, bestCombo, turnScore, fx, hitMole, playedRounds, missed, roundIdxRef };
 }
