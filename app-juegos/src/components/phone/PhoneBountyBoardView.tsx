@@ -75,7 +75,7 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
 
       <div style={{ marginBottom: "18px" }}>
         <div style={{ fontSize: "12px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px" }}>This round's word</div>
-        <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", fontWeight: "700", marginBottom: "10px" }}>{state.promptText}</div>
+        <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", fontWeight: "700", marginBottom: "10px" }}>{state.promptTopic && <div style={{ color: "#B45309", fontSize: "13px", fontWeight: "800", marginBottom: "2px" }}>{state.promptTopic}</div>}<span style={{ fontSize: "18px" }}>{state.promptText}</span></div>
 
         {myOpenBounty && state.isSolo && myOpenBounty.claimedBy === undefined && !(myOpenBounty.missCount > 1 && myOpenBounty.excludedTeamId === teamId) ? (
           // Solo: there's no other real team to steal it, only the CPU racing a countdown on the

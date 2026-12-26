@@ -8,8 +8,8 @@ import { TOPIC_LIBRARY } from "../src/data/topics";
 import { checkTyped } from "../src/lib/answerCheck";
 import { orderWords } from "../src/lib/orderCheck";
 
-// Labels nobody could guess from a hint.
-const LABEL = /\+|\.\.\.\S|\(.+\)$|^-|-$|^it (is|was) \w+ that$|^is (believed|thought|reported|said) to( have( been)?)?$| (purpose|reason|action|clause|verb|activity|evidence|event|order|function|tense)$|^(gerund|negative gerund|present perfect|because of the rain|duration|result|digital time|counter-suggest)/;
+// Every word must be guessable: no grammar labels ("gerund as subject"). Only an opener such as "It's..." may go without hints.
+const LABEL = /\.\.\.$/;
 
 const library = TOPIC_LIBRARY as unknown as Record<string, { hotSeatWords?: { word: string }[] }>;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

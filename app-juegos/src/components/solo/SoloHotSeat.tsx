@@ -11,6 +11,7 @@ import { Icon } from "../shared/Icon";
 import { RankBadge } from "../shared/RankBadge";
 import { TeamIcon } from "../shared/TeamIcon";
 import { bigButton, SOLO_INK } from "./soloStyles";
+import { SoloWordList } from "./SoloWordList";
 
 // Hot Seat for one student, who is always the one in the hot seat: 3 rounds of 90 seconds, like in class. In class
 // teammates describe the word. Here prepared hints do (data/hotSeatClues.ts), and the student types the word.
@@ -169,6 +170,7 @@ export function SoloHotSeat({ questions, level, mascot, onFinish }: SoloGameProp
               <div style={{ fontSize: 15, lineHeight: 1.5, marginTop: 14 }}>Read the hint and type the word. {TURN_SECONDS} seconds!</div>
             </div>
             <button type="button" className="hs-btn" onClick={startTurn} style={bigButton("#F97316")}><Icon name="flame" size={18} /> Start your turn</button>
+            <SoloWordList words={questions.pool} accent={ACCENT} />
           </div>
         )}
 

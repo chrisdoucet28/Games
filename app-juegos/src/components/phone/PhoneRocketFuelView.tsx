@@ -130,6 +130,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
         <div style={{ background: "linear-gradient(160deg,#1E1B4B,#0B0B2E)", border: "4px solid #4338CA", borderRadius: "24px", padding: "26px 18px", textAlign: "center", marginBottom: "18px", boxShadow: "0 0 36px rgba(67,56,202,0.4)" }}>
           <div style={{ color: "#A5B4FC", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", letterSpacing: "0.03em", marginBottom: "12px" }}>Use this word in a sentence</div>
           <div style={{ background: "rgba(0,0,0,0.4)", borderRadius: "18px", border: "3px solid #4338CA55", padding: "20px 12px", color: "#E0E7FF", fontWeight: "900", fontSize: "clamp(28px,10vw,40px)", lineHeight: 1.2, overflowWrap: "anywhere" }}>
+            {myPrompt.topic && <div style={{ color: "#FDE68A", fontSize: "15px", lineHeight: 1.3, marginBottom: "6px" }}>{myPrompt.topic}</div>}
             {myPrompt.question}
           </div>
         </div>

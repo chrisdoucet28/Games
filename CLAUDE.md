@@ -132,6 +132,15 @@ classroom habit: ask the owner.
   `hotPotatoPrompts` before committing — swept all 2,204 existing items (2026-12-07) and this was
   the only one; it fails (non-zero exit) only on a prompt phrased as an instruction to produce a
   phrase that then states that exact phrase (quoted or not), never on a multi-option presentation.
+- **Rocket Fuel / Bounty Board prompts must show the grammar**: the games print the topic name above
+  the word (`TopicTag`), and the word itself is the form to use: `'wrote'`, not `'write'`;
+  `'am meeting'`, not `'meet'`; `'have just finished'`, not `'just'`, when the topic teaches two
+  tenses. A signal word alone (`'already'`) is fine only if the topic name makes the tense clear.
+  Before changing many prompts at once, show the owner an old/new list first.
+- **`hotSeatWords` are words, never grammar labels**: no "gerund as subject" or "so + adjective".
+  Every word needs two hints in `hotSeatClues.ts` and belongs in the yes/no questions of
+  `relayQuestions.ts`. Run `npx tsx scripts/check-hot-seat-clues.ts` and
+  `npx tsx scripts/check-relay-questions.ts` in `app-juegos/`.
 - **Rocket Fuel `use vocabulary in a sentence` content**: Rocket Fuel gives a student ONE
   word/phrase and asks them to build ONE sentence with it — never a pre-built two-line dialogue
   exchange (a `question` with no real word/phrase, just a vague scenario description, and an

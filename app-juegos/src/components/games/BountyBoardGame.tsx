@@ -12,6 +12,7 @@ import { GameTitle, GameSteps, ScreenOrPhones } from "../shared/GameStart";
 import { lightStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
+import { TopicTag } from "../shared/TopicTag";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { playSound } from "../../lib/sounds";
@@ -27,6 +28,7 @@ import {
   type Bounty, type BountyRoundEntry,
 } from "../../lib/liveSession";
 import { phoneNeeds } from "../../lib/phoneCheck";
+import { topicName } from "../../lib/topicName";
 
 const GM = GAME_MODES.find(g => g.id === "bounty")!;
 
@@ -648,6 +650,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
         roundNumber: roundNumberRef.current,
         totalRounds,
         promptText: currentPromptRef.current?.question ?? "",
+        promptTopic: topicName(currentPromptRef.current?.sourceTopic),
         promptNeeds: currentPromptRef.current ? phoneNeeds(currentPromptRef.current) : undefined,
         roundEntries: roundEntriesRef.current,
         bounties: bountiesRef.current,
@@ -927,6 +930,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
         <div style={{ maxWidth: "560px", margin: "0 auto 16px", textAlign: "center" }}>
           <div style={{ fontSize: "11px", fontWeight: "800", color: "#92400E", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "4px" }}>This round's word</div>
           <div style={{ background: "white", border: "2px solid #D97706", borderRadius: "12px", padding: "12px 40px", fontSize: "clamp(20px,3.4vw,30px)", lineHeight: 1.25, fontWeight: "900", color: "#78350F", position: "relative" }}>
+            <TopicTag question={currentPrompt} color="#B45309" />
             {currentPrompt?.question}
             <div style={{ position: "absolute", top: "6px", right: "6px" }}>
               <FlagPromptButton gameId="bounty" questionData={currentPrompt} />

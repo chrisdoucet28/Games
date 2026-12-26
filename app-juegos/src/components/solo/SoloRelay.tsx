@@ -11,6 +11,7 @@ import { Icon } from "../shared/Icon";
 import { RankBadge } from "../shared/RankBadge";
 import { TeamIcon } from "../shared/TeamIcon";
 import { bigButton, SOLO_INK } from "./soloStyles";
+import { SoloWordList } from "./SoloWordList";
 
 // Word Relay for one student: the classroom's "all at once" way to play, where every team has its own secret word at the
 // same time. In class the team answers the questions. Here the answers are prepared (data/relayQuestions.ts), so the
@@ -136,6 +137,7 @@ export function SoloRelay({ questions, level, mascot, onFinish }: SoloGameProps)
               <div style={{ fontSize: 16, lineHeight: 1.5, color: SOFT }}>Everyone has a secret word. Ask yes or no questions to find yours. {WORDS} words, {QUESTIONS_PER_PERSON} questions for each.</div>
             </div>
             <button type="button" onClick={nextWord} style={bigButton("#14B8A6")}>Get my first word</button>
+            <SoloWordList words={pool} accent={ACCENT} />
           </div>
         )}
 

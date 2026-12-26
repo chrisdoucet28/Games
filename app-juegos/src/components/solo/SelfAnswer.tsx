@@ -6,6 +6,7 @@ import { KeepSentence, taskText, worthReading } from "../../lib/studentSentences
 import { checkVocab } from "../../lib/vocabCheck";
 import { canListen, useSpeech } from "../../hooks/useSpeech";
 import { Icon } from "../shared/Icon";
+import { TopicTag } from "../shared/TopicTag";
 import { bigButton, SOLO_INK } from "./soloStyles";
 
 // Takes the place of the question card and the teacher's Correct / Wrong buttons when a student plays a
@@ -65,6 +66,7 @@ export function SelfAnswer({ question, onAnswered, onStop, onDone, quick = false
       <div style={{ display: "inline-block", border: `2px solid ${SOLO_INK}`, borderRadius: 8, padding: "2px 10px", color: "#0369A1", fontWeight: 900, fontSize: 13, marginBottom: 8 }}>{label ?? LABEL[question.type ?? ""] ?? "Question"}</div>
       {task.kind === "type" && task.label && <div style={{ fontWeight: 900, fontSize: 15, color: "#7C2D12", marginBottom: 4 }}>{task.label}</div>}
       {question.type === "open prompt" && question.crewmateTopic && <div style={{ fontWeight: 900, fontSize: 17, marginBottom: 4 }}>{question.crewmateTopic}</div>}
+      <TopicTag question={question} color="#B45309" />
       <div style={{ fontSize: "clamp(17px,2.6vw,22px)", lineHeight: 1.35, fontWeight: 800, marginBottom: 10, overflowWrap: "break-word" }}>{task.prompt}</div>
       {question.type === "finish the sentence" && question.hint && result === null && <div style={{ fontSize: 14, fontStyle: "italic", color: "#4B5563", margin: "-4px 0 10px" }}>{question.hint}</div>}
       {result !== null ? (

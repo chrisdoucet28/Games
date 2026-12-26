@@ -27,6 +27,8 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Clearer words in Rocket Fuel and Bounty Board.** The topic name is now above every word, on the big screen and on phones. 142 unclear prompts now show the grammar ("wrote", not "write").
+- **(Dec 26) A word list before you start.** Hot Seat and Word Relay for one student now show all the words first, by topic. Grammar labels like "gerund as subject" are gone from both games: every word can be described.
 - **(Dec 26) Computer players for a class with one team.** With one team, two computer players (from Robo, Hoot, Dino and Penny) stay
   for the whole lesson and collect points on the scoreboard. Both play in Sentence Auction, Race Track, Rocket Fuel, Bounty Board, Hot
   Seat and Word Relay. One of them plays in Battleship, Vault Heist, King of the Hill, Castle Defense, Hot Potato and Minefield.
