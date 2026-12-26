@@ -146,6 +146,11 @@ classroom habit: ask the owner.
   game is teacher-judged, not auto-graded, so a worked example dialogue there is reference for the
   teacher, not something boxing the student in, and the word/phrase itself is still real and
   singular. See the script's own `ALLOWED_DIALOGUE_TOPICS` list for the current exception set.
+  **The `question` is only the word or short phrase, in single quotes** (`"'both'"`, `"'has broken'"`,
+  `"'as...as'"`): no dash with a context after it, no grammar description ("past simple of 'go'"), no
+  repeats inside a topic. The game promises "a word appears" and gives 10 seconds; the meaning belongs in
+  `hint`. For a grammar topic, use real words from the example answer (`'will be opened'`), not the name of
+  the tense. Run `npx tsx scripts/check-one-word-prompts.ts` (it also checks that the example uses the word).
   A second, subtler failure mode the script does NOT catch (it needs a human/Claude judgment
   call, not a reliable regex): a `question` bundling two independent words/phrases together
   (e.g. `"'wearing' + 'trainers' in present continuous"`, `"'cash' vs 'card'"`) or an `answer`

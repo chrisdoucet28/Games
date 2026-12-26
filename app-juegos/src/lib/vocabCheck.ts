@@ -20,7 +20,7 @@ const GRAMMAR: { card: RegExp; words: RegExp; say: string }[] = [
 const low = (s: string) => s.toLowerCase().replace(/[‘’`´]/g, "'");
 
 // "be known for", "give someone a hand": the small words around the phrase change in a real sentence.
-const core = (phrase: string) => phrase.replace(/^(subject \+ )?(be|is) (?=\S)/i, "").replace(/\b(someone|somebody|something)('s)?\b/gi, " ").trim();
+const core = (phrase: string) => /^(someone|somebody|something)$/i.test(phrase) ? phrase : phrase.replace(/^(subject \+ )?(be|is) (?=\S)/i, "").replace(/\b(someone|somebody|something)('s)?\b/gi, " ").trim();
 
 function usesPhrase(text: string, phrase: string): boolean {
   const wanted = orderWords(core(phrase));

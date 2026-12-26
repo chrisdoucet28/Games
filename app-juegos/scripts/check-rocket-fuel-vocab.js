@@ -30,7 +30,7 @@ const ALLOWED_DIALOGUE_TOPICS = new Set(["so_neither"]);
 
 function main() {
   const src = fs.readFileSync(TOPICS_PATH, "utf8");
-  const lines = src.split("\n");
+  const lines = src.split(/\r?\n/);
 
   let currentTopic = null;
   const flagged = [];
