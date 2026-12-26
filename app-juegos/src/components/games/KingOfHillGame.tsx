@@ -48,7 +48,7 @@ const CPU_ATTACK_PREFERENCE_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 
 // direction as the attack preference above: easy gives more time to think, hard gives less.
 const CONTEST_SECONDS_BY_DIFFICULTY: Record<Difficulty, number> = { easy: 25, medium: 20, hard: 14 };
 // Playing alone. The clock is the student's only real opponent in a duel, so it has to be short enough to lose to.
-const SELF_CONTEST_SECONDS: Record<Difficulty, number> = { easy: 28, medium: 18, hard: 13 };
+const SELF_CONTEST_SECONDS: Record<Difficulty, number> = { easy: 35, medium: 25, hard: 18 };
 const SELF_CPU_CLAIM: Record<Difficulty, number> = { easy: 0.85, medium: 1, hard: 1 };
 const SELF_CPU_ATTACK: Record<Difficulty, number> = { easy: 0.4, medium: 0.7, hard: 0.9 };
 const SELF_CPU_BEST_ZONE_CHANCE = 0.7; // how often it goes for the zone worth the most
