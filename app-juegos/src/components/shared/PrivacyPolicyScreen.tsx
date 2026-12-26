@@ -34,6 +34,7 @@ export function PrivacyPolicyScreen() {
           <li><strong>Class and game data</strong> — class names, school name, class level, team names/colors/mascots, scores, saved in-progress games, and which topics you've selected.</li>
           <li><strong>Account type</strong> — whether you told us you're a teacher or a student.</li>
           <li><strong>Student progress</strong> — if you use a student account, which lessons you've marked finished and the results of your practice quizzes and solo games (the topics practiced, and how many answers were correct). Your level, XP and badges are worked out from this.</li>
+          <li><strong>Sentences you send your teacher</strong> — if you're in a teacher's class and say yes when we ask, the sentences you write or say in solo games, the task they answer, and your teacher's notes on them. We never keep the sound of your voice. You can turn this off in your Account tab.</li>
           <li><strong>Class membership</strong> — if you use a student account to join a teacher's class, the name you type when you ask to join, whether the teacher has approved you, the saved team you pick when you play in class on your phone while logged in, and the days you played. Only your teacher's view of the class shows your typed name (never your email address); your team and class days are not shown to your teacher. Joining a class is always optional.</li>
           <li><strong>Email update preference</strong> — whether you receive our occasional ClassCade update emails. Teacher accounts are signed up to these by default when the account is created, and you can turn them off anytime with the unsubscribe link in any email or in My Profile.</li>
           <li><strong>Feedback</strong> — anything you submit through the in-app Feedback button or a game's flag button.</li>
@@ -69,7 +70,8 @@ export function PrivacyPolicyScreen() {
         </ul>
         <p>
           If you're a student and choose to join a teacher's class, that teacher can see the name you
-          typed to join (and remove you from the class). Nobody else does.
+          typed to join (and remove you from the class), and the sentences from solo games that you
+          chose to send. No other teacher or student does.
         </p>
         <p>We never sell your data, and we never share it with anyone for advertising purposes.</p>
 

@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useContext, useState, useRef, useCallback, useEffect } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon } from "../shared/Icon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -13,6 +13,7 @@ import { lightStart } from "../shared/startColors";
 import { PhoneOrderUpView } from "../phone/PhoneOrderUpView";
 import { checkOrder } from "../../lib/orderCheck";
 import { useSelfFinish } from "../../hooks/useSelfFinish";
+import { KeepSentence, worthReading } from "../../lib/studentSentences";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -809,13 +810,16 @@ export function OrderUpGame({ questions, teams, onUpdateScore, onEnd, forceFinal
   // Playing alone: serve the order when everything on it is in the sentence, or say what is missing.
   const [selfProblem, setSelfProblem] = useState<{ ticketId: number; text: string } | null>(null);
   const selfExample = (t: Pick<Ticket, "items">) => orderQuestion(t, questions).answer || undefined;
+  const keepSentence = useContext(KeepSentence);
   const selfServe = (ticketId: number, sentence: string) => {
     const ticket = tickets.find(t => t.id === ticketId);
     if (!ticket || !selfPlay) return;
     const missing = checkOrder(sentence, ticket.items);
     setSelfProblem(missing ? { ticketId, text: missing } : null);
     if (missing) return;
-    selfPlay.onAnswer(orderQuestion(ticket, questions), true);
+    const order = orderQuestion(ticket, questions);
+    selfPlay.onAnswer(order, true);
+    if (order.sourceTopic && worthReading(sentence)) keepSentence?.({ topic: order.sourceTopic, prompt: String(order.question), sentence: sentence.trim(), spoken: false });
     serveOrder({ ticketId, teamId: teams[0].id });
   };
 

@@ -80,7 +80,7 @@ export function MyClassesSection({ cardStyle, doneIds, invitedCode }: { cardStyl
     <div style={cardStyle}>
       <div style={{ fontWeight: 900, fontSize: "16px", color: INK, marginBottom: "4px" }}>My class</div>
       <div style={{ fontSize: "12.5px", color: "#6B7280", lineHeight: 1.5, marginBottom: "12px" }}>
-        Join your teacher's class to review what you covered and earn XP when you play. It's optional. Your teacher only sees the name you type here.
+        Join your teacher's class to review what you covered and earn XP when you play. It's optional. Your teacher sees the name you type here, and your sentences from solo games only if you say yes.
       </div>
 
       {classes && classes.length > 0 && (

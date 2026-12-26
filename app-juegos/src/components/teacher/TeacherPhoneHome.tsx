@@ -9,6 +9,8 @@ import { Icon, type IconName } from "../shared/Icon";
 import { ClassStudentsPanel } from "../shared/ClassStudentsPanel";
 import { ClassCoverageSummary } from "../shared/ClassCoverageSummary";
 import { ClassSuggestions } from "../shared/ClassSuggestions";
+import { SentenceReview } from "../shared/SentenceReview";
+import { countStudentSentences } from "../../lib/studentSentences";
 import { ProfileScreen } from "../shared/ProfileScreen";
 import { BillingScreen } from "../shared/BillingScreen";
 
@@ -21,7 +23,7 @@ import { BillingScreen } from "../shared/BillingScreen";
 const INK = "#0C1E3D";
 const SKY = "#0369A1";
 
-type View = "home" | "classes" | "profile" | "billing";
+type View = "home" | "classes" | "sentences" | "profile" | "billing";
 
 type Props = {
   email: string | null;          // null = not logged in
@@ -107,6 +109,7 @@ function PhoneClasses({ theme, onBack }: { theme: Theme; onBack: () => void }) {
 export function TeacherPhoneHome({ email, theme, onThemeChange, subscription, onSubscriptionChange, checkoutReturn, onLogin, onLogout, onFullSite }: Props) {
   const [view, setView] = useState<View>("home");
   const [waiting, setWaiting] = useState(0);
+  const [toCheck, setToCheck] = useState(0);
   const loggedIn = email !== null;
 
   useEffect(() => { document.title = "ClassCade for Teachers"; }, []);
@@ -115,6 +118,7 @@ export function TeacherPhoneHome({ email, theme, onThemeChange, subscription, on
   useEffect(() => {
     if (!loggedIn || view !== "home") return;
     let cancelled = false;
+    countStudentSentences().then(n => { if (!cancelled) setToCheck(n); }).catch(() => {});
     (async () => {
       try {
         const classes = await listClasses();
@@ -129,6 +133,14 @@ export function TeacherPhoneHome({ email, theme, onThemeChange, subscription, on
   useEffect(() => { if (checkoutReturn) setView("billing"); }, [checkoutReturn]);
 
   if (view === "classes") return <PhoneClasses theme={theme} onBack={() => setView("home")} />;
+  if (view === "sentences") return (
+    <div style={{ minHeight: "100vh", background: "#F0F9FF", fontFamily: "'Segoe UI',system-ui,sans-serif", color: INK, padding: "14px 14px 48px", boxSizing: "border-box" }}>
+      <div style={{ maxWidth: "560px", margin: "0 auto" }}>
+        <button type="button" onClick={() => { setView("home"); countStudentSentences().then(setToCheck).catch(() => {}); }} style={{ background: "#FFFFFF", color: SKY, border: `2px solid ${SKY}`, borderRadius: "999px", minHeight: "44px", padding: "8px 16px", fontWeight: 800, fontSize: "14px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px", fontFamily: "inherit", marginBottom: "12px" }}><Icon name="back" size={14} /> Back</button>
+        <SentenceReview accent={SKY} />
+      </div>
+    </div>
+  );
   if (view === "profile") return (
     <ProfileScreen onBack={() => setView("home")} theme={theme} onThemeChange={onThemeChange} isPaid={isPaidStatus(subscription.status)} onUpgrade={() => setView("billing")} />
   );
@@ -155,6 +167,7 @@ export function TeacherPhoneHome({ email, theme, onThemeChange, subscription, on
 
       <div style={{ maxWidth: "460px", margin: "-40px auto 0", padding: "0 16px 48px", display: "flex", flexDirection: "column", gap: "14px" }}>
         <Tile icon="school" label="My Classes" hint={loggedIn ? (waiting > 0 ? `${waiting} ${waiting === 1 ? "student is" : "students are"} waiting for approval` : "Students, class code, what you've covered") : "Log in to see your classes"} badge={waiting} onClick={needLogin("classes")} />
+        <Tile icon="chat" label="Student sentences" hint={!loggedIn ? "Log in to read them" : toCheck > 0 ? `${toCheck} to check` : "What students write when they play alone"} badge={toCheck} onClick={needLogin("sentences")} />
         <Tile icon="learn" label="Lessons" hint="Browse and search every lesson, and share a link" href="/learn" />
         <Tile icon="person" label="My Profile" hint="Your name, logo and look" onClick={needLogin("profile")} />
         <Tile icon="gem" label="Plan & billing" hint="See or change your plan" onClick={needLogin("billing")} />

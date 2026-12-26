@@ -27,6 +27,9 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Read your students' sentences.** Students in a class can send their teacher the sentences they write or say in the games
+  they play alone. The teacher taps Good or corrects the sentence (Students page, or on the phone), and the student sees it on
+  their own page. Students choose whether to send them, and scores don't change.
 - **(Dec 26) Three more games students can play alone.** Rocket Fuel, Bounty Board and Spy Among Us, so 15 of the 17 games now
   work alone. In Spy Among Us three computer players talk about a topic, and the student listens and finds the odd one out.
 - **(Dec 26) Tougher computer players in the solo games.** In Race Track, Sentence Auction, Vault Heist, King of the Hill,

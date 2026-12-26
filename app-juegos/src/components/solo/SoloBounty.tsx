@@ -181,7 +181,7 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
             <div style={{ background: "#FFFFFF", border: `4px solid ${SOLO_INK}`, borderRadius: 20, boxShadow: `4px 4px 0 ${SOLO_INK}`, padding: "12px 12px 16px", textAlign: "center", maxWidth: 640, margin: "0 auto 14px" }}>
               <div style={{ fontWeight: 900, fontSize: 14, color: "#B45309", marginBottom: 6 }}>Everyone writes a sentence with this</div>
               <div style={{ fontWeight: 900, fontSize: "clamp(20px,5vw,30px)", lineHeight: 1.25, marginBottom: 12, overflowWrap: "break-word" }}>{task.prompt}</div>
-              <SpeakAnswer key={round} task={{ ...task, typing: true }} onMark={handIn} />
+              <SpeakAnswer key={round} task={{ ...task, typing: true }} question={word} onMark={handIn} />
             </div>
           )}
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>

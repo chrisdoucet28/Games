@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { centeredRow, centeredCard } from "./centeredRow";
 import { ClassStudentsPanel } from "./ClassStudentsPanel";
 import { RoleRestricted } from "./RoleRestricted";
+import { SentenceReview } from "./SentenceReview";
 
 type Props = {
   onBack: () => void;
@@ -67,6 +68,8 @@ export function StudentsScreen({ onBack, onOpenClasses, theme, role }: Props) {
             <button data-help="students-make" onClick={onOpenClasses} style={{ background: `linear-gradient(135deg,${theme.accent[0]},${theme.accent[1]})`, color: "white", border: "none", borderRadius: "14px", padding: "14px 28px", fontSize: "17px", fontWeight: 900, cursor: "pointer", fontFamily: theme.headingFont }}>Make your first class</button>
           </div>
         )}
+
+        {!!classes?.length && <div style={{ marginBottom: "16px" }}><SentenceReview accent={theme.accentSolid} headingFont={theme.headingFont} /></div>}
 
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
           {classes?.map(cls => (

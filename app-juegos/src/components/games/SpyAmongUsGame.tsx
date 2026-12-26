@@ -849,8 +849,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     return all;
   };
   const selfTask = { kind: "open" as const, prompt: "", needs: [], min: 8 };
+  const selfQuestion: QuestionData = { ...round, type: "speaking task", question: (isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt) ?? "", answer: isSpy(selfMe) ? round.talks?.[3] : round.talks?.[0] };
   const selfSpeaks = (ok: boolean, text: string) => {
-    selfPlay?.onAnswer({ ...round, type: "speaking task", question: (isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt) ?? "", answer: isSpy(selfMe) ? round.talks?.[3] : round.talks?.[0] }, ok);
+    selfPlay?.onAnswer(selfQuestion, ok);
     setSelfTalk(text);
     nextSpeaker();
   };
@@ -1496,7 +1497,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               {selfPlay && speakTeam.id === selfMe ? (
                 <div style={{ background: "#FFFFFF", color: "#1A1A2E", border: "3px solid #1A1A2E", borderRadius: 14, padding: 12 }}>
                   <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>Say 2 or 3 sentences about your topic.</div>
-                  <SpeakAnswer key={ri} task={selfTask} onMark={selfSpeaks} />
+                  <SpeakAnswer key={ri} task={selfTask} question={selfQuestion} onMark={selfSpeaks} />
                 </div>
               ) : <button
                 onClick={nextSpeaker}

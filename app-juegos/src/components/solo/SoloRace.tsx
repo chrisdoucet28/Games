@@ -324,7 +324,7 @@ export function SoloRace({ questions, level, mascot, onFinish }: SoloGameProps) 
                       {question.item.choices.map((c, i) => <button key={`${turn}-${c}`} type="button" onClick={() => answer(i === question.item.correctIdx)} style={{ ...bigButton("#E0F2FE"), minHeight: 46, padding: "8px 10px" }}>{c}</button>)}
                     </div>
                   ) : task?.kind === "type" ? <TypeAnswer key={turn} task={task} onMark={ok => answer(ok)} />
-                    : task?.kind === "open" ? <SpeakAnswer key={turn} task={task} onMark={ok => answer(ok)} /> : null}
+                    : task?.kind === "open" ? <SpeakAnswer key={turn} task={task} question={question.item.question} onMark={ok => answer(ok)} /> : null}
                 </div>
               </>
             )}

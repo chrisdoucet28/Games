@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { sendPasswordLink, type StudentLogin } from "../../lib/studentSettings";
+import { saveStudentSettings, sendPasswordLink, type StudentLogin } from "../../lib/studentSettings";
 import { supabase } from "../../lib/supabaseClient";
 
 // The student's own settings: login, password, privacy, log out, and switching to a teacher account.
@@ -11,6 +11,15 @@ export function AccountTab({ login, cardStyle, onSwitchToTeacher, switchError }:
 }) {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [changed, setChanged] = useState<boolean | null>(null);
+  const [shareError, setShareError] = useState(false);
+  const sharing = changed ?? login?.settings.shareSentences ?? false;
+  const share = (on: boolean) => {
+    const before = sharing;
+    setChanged(on);
+    setShareError(false);
+    saveStudentSettings({ shareSentences: on }).catch(() => { setChanged(before); setShareError(true); });
+  };
 
   const changePassword = async () => {
     if (!login) return;
@@ -46,8 +55,14 @@ export function AccountTab({ login, cardStyle, onSwitchToTeacher, switchError }:
       <div style={cardStyle}>
         <h2 style={title}>What your teacher can see</h2>
         <p style={{ margin: 0, fontSize: "14px", lineHeight: 1.55, color: MUTED }}>
-          Only the name you typed when you joined the class. They can't see your email, quiz or solo game scores, XP or badges. If they suggest a topic, they see how many students finished it, but not who.
+          The name you typed when you joined the class, and the sentences you send them. They can't see your email, quiz or solo game scores, XP or badges. If they suggest a topic, they see how many students finished it, but not who.
         </p>
+        <label style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "12px", minHeight: "44px", fontSize: "15px", fontWeight: 800, cursor: "pointer" }}>
+          <input type="checkbox" checked={sharing} disabled={!login} onChange={e => share(e.target.checked)} style={{ width: "24px", height: "24px", flexShrink: 0, accentColor: SKY }} />
+          Send my sentences from solo games to my teacher
+        </label>
+        <p style={{ margin: "4px 0 0", fontSize: "13px", lineHeight: 1.5, color: MUTED }}>Your teacher can send you a better version. If you turn this off, they keep the sentences you already sent.</p>
+        {shareError && <div role="alert" style={{ color: "#991B1B", fontSize: "14px", marginTop: "8px" }}>That wasn't saved. Please try again.</div>}
         <p style={{ margin: "10px 0 0", fontSize: "14px" }}><a href="/privacy" style={{ color: SKY, fontWeight: 800 }}>Privacy Policy, and how to delete your account</a></p>
       </div>
 

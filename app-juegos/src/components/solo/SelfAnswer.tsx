@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { QuestionData } from "../../types";
 import { checkOpen, checkTyped } from "../../lib/answerCheck";
 import { soloTask, type SoloTask } from "../../lib/soloTasks";
+import { KeepSentence, taskText, worthReading } from "../../lib/studentSentences";
 import { checkVocab } from "../../lib/vocabCheck";
 import { canListen, useSpeech } from "../../hooks/useSpeech";
 import { Icon } from "../shared/Icon";
@@ -90,7 +91,7 @@ export function SelfAnswer({ question, onAnswered, onStop, onDone, quick = false
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
           {task.choices.map((c, i) => <button key={c} type="button" onClick={() => mark(i === task.correctIdx)} style={{ ...bigButton("#E0F2FE"), minHeight: 48, padding: "8px 10px" }}>{c}</button>)}
         </div>
-      ) : task.kind === "type" ? <TypeAnswer task={task} onMark={mark} /> : <SpeakAnswer task={task} onMark={submit} />}
+      ) : task.kind === "type" ? <TypeAnswer task={task} onMark={mark} /> : <SpeakAnswer task={task} question={question} onMark={submit} />}
     </div>
   );
 }
@@ -150,7 +151,9 @@ export function TypeAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "
 // Remembered while the student plays, so someone on a bus doesn't choose typing every time.
 let prefersTyping = false;
 
-export function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "open" }>; onMark: (correct: boolean, text: string) => void }) {
+// `question` goes with the sentence to the student's teacher, if they send it (see SendToTeacher).
+export function SpeakAnswer({ task, question, onMark }: { task: Extract<SoloTask, { kind: "open" }>; question: QuestionData; onMark: (correct: boolean, text: string) => void }) {
+  const keep = useContext(KeepSentence);
   const [typing, setTyping] = useState(() => !!task.typing || prefersTyping || !canListen());
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
@@ -164,7 +167,9 @@ export function SpeakAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: 
   const choose = (t: boolean) => { if (!task.typing) prefersTyping = t; setTyping(t); setMessage(""); };
   const check = () => {
     const missing = (task.vocab && checkVocab(text, task.vocab)) ?? checkOpen(text, task);
-    if (missing) setMessage(missing); else onMark(true, text.trim());
+    if (missing) { setMessage(missing); return; }
+    if (!task.compare && question.sourceTopic && worthReading(text)) keep?.({ topic: question.sourceTopic, prompt: taskText(question), sentence: text.trim(), spoken: !showTyping });
+    onMark(true, text.trim());
   };
   const speak = (more: boolean) => { before.current = more ? text : ""; if (!more) setText(""); setMessage(""); start(); };
   return (

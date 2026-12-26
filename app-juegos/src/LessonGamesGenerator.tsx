@@ -25,6 +25,7 @@ import { ScoreBoard } from "./components/shared/ScoreBoard";
 import { Confetti } from "./components/shared/Confetti";
 import { ClassesScreen } from "./components/shared/ClassesScreen";
 import { StudentsScreen } from "./components/shared/StudentsScreen";
+import { SentenceCount } from "./components/shared/SentenceReview";
 import { ProfileScreen } from "./components/shared/ProfileScreen";
 import { LearnScreen } from "./components/shared/LearnScreen";
 import { LESSON_TOPICS } from "./data/learnTopics";
@@ -1894,7 +1895,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         <div style={{ display: "inline-flex", alignItems: "center", gap: "2px", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "999px", padding: "6px", flexWrap: "wrap", justifyContent: "center" }}>
           <button data-help="home-classes" onClick={() => goToAccountScreen("classes")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="books" size={14} /> My Classes</button>
           {!STUDENT_ACCOUNTS_PAUSED && (
-            <button data-help="home-students" onClick={() => goToAccountScreen("students")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="people" size={14} /> Students</button>
+            <button data-help="home-students" onClick={() => goToAccountScreen("students")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="people" size={14} /> Students <SentenceCount loggedIn={!isAnonymous && role !== "student"} /></button>
           )}
           <button data-help="home-learn" onClick={() => { setLearnFilter(null); setLearnReturnTo("welcome"); setScreen("learn"); }} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="learn" size={14} /> Learn</button>
           <button onClick={() => goToAccountScreen("leaderboard")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.75)", borderRadius: "999px", padding: "10px 18px", fontSize: "14px", fontWeight: "700", cursor: "pointer", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}><Icon name="trophy" size={14} /> Leaderboard</button>

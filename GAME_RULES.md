@@ -64,6 +64,11 @@ Separate, shorter versions for one student. Students type or say the answer, as 
 - Not made for one student yet: Hot Seat and Word Relay.
 - Everything below is about the classroom versions.
 
+**Sentences for the teacher.** A student in a class can send the sentences they made in a solo game to their teacher (at most 12 a game,
+three words or more, not skipped ones). The result page asks once; after a yes they go by themselves, and the Account tab turns it on or off.
+The teacher taps Good or corrects them on the Students page or the phone's Student sentences. The student reads the answer on their home page.
+It never changes a score. Used by every solo game with a free sentence, not by typed answers with one right answer.
+
 ## Summary
 
 | Game | Students do | Question type | Phones | How it ends |

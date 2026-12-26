@@ -19,6 +19,8 @@ import { SoloPicker } from "../solo/SoloPicker";
 import { soloUrl } from "../../lib/soloGames";
 import { CoveredForYouCard, type CoveredClass } from "./CoveredForYouCard";
 import { SuggestedForYouCard } from "./SuggestedForYouCard";
+import { MySentencesCard, NewNotesCard } from "./SentenceNotes";
+import { getMySentences, markSentencesSeen, type MySentence } from "../../lib/studentSentences";
 import { getMyClasses, getClassCoverage, getClassSuggestions } from "../../lib/classMembership";
 
 // What a logged-in student sees instead of the teacher app: who they are (mascot, name), their level,
@@ -106,6 +108,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   const [coveredClasses, setCoveredClasses] = useState<CoveredClass[]>([]);
   const [suggestedClasses, setSuggestedClasses] = useState<CoveredClass[]>([]);
   const [stats, setStats] = useState<StudentStats | null>(null);
+  const [sentences, setSentences] = useState<MySentence[]>([]);
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const [switchError, setSwitchError] = useState("");
@@ -146,6 +149,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
       return;
     }
     getWardrobe().then(setWardrobe).catch(() => {});
+    getMySentences().then(setSentences).catch(() => {});
     document.title = "My Progress | ClassCade";
     getMyClasses()
       .then(async mine => {
@@ -253,6 +257,11 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
   const saveSetting = (s: StudentSettings) => { saveStudentSettings(s).catch(() => setError("Saved on this device only. Check your connection and pick it again.")); };
   const pickGoal = (n: number) => { setGoal(n); if (!isPreview) { remember(GOAL_KEY, String(n)); saveSetting({ weeklyGoal: n }); } };
   const pickLevel = (lv: string) => { setStudentLevel(lv); if (!isPreview) { remember(LEVEL_KEY, lv); saveSetting({ studyLevel: lv }); } };
+
+  const readNotes = (ids: string[]) => {
+    setSentences(all => all.map(s => (ids.includes(s.id) ? { ...s, seen: true } : s)));
+    markSentencesSeen(ids).catch(() => {}); // the notes simply come back on the next visit
+  };
 
   const saveName = async () => {
     setNameError("");
@@ -378,6 +387,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
         </nav>
 
         {tab === "home" && <>
+        <NewNotesCard sentences={sentences} cardStyle={card} onRead={readNotes} />
         <CoveredForYouCard classes={coveredClasses} doneIds={doneIds} cardStyle={card} onSeeAll={isPreview ? undefined : () => openTab("class")} />
         <SuggestedForYouCard classes={suggestedClasses} doneIds={doneIds} cardStyle={card} />
 
@@ -490,7 +500,7 @@ export function StudentHome({ onSwitchToTeacher, preview }: { onSwitchToTeacher:
 
         {tab === "class" && (isPreview
           ? <div style={{ ...card, fontSize: "14px", lineHeight: 1.5, color: MUTED }}>Here students type your class code, see the team they play on, and see every topic the class has covered.</div>
-          : <MyClassesSection cardStyle={card} doneIds={doneIds} invitedCode={invitedCode} />)}
+          : <><MyClassesSection cardStyle={card} doneIds={doneIds} invitedCode={invitedCode} /><MySentencesCard sentences={sentences} cardStyle={card} /></>)}
 
         {tab === "progress" && <ProgressTab stats={stats ?? EMPTY_STATS} doneIds={doneIds} history={history} cardStyle={card} />}
 

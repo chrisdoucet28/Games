@@ -8,6 +8,7 @@ import { getSoloQuestions, MAX_SOLO_TOPICS, saveBest, soloGame, soloUrl, type So
 import { setMusicGame, startGameMusic, stopMusic } from "../../lib/music";
 import { playSound } from "../../lib/sounds";
 import { soloTask } from "../../lib/soloTasks";
+import { KeepSentence, type OwnSentence } from "../../lib/studentSentences";
 import { getWardrobe } from "../../lib/studentWardrobe";
 import type { PracticeItem } from "../../lib/practiceContent";
 import { BackBar } from "../shared/BackBar";
@@ -16,6 +17,7 @@ import { GameChoice, GameTitle } from "../shared/GameStart";
 import { Icon } from "../shared/Icon";
 import { MissedList, RewardBox } from "../shared/RoundSummary";
 import { darkStart } from "../shared/startColors";
+import { SendToTeacher } from "./SendToTeacher";
 import { SoloAuction } from "./SoloAuction";
 import { SoloBounty } from "./SoloBounty";
 import { SoloClassroom } from "./SoloClassroom";
@@ -64,6 +66,12 @@ export function SoloScreen() {
   const isStudentRef = useRef(isStudent);
   useEffect(() => { isStudentRef.current = isStudent; }, [isStudent]);
   const game = soloGame(gameId);
+  // The student's own sentences in this game, for their teacher.
+  const [sentences, setSentences] = useState<OwnSentence[]>([]);
+  const keepSentence = useCallback((s: Omit<OwnSentence, "id" | "game">) => {
+    if (!gameId) return;
+    setSentences(all => (all.some(x => x.sentence.toLowerCase() === s.sentence.toLowerCase()) ? all : [...all, { ...s, id: crypto.randomUUID(), game: gameId }]));
+  }, [gameId]);
 
   useEffect(() => { document.title = PLAY_TITLE; setMetaDescription(PLAY_DESCRIPTION); }, []);
   useEffect(() => {
@@ -97,7 +105,7 @@ export function SoloScreen() {
     window.history.replaceState(null, "", soloUrl(g, t));
     toStartPage();
   };
-  const start = () => { if (gameId) startGameMusic(gameId); reset(); setOutcome(null); setRound(r => r + 1); setPhase("play"); window.scrollTo(0, 0); };
+  const start = () => { if (gameId) startGameMusic(gameId); reset(); setOutcome(null); setSentences([]); setRound(r => r + 1); setPhase("play"); window.scrollTo(0, 0); };
 
   const finish = useCallback((o: SoloOutcome) => {
     if (!gameId) return;
@@ -169,6 +177,7 @@ export function SoloScreen() {
             {reward && <RewardBox reward={reward} onRetry={retry} />}
             {reward && firstTries(outcome.answers).length < outcome.answers.length && <p style={{ margin: "-10px 0 18px", fontSize: "13px", color: "#4B5563" }}>Each question earns XP once per game, on your first try.</p>}
             {!loggedIn && <p style={{ fontSize: "14px", color: "#374151", margin: "0 0 18px", lineHeight: 1.5 }}>Want to earn XP and coins for playing? <a href="/students" style={{ color: SKY, fontWeight: 800 }}>Log in as a student</a></p>}
+            {isStudent && <SendToTeacher sentences={sentences} />}
             <MissedList items={missed} />
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
               <button type="button" onClick={toStartPage} style={bigButton("#F59E0B")}><Icon name="refresh" size={16} /> Play again</button>
@@ -187,7 +196,11 @@ export function SoloScreen() {
     <div style={{ ...page, background: game.bg, color: "#FFFFFF" }}>
       {topBar(phase === "play" ? "Leave game" : "Other games", phase === "play" ? toStartPage : backToPick)}
       <div style={{ maxWidth: phase === "play" && gameId !== "whack" ? "860px" : "620px", margin: "0 auto", padding: phase !== "play" ? "14px 14px 40px" : Own ? "12px 8px 40px" : "0 0 40px" }}>
-        {phase === "play" && questions ? Own ? <Own key={round} questions={questions} {...props} /> : <SoloClassroom key={round} gameId={gameId} questions={questions} {...props} /> : (
+        {phase === "play" && questions ? (
+          <KeepSentence.Provider value={keepSentence}>
+            {Own ? <Own key={round} questions={questions} {...props} /> : <SoloClassroom key={round} gameId={gameId} questions={questions} {...props} />}
+          </KeepSentence.Provider>
+        ) : (
           <div style={{ textAlign: "center" }}>
             <GameTitle icon={game.icon} name={game.name} colors={colors} />
             {/* One line per step, so the Start button fits on a phone screen. */}

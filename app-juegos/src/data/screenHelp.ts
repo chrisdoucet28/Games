@@ -48,6 +48,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
     title: "Students",
     items: [
       { name: "How it works", body: "Student accounts are free and optional. Students never need one to play in class.", target: "students-steps" },
+      { name: "Student sentences", body: "Students can send you the sentences they make when they play alone. Tap Good or Correct it. It's optional.", target: "students-sentences", where: "Make a class first to see this." },
       { name: "Your class", body: "Tap here to get the class code and invite link, and to see who has joined. You approve each student.", target: "students-class", where: "Make a class first to see this." },
     ],
   },
