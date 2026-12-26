@@ -10,6 +10,7 @@ import { GameTitle, GameSteps, GameChoice } from "../shared/GameStart";
 import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { FlagPromptButton } from "../shared/FlagPromptButton";
+import { EmberField, HotSeatClock, HotSeatStyles, LavaGlow } from "../shared/HotSeatPieces";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
 import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { CustomWordsPanel } from "../shared/CustomWordsPanel";
@@ -65,43 +66,6 @@ function describerDevicesFor(
   if (teamStructure === "solo") return allDevices.filter(d => d !== guesserDeviceId);
   const own = (connectedByTeam[activeTeamKey] ?? []).filter(d => d !== guesserDeviceId);
   return own.length > 0 ? own : allDevices.filter(d => d !== guesserDeviceId);
-}
-
-const EMBERS = Array.from({ length: 16 }, (_, i) => ({
-  left: (i * 41) % 100,
-  size: 4 + (i % 4) * 3,
-  dur: 3 + (i % 5),
-  delay: (i % 8) * 0.4,
-}));
-
-const STYLE_TAG = (
-  <style>{`
-    @keyframes hsEmberRise{0%{transform:translateY(0) scale(1);opacity:0}15%{opacity:0.9}100%{transform:translateY(-280px) scale(0.4);opacity:0}}
-    @keyframes hsLavaGlow{0%,100%{opacity:0.5}50%{opacity:0.85}}
-    @keyframes hsPulseDanger{0%,100%{box-shadow:0 0 0px rgba(239,68,68,0)}50%{box-shadow:0 0 24px rgba(239,68,68,0.85)}}
-    .hs-btn:hover:not(:disabled){filter:brightness(1.12)}
-    .hs-btn:active:not(:disabled){transform:translate(4px,4px) !important;box-shadow:0 0 0 #1A1A2E !important}
-  `}</style>
-);
-
-function EmberField() {
-  return (
-    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
-      {EMBERS.map((e, i) => (
-        <div key={i} style={{
-          position: "absolute", left: `${e.left}%`, bottom: "-10px", width: `${e.size}px`, height: `${e.size}px`,
-          borderRadius: "50%", background: "radial-gradient(circle,#FDE68A,#F97316 60%,transparent 100%)",
-          animation: `hsEmberRise ${e.dur}s ease-in infinite ${e.delay}s`,
-        }} />
-      ))}
-    </div>
-  );
-}
-
-function LavaGlow() {
-  return (
-    <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "150px", pointerEvents: "none", background: "radial-gradient(ellipse at 50% 100%,rgba(249,115,22,0.55),transparent 70%)", animation: "hsLavaGlow 3.2s ease-in-out infinite" }} />
-  );
 }
 
 // What "Save & Exit" snapshots and "Resume" restores — the round/team turn cursor and each team's
@@ -511,7 +475,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       <div style={{ ...arenaStyle, textAlign: "center", padding: "24px" }}>
         <EmberField />
         <LavaGlow />
-        {STYLE_TAG}
+        <HotSeatStyles />
         <div style={{ position: "relative", zIndex: 1 }}>
           <div style={{ fontWeight: "900", fontSize: "20px", color: "white", marginBottom: "10px" }}>Hot Seat needs words to play.</div>
           <button onClick={onEnd} className="hs-btn" style={{ background: "#F97316", color: "white", border: "3px solid #1A1A2E", borderRadius: "14px", padding: "12px 28px", fontWeight: "900", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E" }}>End Game</button>
@@ -544,7 +508,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         <EmberField />
         <LavaGlow />
-        {STYLE_TAG}
+        <HotSeatStyles />
         <div style={{ position: "relative", zIndex: 1 }}>
           <GameTitle icon="volcano" name="Hot Seat" colors={START_COLORS} />
           <GameSteps
@@ -633,7 +597,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         <EmberField />
         <LavaGlow />
-        {STYLE_TAG}
+        <HotSeatStyles />
         <div style={{ position: "relative", zIndex: 1 }}>
           <div style={{ background: "#7C2D12", border: "4px solid #1A1A2E", boxShadow: "6px 6px 0 #1A1A2E", borderRadius: "20px", padding: "28px 24px", marginBottom: "16px", color: "white" }}>
             <div style={{ fontWeight: "900", fontSize: "clamp(22px,4vw,32px)", marginBottom: "8px", color: "#FDBA74" }}>Hot Seat</div>
@@ -676,7 +640,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
       <div style={{ ...arenaStyle, textAlign: "center" }}>
         <EmberField />
         <LavaGlow />
-        {STYLE_TAG}
+        <HotSeatStyles />
         <div style={{ position: "relative", zIndex: 1 }}>
           <div style={{ marginBottom: "6px" }}><Icon name="volcano" size={44} color="#FDBA74" /></div>
           <div style={{ fontWeight: "900", fontSize: "22px", color: "#FDBA74", marginBottom: "16px" }}>{headline}</div>
@@ -696,13 +660,11 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
     );
   }
 
-  const timeCritical = phase === "play" && timeLeft <= 10;
-
   return (
     <div style={arenaStyle}>
       <EmberField />
       <LavaGlow />
-      {STYLE_TAG}
+      <HotSeatStyles />
       {/* Suppressed for a Class Check-In sitting — the class-level badge (LessonGamesGenerator.tsx's
           renderClassCheckInBadge) is the only floating reconnect button shown then, and it's the
           only one pointing at the right (class, not per-game) join URL. */}
@@ -720,13 +682,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore, onEnd, forceFinal
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "16px", background: "rgba(0,0,0,0.3)", border: "2px solid #F9731655", borderRadius: "14px", padding: "12px 16px" }}>
-          <div style={{ position: "relative", width: "78px", height: "78px", flexShrink: 0, borderRadius: "50%", animation: timeCritical ? "hsPulseDanger 0.8s ease-in-out infinite" : "none" }}>
-            <svg width="78" height="78" style={{ transform: "rotate(-90deg)" }}>
-              <circle cx="39" cy="39" r="32" fill="none" stroke="#1C0701" strokeWidth="7" />
-              <circle cx="39" cy="39" r="32" fill="none" stroke={timerColor} strokeWidth="7" strokeDasharray={`${2 * Math.PI * 32}`} strokeDashoffset={`${2 * Math.PI * 32 * (1 - timerPct / 100)}`} strokeLinecap="round" style={{ transition: "stroke-dashoffset 1s linear, stroke 0.3s" }} />
-            </svg>
-            <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "900", fontSize: "20px", color: timerColor }}>{timeLeft}</div>
-          </div>
+          <HotSeatClock timeLeft={timeLeft} total={TURN_SECONDS} />
           <div style={{ flex: 1 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginBottom: "8px" }}>
               <div style={{ fontWeight: "900", color: "white", fontSize: "16px" }}><TeamIcon team={currentTeam} /> {currentTeam.name}</div>

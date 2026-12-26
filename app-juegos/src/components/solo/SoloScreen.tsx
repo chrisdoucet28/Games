@@ -22,6 +22,7 @@ import { SoloAuction } from "./SoloAuction";
 import { SoloBounty } from "./SoloBounty";
 import { SoloClassroom } from "./SoloClassroom";
 import { SoloPicker } from "./SoloPicker";
+import { SoloHotSeat } from "./SoloHotSeat";
 import { SoloRace } from "./SoloRace";
 import { SoloWhack } from "./SoloWhack";
 import { SoundButtons } from "./SoundButtons";
@@ -31,7 +32,7 @@ import { bigButton } from "./soloStyles";
 // same XP as for a quiz, because a finished game is saved as a practice round.
 const INK = "#0C1E3D";
 const SKY = "#0369A1";
-const OWN: Partial<Record<SoloGameId, React.ComponentType<SoloGameProps>>> = { whack: SoloWhack, auction: SoloAuction, racetrack: SoloRace, bounty: SoloBounty };
+const OWN: Partial<Record<SoloGameId, React.ComponentType<SoloGameProps>>> = { whack: SoloWhack, auction: SoloAuction, racetrack: SoloRace, bounty: SoloBounty, hotseat: SoloHotSeat };
 const MASCOT_KEY = "classcade.studentMascot";
 // The practice_rounds table takes at most 50 questions per round.
 const MAX_SAVED = 50;
@@ -114,7 +115,7 @@ export function SoloScreen() {
     setPhase("done");
     window.scrollTo(0, 0);
     // The classroom games play this themselves.
-    if (OWN[gameId]) playSound("roundComplete");
+    if (OWN[gameId] && gameId !== "hotseat") playSound("roundComplete");
     const saved = firstTries(o.answers).slice(0, MAX_SAVED);
     if (isStudentRef.current && saved.length > 0) {
       void report({

@@ -27,6 +27,8 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Hot Seat for one player.** The student reads a hint, types the word and tries to beat two computer players in 3 rounds of
+  90 seconds. Extra hints cost points. 16 of the 17 games now work alone, with hints for almost 2,000 words.
 - **(Dec 26) Phones check the word before sending.** In Rocket Fuel, Bounty Board and Order Up, a student's phone now says when the
   word is missing or the sentence is very short, so the teacher gets fewer unfinished sentences. Students can still send it. In
   Bounty Board and Sentence Auction, a phone won't send a correction that hasn't changed. The teacher still marks the grammar.

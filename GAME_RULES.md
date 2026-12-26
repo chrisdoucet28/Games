@@ -61,7 +61,11 @@ Separate, shorter versions for one student. Students type or say the answer, as 
   - **Spy Among Us:** 4 rounds with three computer players. They "say" prepared sentences (`data/spyTalks.ts`), and the student can listen
     to them. The student is the spy once, never in round 1. A talk needs at least 8 words. On Hard the sentences are not shown
     again at the vote. It cannot tell if the student's own sentences are really about the topic.
-- Not made for one student yet: Hot Seat and Word Relay.
+  - **Hot Seat** (its own screen, same look): the student is always in the hot seat, 3 rounds of 90 seconds. Prepared hints
+    (`data/hotSeatClues.ts`) take the place of teammates, and the student types the word. One hint: 15 points, two: 10, three: 5. The gaps show
+    how many letters. Skipping is free. The computer players get as many words as the student got through (at least 4), so typing speed
+    doesn't decide who wins. Grammar labels ("gerund as subject") are left out, so eight grammar topics have too few words on their own.
+- Not made for one student yet: Word Relay.
 - Everything below is about the classroom versions.
 
 **Sentences for the teacher.** A student in a class can send the sentences they made in a solo game to their teacher (at most 12 a game,

@@ -5,7 +5,7 @@ import type { IconName } from "../components/shared/Icon";
 
 // Solo games: the classroom games, played by one student alone at /play. Nobody is there to judge an
 // answer: lib/soloTasks.ts picks what the computer can check, and lib/answerCheck.ts checks it.
-// Word Whack, Sentence Auction and Race Track have their own solo component; the others run the real
+// Word Whack, Sentence Auction, Race Track, Bounty Board and Hot Seat have their own solo component; the others run the real
 // classroom component through components/solo/SoloClassroom.tsx.
 export type SoloGameId = "whack" | "auction" | "racetrack" | SoloPoolGame;
 export type SoloLevel = "easy" | "medium" | "hard";
@@ -200,6 +200,17 @@ export const SOLO_GAMES: {
     levelQuestion: "How good are the computer players?",
     levels: [{ id: "easy", title: "Easy", body: "They often vote wrong." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "Sharp, and you hear each talk only once." }],
   },
+  {
+    id: "hotseat", name: "Hot Seat", icon: "volcano", blurb: "Read the hint, guess the word. Beat the clock!", minutes: "6 min",
+    accent: "#FDBA74", muted: "#FED7AA", bg: "radial-gradient(ellipse at 50% 105%,#9A3412 0%,#431407 45%,#0A0300 100%)",
+    steps: [
+      { title: "Read", body: "You're in the hot seat! A hint describes a secret word." },
+      { title: "Guess", body: "Type the word for 15 points. Every extra hint costs 5." },
+      { title: "Go fast", body: "3 rounds of 90 seconds. You can skip a word." },
+    ],
+    levelQuestion: "How good are the computer players?",
+    levels: [{ id: "easy", title: "Easy", body: "They miss a lot." }, { id: "medium", title: "Medium", body: "In between." }, { id: "hard", title: "Hard", body: "They know most words." }],
+  },
 ];
 
 export const soloGame = (id: string | null) => SOLO_GAMES.find(g => g.id === id) ?? null;
@@ -221,7 +232,7 @@ function isBuildable(item: PracticeItem): item is FixItem {
 export async function getSoloQuestions(game: SoloGameId, topicIds: string[]): Promise<SoloQuestions> {
   if (!OWN_COMPONENT.includes(game)) {
     const pool = await getSoloPool(game as SoloPoolGame, topicIds);
-    return { mcq: [], sentences: [], fixes: [], blanks: [], speaking: [], pool, enough: pool.length >= (game === "spy" ? 3 : MIN_POOL) };
+    return { mcq: [], sentences: [], fixes: [], blanks: [], speaking: [], pool, enough: pool.length >= (game === "spy" ? 3 : game === "hotseat" ? 10 : MIN_POOL) };
   }
   const asItems = (types: string[]) => (game !== "racetrack" ? Promise.resolve([]) : poolOf(topicIds, types).then(qs => qs.map((q): FixItem => ({ kind: "reveal", sourceTopic: q.sourceTopic ?? "", question: q }))));
   const [all, blanks, speaking] = await Promise.all([getPracticeQuestions(topicIds), asItems(["fill in the blank"]), asItems(["speaking task"])]);

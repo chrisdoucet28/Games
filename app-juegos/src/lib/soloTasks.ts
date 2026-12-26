@@ -173,7 +173,7 @@ export function soloTask(q: QuestionData): SoloTask | null {
   }
 }
 
-export type SoloPoolGame = "battleship" | "vault" | "castle" | "hill" | "hotpotato" | "minefield" | "zombie" | "cards" | "orderup" | "rocket" | "bounty" | "spy";
+export type SoloPoolGame = "battleship" | "vault" | "castle" | "hill" | "hotpotato" | "minefield" | "zombie" | "cards" | "orderup" | "rocket" | "bounty" | "spy" | "hotseat";
 
 type Grid = { colLabels: string[]; rowLabels: string[] };
 type Entry = {
@@ -193,7 +193,7 @@ const mix = <T,>(buckets: T[][]): T[] => {
   return out;
 };
 
-const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup" | "bounty" | "spy">, string[]> = {
+const TYPES: Record<Exclude<SoloPoolGame, "minefield" | "orderup" | "bounty" | "spy" | "hotseat">, string[]> = {
   battleship: ["correct grammar mistakes"],
   vault: ["rewrite sentences"],
   castle: ["choose correct grammar", "correct grammar mistakes", "fill in the blank", "speaking task"],
@@ -222,6 +222,17 @@ export async function getSoloPool(game: SoloPoolGame, topicIds: string[]): Promi
     return mix(topicIds.map(id => (library[id]?.spyRounds ?? []).flatMap(r => {
       const talks = SPY_TALKS[id]?.[r.crewmateTopic ?? ""];
       return talks ? [{ ...r, talks, type: "speaking task", question: r.crewmatePrompt, spySourceTopic: id, sourceTopic: id }] : [];
+    })));
+  }
+  // The topics' words that have hints. Grammar labels ("gerund as subject") have none: nobody could guess them.
+  if (game === "hotseat") {
+    const { HOT_SEAT_CLUES } = await import("../data/hotSeatClues");
+    const seen = new Set<string>();
+    return mix(topicIds.map(id => (library[id]?.hotSeatWords ?? []).flatMap(({ word }): QuestionData[] => {
+      const key = word.toLowerCase(), clues = HOT_SEAT_CLUES[key];
+      if (!clues || seen.has(key)) return [];
+      seen.add(key);
+      return [{ type: "hot seat", word, question: clues[0], hint: clues[1], answer: word, sourceTopic: id }];
     })));
   }
   // The words, and the wrong sentences the computer players write.

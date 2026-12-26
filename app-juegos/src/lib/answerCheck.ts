@@ -55,6 +55,8 @@ function wordsApart(a: string[], b: string[]): number {
   return row[b.length];
 }
 
+export const lettersApart = (a: string, b: string) => wordsApart([...a], [...b]);
+
 export type Verdict = "right" | "near" | "wrong";
 
 // `mistake` is the sentence the student had to correct.
