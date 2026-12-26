@@ -137,6 +137,9 @@ classroom habit: ask the owner.
   `'am meeting'`, not `'meet'`; `'have just finished'`, not `'just'`, when the topic teaches two
   tenses. A signal word alone (`'already'`) is fine only if the topic name makes the tense clear.
   Before changing many prompts at once, show the owner an old/new list first.
+- **Mistake rules (`lib/grammarCheck.ts`)**: solo Bounty Board checks free sentences with fixed rules, no AI. A right sentence called
+  wrong is worse than a missed mistake, so a rule stays quiet when unsure. After changing a rule or adding a topic, run
+  `npx tsx scripts/check-grammar-rules.ts` in `app-juegos/`. No regex lookbehind there: older iPhones can't load it.
 - **`hotSeatWords` are words, never grammar labels**: no "gerund as subject" or "so + adjective".
   Every word needs two hints in `hotSeatClues.ts` and belongs in the yes/no questions of
   `relayQuestions.ts`. Run `npx tsx scripts/check-hot-seat-clues.ts` and

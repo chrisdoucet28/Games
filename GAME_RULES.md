@@ -69,7 +69,9 @@ Separate, shorter versions for one student. Students type or say the answer, as 
     60 a turn (in class, judging uses them up). The game checks that the word is there and that the student said enough. The
     computer rocket follows the student's pace, so speaking and typing are equally fair. Fuel stays secret until the launch.
   - **Bounty Board** (its own screen, same look): write a sentence with the word, then fix the wrong sentences on the WANTED posters
-    before the computer players do. Same points as in class.
+    before the computer players do. Same points as in class. Fixed rules for typical learner mistakes (`lib/grammarCheck.ts`, no AI) check
+    the student's own sentence. A mistake makes it a poster for 40: the computer players try first, and a wrong fix sends it back to the
+    student for more points. After three wrong fixes the answer is shown. The rules miss many mistakes, and then the sentence counts as right.
   - **Spy Among Us:** 4 rounds with three computer players. They "say" prepared sentences (`data/spyTalks.ts`), and the student can listen
     to them. The student is the spy once, never in round 1. A talk needs at least 8 words. On Hard the sentences are not shown
     again at the vote. It cannot tell if the student's own sentences are really about the topic.

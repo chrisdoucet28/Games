@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
 import { setMusicContext, setMusicGame } from "../../lib/music";
+import { plainWords } from "../../lib/answerCheck";
+import { findMistakes } from "../../lib/grammarCheck";
 import { pickRivals, shuffled, type SoloAnswer, type SoloGameProps, type SoloLevel } from "../../lib/soloGames";
 import { playSound } from "../../lib/sounds";
+import { checkVocab } from "../../lib/vocabCheck";
 import { soloTask, type SoloTask } from "../../lib/soloTasks";
 import type { QuestionData, Team } from "../../types";
 import { BoardHeader, BountyCard, BountyStyles, CpuRoundEntryCard } from "../shared/BountyPieces";
@@ -17,8 +20,10 @@ import { bigButton, SOLO_INK } from "./soloStyles";
 // writes a sentence with the same word, a wrong sentence becomes a WANTED poster, and anyone except its
 // writer can fix it for the bounty. Here two computer players write too. Their wrong sentences are the
 // topic's own "correct grammar mistakes", so the computer knows the right answer and can check the fix.
-// Two differences: a computer can't judge the student's own sentence, only that it uses the word, so that
-// one never becomes a poster; and a claimed bounty has a time limit, because nobody is there to say "hurry up".
+// The student's own sentence is checked with fixed rules (lib/grammarCheck). If they find a mistake it becomes a
+// poster too: the computer players try first, and a wrong try goes back to the student. The rules only know
+// typical mistakes, so a sentence they accept can still be wrong. One difference: a claimed bounty has a time
+// limit, because nobody is there to say "hurry up".
 const ROUNDS = 8;
 const VALUE = 20;
 const MAX_MISSES = 4; // after three wrong fixes the answer is shown
@@ -33,12 +38,15 @@ const RIVALS: Record<SoloLevel, { wrong: [number, number]; fixes: [number, numbe
 
 type FixTask = Extract<SoloTask, { kind: "type" }>;
 type Wrong = { question: QuestionData; task: FixTask };
+// The student's own sentence with a mistake: what it should be, and why.
+type Own = { text: string; right: string; why: string };
 // What a computer player wrote: a wrong sentence, or nothing wrong.
 type Entry = { player: 1 | 2; wrong: Wrong | null };
-type Closed = { by: number | null };
+type Closed = { by: number | null; text: string };
 
 const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
 const tag: React.CSSProperties = { fontSize: 13, fontWeight: 800, marginBottom: 2 };
+const same = (a: string, b: string) => plainWords(a).join(" ") === plainWords(b).join(" ");
 const line = (bg: string, border: string, color: string): React.CSSProperties => ({ background: bg, border: `1px solid ${border}`, borderRadius: 8, padding: "7px 9px", fontSize: 16, fontWeight: 800, color, overflowWrap: "break-word" });
 
 export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps) {
@@ -47,7 +55,7 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
   const mistakes = useRef<Wrong[] | null>(null);
   const [round, setRound] = useState(0);
   const [scores, setScores] = useState([0, 0, 0]);
-  const [mine, setMine] = useState<{ text: string } | null>(null);
+  const [mine, setMine] = useState<{ text: string; wrong: Own | null } | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [shown, setShown] = useState(0); // how many computer players have handed in
   const [closed, setClosed] = useState<Record<number, Closed>>({});
@@ -81,9 +89,12 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
   };
 
   const handIn = (ok: boolean, text: string) => {
-    log(word, ok);
-    setMine({ text: ok ? text : "" });
-    if (ok) { pay(0, VALUE); playSound("bounty"); say(`You got it! +${VALUE} pts`, true); }
+    const check = ok ? findMistakes(text) : null;
+    const own = check?.mistakes.length ? { text, right: check.text, why: [...new Set(check.mistakes.map(m => m.why))].slice(0, 3).join(" ") } : null;
+    log(word, ok && !own);
+    setMine({ text: ok ? text : "", wrong: own });
+    if (own) say(`There's a mistake. Your sentence is now a bounty: ${VALUE * 2} pts!`, false);
+    else if (ok) { pay(0, VALUE); playSound("bounty"); say(`You got it! +${VALUE} pts`, true); }
     const wrong = RIVALS[level].wrong;
     setEntries(([1, 2] as const).map(player => ({ player, wrong: Math.random() < wrong[player - 1] ? nextMistake() : null })));
   };
@@ -101,15 +112,15 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
     return () => clearTimeout(t);
   }, [handingIn, teams]);
 
-  const close = (player: number, by: number | null, value: number) => {
-    setClosed(c => ({ ...c, [player]: { by } }));
+  const close = (player: number, by: number | null, value: number, text: string) => {
+    setClosed(c => ({ ...c, [player]: { by, text } }));
     if (by === null) { say("Nobody fixed it!", false); return; }
     pay(by, value);
     playSound("bounty");
     say(`${by === 0 ? "You" : teams[by].name} claimed the bounty! +${value} pts`, true);
   };
 
-  const over = mine !== null && shown === 2 && entries.every(e => !e.wrong || closed[e.player]);
+  const over = mine !== null && shown === 2 && (!mine.wrong || closed[0]) && entries.every(e => !e.wrong || closed[e.player]);
   const last = round + 1 >= words.length;
   const next = () => {
     if (!last) { setRound(round + 1); setMine(null); setEntries([]); setShown(0); setClosed({}); setBanner(null); window.scrollTo(0, 0); return; }
@@ -148,26 +159,31 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
           <div style={{ fontSize: 14, color: "#78350F", margin: "2px 0 12px" }}>Here's what everyone wrote this round.</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: 10, marginBottom: 16 }}>
             {teams.map((t, i) => {
-              const wrong = i > 0 ? entries[i - 1].wrong : null, by = closed[i]?.by;
+              const wrong = i > 0 ? entries[i - 1].wrong : null, own = i === 0 ? mine.wrong : null, by = closed[i]?.by;
+              const first = wrong ? wrong.task.start : own?.text, why = wrong ? wrong.question.hint : own?.why;
               return (
                 <div key={t.id} style={{ background: "linear-gradient(160deg,#FFFBEB,#FEF3C7)", border: "2px solid #D97706", borderRadius: 12, padding: 12, textAlign: "left" }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: t.color.dark, marginBottom: 6 }}><TeamIcon team={t} /> {t.name}</div>
-                  {i === 0 && (
+                  {i === 0 && !own && (
                     <>
                       <div style={{ ...tag, color: "#166534" }}>{mine.text ? "Your sentence" : "You skipped this one"}</div>
-                      {mine.text && <div style={{ ...line("#F0FDF4", "#BBF7D0", "#166534"), marginBottom: 8 }}>“{mine.text}”</div>}
-                      <div style={{ ...tag, color: "#92400E" }}>One way to say it</div>
-                      <div style={line("#FFFBEB", "#FCD34D", "#92400E")}>“{word.answer}”</div>
+                      {mine.text && <div style={line("#F0FDF4", "#BBF7D0", "#166534")}>“{mine.text}”</div>}
                     </>
                   )}
                   {i > 0 && !wrong && <div style={{ fontSize: 15, fontWeight: 800, color: "#166534" }}><Icon name="check" size={13} /> Right first time</div>}
-                  {wrong && (
+                  {first && (
                     <>
                       <div style={{ ...tag, color: "#B91C1C" }}>First try</div>
-                      <div style={{ ...line("#FEF2F2", "#FCA5A5", "#7F1D1D"), fontWeight: 600, textDecoration: "line-through", marginBottom: 8 }}>“{wrong.task.start}”</div>
+                      <div style={{ ...line("#FEF2F2", "#FCA5A5", "#7F1D1D"), fontWeight: 600, textDecoration: "line-through", marginBottom: 8 }}>“{first}”</div>
                       <div style={{ ...tag, color: "#166534" }}>{by === null || by === undefined ? "Nobody fixed it. The answer was" : `${by === 0 ? "You" : teams[by].name} fixed it`}</div>
-                      <div style={line("#F0FDF4", "#BBF7D0", "#166534")}>“{wrong.task.accepted[0]}”</div>
-                      {wrong.question.hint && <div style={{ fontSize: 14, color: "#374151", marginTop: 6, lineHeight: 1.4 }}>{wrong.question.hint}</div>}
+                      <div style={line("#F0FDF4", "#BBF7D0", "#166534")}>“{closed[i]?.text}”</div>
+                      {why && <div style={{ fontSize: 14, color: "#374151", marginTop: 6, lineHeight: 1.4 }}>{why}</div>}
+                    </>
+                  )}
+                  {i === 0 && (
+                    <>
+                      <div style={{ ...tag, color: "#92400E", marginTop: 8 }}>One way to say it</div>
+                      <div style={line("#FFFBEB", "#FCD34D", "#92400E")}>“{word.answer}”</div>
                     </>
                   )}
                 </div>
@@ -187,11 +203,17 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
             </div>
           )}
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+            {mine?.wrong && !closed[0] && (
+              <Poster key={`${round}-0`} writer={0} own={mine.wrong} teams={teams} level={level} busy={fixing} onFixing={setFixing}
+                judge={text => (task.vocab ? checkVocab(text, task.vocab) : null)}
+                onMiss={(who, value) => say(who === 0 ? `Not right. The bounty is now ${value} pts!` : `${teams[who].name} got it wrong. Now you can fix it for ${value} pts!`, false)}
+                onClosed={(by, value, text) => close(0, by, value, text)} />
+            )}
             {(mine === null ? [1, 2] : entries.slice(shown).map(e => e.player)).map(i => <CpuRoundEntryCard key={i} team={teams[i]} />)}
             {posters.map(e => (
               <Poster key={`${round}-${e.player}`} writer={e.player} wrong={e.wrong!} teams={teams} level={level} busy={fixing} onFixing={setFixing}
                 onTried={ok => log(e.wrong!.question, ok)} onMiss={(who, value) => say(`${who === 0 ? "Not right" : `${teams[who].name} got it wrong`}. The bounty is now ${value} pts!`, false)}
-                onClosed={(by, value) => close(e.player, by, value)} />
+                onClosed={(by, value, text) => close(e.player, by, value, text)} />
             ))}
           </div>
         </>
@@ -201,25 +223,43 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
 }
 
 // One WANTED poster: who may claim it, who is fixing it, and what it is worth now.
-function Poster({ writer, wrong, teams, level, busy, onFixing, onTried, onMiss, onClosed }: {
-  writer: number; wrong: Wrong; teams: Team[]; level: SoloLevel;
+function Poster({ writer, wrong, own, judge, teams, level, busy, onFixing, onTried, onMiss, onClosed }: {
+  writer: number;
+  wrong?: Wrong; // a computer player's sentence, with a known answer
+  own?: Own; // or the student's
+  judge?: (text: string) => string | null; // what the student's own sentence must have
+  teams: Team[]; level: SoloLevel;
   busy: boolean; // the student is already fixing the other poster
   onFixing: (on: boolean) => void;
-  onTried: (correct: boolean) => void;
+  onTried?: (correct: boolean) => void;
   onMiss: (who: number, value: number) => void;
-  onClosed: (by: number | null, value: number) => void;
+  onClosed: (by: number | null, value: number, text: string) => void;
 }) {
   const rules = RIVALS[level];
   const [claimedBy, setClaimedBy] = useState<number | null>(null);
   const [misses, setMisses] = useState(1); // the writer's own mistake is the first
   const [barred, setBarred] = useState(writer); // whoever got it wrong last lets someone else try
   const [left, setLeft] = useState(rules.seconds);
+  // What the poster says now: with the student's own sentence, a wrong fix takes its place, as in class.
+  const [now, setNow] = useState(() => own ?? { text: wrong?.task.start ?? "", right: wrong?.task.accepted[0] ?? "", why: "" });
+  const [tried, setTried] = useState([now.text]);
+  const [changedBy, setChangedBy] = useState<number | null>(null);
   const value = VALUE * (misses + 1);
 
-  const finish = (who: number, ok: boolean) => {
-    if (who === 0) { onFixing(false); onTried(ok); }
-    if (ok) { onClosed(who, value); return; }
-    if (misses + 1 >= MAX_MISSES) { onClosed(null, 0); return; }
+  // A computer player's wrong fix: only one of two mistakes fixed, or the mistake changed into another one.
+  const wrongFix = (): Own => {
+    const { mistakes } = findMistakes(now.text);
+    const text = shuffled(mistakes.map(m => m.wrongFix)).find(w => !same(w, now.right) && !tried.some(x => same(x, w)));
+    return text ? { ...now, text } : now;
+  };
+  const finish = (who: number, ok: boolean, typed = "") => {
+    if (who === 0) { onFixing(false); onTried?.(ok); }
+    if (ok) { onClosed(who, value, own && who === 0 ? typed : now.right); return; }
+    if (misses + 1 >= MAX_MISSES) { onClosed(null, 0, own ? own.right : now.right); return; }
+    if (own) {
+      const next = who === 0 ? (typed ? { ...now, text: typed, right: findMistakes(typed).text } : now) : wrongFix();
+      if (next.text !== now.text) { setNow(next); setTried(t => [...t, next.text]); setChangedBy(who); }
+    }
     setMisses(misses + 1); setBarred(who); setClaimedBy(null);
     onMiss(who, value + VALUE);
   };
@@ -231,9 +271,9 @@ function Poster({ writer, wrong, teams, level, busy, onFixing, onTried, onMiss, 
     if (claimedBy !== null) return;
     const free = [1, 2].filter(p => p !== barred);
     const who = free.length === 1 ? free[0] : Math.random() < 0.75 ? 1 : 2;
-    const t = setTimeout(() => setClaimedBy(who), barred === 0 ? 1500 : between(rules.claimAfter) * 1000);
+    const t = setTimeout(() => setClaimedBy(who), barred === 0 ? (own && misses === 1 ? 3500 : 1500) : between(rules.claimAfter) * 1000 + (own ? 8000 : 0)); // their own sentence comes back to the student first
     return () => clearTimeout(t);
-  }, [claimedBy, barred, misses, rules]);
+  }, [claimedBy, barred, misses, rules, own]);
 
   // Somebody has it: a computer player needs a moment, the student has a time limit.
   useEffect(() => {
@@ -253,26 +293,34 @@ function Poster({ writer, wrong, teams, level, busy, onFixing, onTried, onMiss, 
   }, [claimedBy, rules]);
 
   const claim = () => { setLeft(rules.seconds); setClaimedBy(0); onFixing(true); };
-  const reply = wrong.task.prompt.startsWith("Correct the reply") ? wrong.task.prompt : null;
+  const reply = wrong?.task.prompt.startsWith("Correct the reply") ? wrong.task.prompt : null;
+  const name = (who: number) => (who === 0 ? "You" : teams[who].name);
+  const check = (text: string): boolean | string => {
+    const missing = judge?.(text);
+    if (missing) return missing;
+    if (tried.some(t => same(t, text))) return "Someone tried that already. Change something else.";
+    return findMistakes(text).mistakes.length === 0;
+  };
   return (
     <div style={{ width: 400, maxWidth: "100%" }}>
-      <div style={{ textAlign: "center", fontWeight: 800, fontSize: 15, color: "#78350F", marginBottom: 4 }}>{teams[writer].name} wrote this{reply && <><br />{reply}</>}</div>
+      <div style={{ textAlign: "center", fontWeight: 800, fontSize: 15, color: "#78350F", marginBottom: 4 }}>{changedBy === null ? `${name(writer)} wrote this` : `${name(changedBy)} changed it to this`}{reply && <><br />{reply}</>}</div>
       <BountyCard
-        bounty={{ id: writer, originalTeamId: writer, wrongText: wrong.task.start ?? "", originalWrongText: wrong.task.start ?? "", value, missCount: misses, excludedTeamId: barred, claimedBy: claimedBy ?? undefined, resolved: false }}
-        team={claimedBy === null ? undefined : claimedBy === 0 ? { ...teams[0], name: "Your turn: you" } : teams[claimedBy]}
+        bounty={{ id: writer, originalTeamId: writer, wrongText: now.text, originalWrongText: now.text, value, missCount: misses, excludedTeamId: barred, claimedBy: claimedBy ?? undefined, resolved: false }}
+        team={claimedBy === null ? undefined : teams[claimedBy]}
         claimableTeams={[]} isPhoneMode={false} onClaim={() => {}} onPostFix={() => {}} onCorrect={() => {}} onWrong={() => {}} isCpuFixing={claimedBy !== null && claimedBy > 0}
       >
         {claimedBy === null ? (
-          barred === 0 ? <div style={{ fontSize: 14, fontWeight: 700, color: "#991B1B" }}>Someone else tries first now.</div> : (
+          barred === 0 ? <div style={{ fontSize: 14, fontWeight: 700, color: "#991B1B" }}>{own && misses === 1 ? "The others try to fix it first." : "Someone else tries first now."}</div> : (
             <>
               <button type="button" disabled={busy} onClick={claim} style={bigButton("#B91C1C", "#FFFFFF", busy)}><Icon name="pencil" size={16} /> {busy ? "Finish the other one first" : "I'll fix it!"}</button>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#991B1B", marginTop: 8 }}>Be quick! {barred === writer && misses === 1 ? teams[writer === 1 ? 2 : 1].name : "Someone else"} is reading it too.</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#991B1B", marginTop: 8 }}>Be quick! {own ? teams[barred === 1 ? 2 : 1].name : barred === writer && misses === 1 ? teams[writer === 1 ? 2 : 1].name : "Someone else"} is reading it too.</div>
             </>
           )
         ) : claimedBy === 0 ? (
           <>
             <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}><TurnTimerBar timeLeft={left} totalSeconds={rules.seconds} /></div>
-            <TypeAnswer task={wrong.task} onMark={ok => finish(0, ok)} />
+            {wrong ? <TypeAnswer task={wrong.task} onMark={ok => finish(0, ok)} />
+              : <TypeAnswer task={{ kind: "type", prompt: "", start: now.text, accepted: [], long: true }} judge={check} onMark={(ok, text) => finish(0, ok, text)} />}
           </>
         ) : undefined}
       </BountyCard>

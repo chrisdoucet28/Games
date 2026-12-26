@@ -186,7 +186,7 @@ export function BountyCard({ bounty, team, claimableTeams, isPhoneMode, onClaim,
         )
       ) : (
         <>
-          <div style={{ fontSize: "17px", fontWeight: "800", color: team?.color.dark ?? "#7F1D1D", marginBottom: "6px" }}><TeamIcon team={team} /> {team?.name} is fixing it</div>
+          <div style={{ fontSize: "17px", fontWeight: "800", color: team?.color.dark ?? "#7F1D1D", marginBottom: "6px" }}><TeamIcon team={team} /> {team?.name === "You" ? "You are" : `${team?.name} is`} fixing it</div>
           {children ? children : isCpuFixing ? (
             <div style={{ fontSize: "11px", fontWeight: "700", color: "#991B1B", padding: "6px 0", display: "inline-flex", alignItems: "center", gap: "4px" }}>
               <Icon name="robot" size={11} style={{ animation: "bbCpuThinkPulse 1.1s ease-in-out infinite" }} /> Trying to fix it…

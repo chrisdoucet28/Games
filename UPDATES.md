@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Your own sentence can become a bounty.** In Bounty Board for one student, the game now spots typical grammar mistakes in the student's sentence. It goes on a WANTED poster, the computer players try to fix it, and if they get it wrong the student can win it back for more points.
 - **(Dec 26) Clearer words in Rocket Fuel and Bounty Board.** The topic name is now above every word, on the big screen and on phones. 142 unclear prompts now show the grammar ("wrote", not "write").
 - **(Dec 26) A word list before you start.** Hot Seat and Word Relay for one student now show all the words first, by topic. Grammar labels like "gerund as subject" are gone from both games: every word can be described.
 - **(Dec 26) Computer players for a class with one team.** With one team, two computer players (from Robo, Hoot, Dino and Penny) stay

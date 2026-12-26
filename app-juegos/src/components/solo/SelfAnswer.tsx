@@ -116,7 +116,8 @@ function grow(el: HTMLElement | null) {
   el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
 }
 
-export function TypeAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "type" }>; onMark: (correct: boolean, text: string) => void }) {
+// `judge`: for a sentence with no single right answer. It says right or wrong, or what the student should change first.
+export function TypeAnswer({ task, judge, onMark }: { task: Extract<SoloTask, { kind: "type" }>; judge?: (text: string) => boolean | string; onMark: (correct: boolean, text: string) => void }) {
   const [text, setText] = useState(task.start ?? "");
   const [message, setMessage] = useState("");
   const triedRef = useRef(false);
@@ -131,6 +132,11 @@ export function TypeAnswer({ task, onMark }: { task: Extract<SoloTask, { kind: "
   const check = () => {
     if (!text.trim()) return;
     if (task.start !== undefined && text.trim() === task.start.trim()) { setMessage("Change the sentence first. It has a mistake."); return; }
+    if (judge) {
+      const v = judge(text.trim());
+      if (typeof v === "string") setMessage(v); else onMark(v, text.trim());
+      return;
+    }
     const verdict = checkTyped(text, task.accepted, task.start);
     // One small slip gets a second try: it may only be a typing mistake.
     if (verdict === "near" && !triedRef.current) { triedRef.current = true; setMessage("Nearly! Look again, then check one more time."); return; }
