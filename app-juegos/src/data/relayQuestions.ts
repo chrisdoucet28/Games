@@ -1,4 +1,4 @@
-// Yes/no questions for the solo Word Relay. For each topic: a question, then the words of that topic (topics.ts'
+// Yes/no questions for Word Relay: the solo game, and "Need a question?" in class. For each topic: a question, then the words of that topic (topics.ts'
 // hotSeatWords) for which the answer is yes. For every other word of the topic the answer is no.
 // Only topics with at least 10 words that can be guessed have questions (see data/hotSeatClues.ts).
 // Run `npx tsx scripts/check-relay-questions.ts` after adding or changing words.

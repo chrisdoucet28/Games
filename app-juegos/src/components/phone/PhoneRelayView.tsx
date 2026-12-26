@@ -1,4 +1,5 @@
 import type { RelayStatePayload, RelayActionPayload } from "../../lib/liveSession";
+import { RelayAnswer, RelayIdeas, RelayWordBank } from "../shared/RelayHelp";
 import { TeamIcon } from "../shared/TeamIcon";
 import { RELAY_QUESTION_STARTERS } from "../../data/constants";
 
@@ -51,7 +52,7 @@ export function PhoneRelayView({ state, teamId, deviceId, onAction }: Props) {
   const questionsLeft = state.questionsLeftByTeam[teamKey] ?? 0;
   // Stamped with the turn sequence this phone is currently showing, so the screen can drop a
   // duplicate or out-of-date tap — see RelayActionPayload.seq.
-  const send = (action: RelayActionPayload["action"]) => onAction({ teamId, deviceId, action, seq: state.turnSeq });
+  const send = (action: RelayActionPayload["action"], text?: string) => onAction({ teamId, deviceId, action, text, seq: state.turnSeq });
   // Points when the screen sends them, words for a screen still on an older build.
   const scoreLabel = (key: string) => state.pointsByTeam ? `${state.pointsByTeam[key] ?? 0} pts` : `${state.wordsByTeam[key] ?? 0} words`;
   const outOfQuestions = state.revealKind === "outOfQuestions";
@@ -169,13 +170,14 @@ export function PhoneRelayView({ state, teamId, deviceId, onAction }: Props) {
         <div style={{ fontSize: "13px", fontWeight: "700", color: "#99F6E4", marginBottom: "20px" }}>
           {state.isSolo ? "Whoever's running the screen knows the word and will answer yes or no." : "Someone who knows the word will answer yes or no."}
         </div>
+        <div style={{ marginBottom: "18px" }}>
+          <RelayIdeas help={state.help} onPick={q => send("idea", q ?? "")} />
+        </div>
         {state.wordPool.length > 0 && (
           <div style={{ textAlign: "left" }}>
             <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Possible words</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "center", marginBottom: "18px" }}>
-              {[...state.wordPool].sort().map((word, i) => (
-                <span key={`${word}-${i}`} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", fontWeight: "700" }}>{word}</span>
-              ))}
+            <div style={{ marginBottom: "18px" }}>
+              <RelayWordBank words={state.wordPool} crossed={state.help?.crossed} onToggle={state.help ? w => send("cross", w) : undefined} />
             </div>
             <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Question starters</div>
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -205,6 +207,7 @@ export function PhoneRelayView({ state, teamId, deviceId, onAction }: Props) {
             {state.currentWord}
           </div>
         </div>
+        <RelayAnswer help={state.help} />
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           <button onClick={() => send("guessed")} style={bigButton("linear-gradient(135deg,#15803D,#22C55E)")}>They guessed it! ✅</button>
           <button onClick={() => send("missed")} style={{ ...bigButton("rgba(0,0,0,0.3)"), color: "#5EEAD4", border: "3px solid #14B8A6", padding: "14px", fontSize: "15px" }}>Question asked → next team</button>
@@ -244,7 +247,7 @@ function TogetherView({ state, teamId, deviceId, onAction }: Props) {
   const mine = state.byTeam?.[teamKey];
   // Stamped with this team's current turn sequence, so the screen can drop a duplicate or
   // out-of-date tap — see RelayActionPayload.seq.
-  const send = (action: RelayActionPayload["action"]) => onAction({ teamId, deviceId, action, seq: mine?.seq });
+  const send = (action: RelayActionPayload["action"], text?: string) => onAction({ teamId, deviceId, action, text, seq: mine?.seq });
   const points = state.pointsByTeam?.[teamKey] ?? 0;
 
   const wrapStyle: React.CSSProperties = {
@@ -335,13 +338,14 @@ function TogetherView({ state, teamId, deviceId, onAction }: Props) {
             Ask your team <strong>yes/no questions</strong> — or take a guess — to find out your word. Your teammates can see it, so don't peek at their phones!
           </div>
         </div>
+        <div style={{ marginBottom: "18px" }}>
+          <RelayIdeas help={mine.help} onPick={q => send("idea", q ?? "")} />
+        </div>
         {state.wordPool.length > 0 && (
           <div style={{ textAlign: "left" }}>
             <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Possible words</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "center", marginBottom: "18px" }}>
-              {[...state.wordPool].sort().map((word, i) => (
-                <span key={`${word}-${i}`} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", fontWeight: "700" }}>{word}</span>
-              ))}
+            <div style={{ marginBottom: "18px" }}>
+              <RelayWordBank words={state.wordPool} crossed={mine.help?.crossed} onToggle={mine.help ? w => send("cross", w) : undefined} />
             </div>
             <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Question starters</div>
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -366,6 +370,7 @@ function TogetherView({ state, teamId, deviceId, onAction }: Props) {
         <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "12px", textTransform: "uppercase", marginBottom: "10px" }}>Your team's word</div>
         <div style={{ background: "rgba(0,0,0,0.4)", borderRadius: "16px", border: "3px solid #14B8A655", padding: "20px 10px", color: "#F0FDFA", fontWeight: "900", fontSize: "clamp(28px,9vw,44px)", lineHeight: 1.1, minHeight: "80px", display: "flex", alignItems: "center", justifyContent: "center", overflowWrap: "anywhere" }}>{mine.word}</div>
       </div>
+      <RelayAnswer help={mine.help} />
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         <button onClick={() => send("guessed")} style={bigButton("linear-gradient(135deg,#15803D,#22C55E)")}>They guessed it! +{mine.pointsIfGuessedNow} ✅</button>
         <button onClick={() => send("missed")} style={{ ...bigButton("rgba(0,0,0,0.3)"), color: "#5EEAD4", border: "3px solid #14B8A6", padding: "14px", fontSize: "15px" }}>

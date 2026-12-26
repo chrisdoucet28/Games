@@ -6,15 +6,6 @@ Nothing on this list is approved to build: ask first.
 
 ## Games
 
-### Word Relay, classroom version: use what works in the student game
-*Added 26 Dec 2026. Owner: "any hints on how to make the teacher version work better? this is incredible."*
-- [ ] A "Need a question?" button with 3 ready-made yes/no questions for a team that is stuck.
-- [ ] The word list on the screen, with words crossed out after each answer.
-- [ ] The right yes or no shown to the team that answers, so nobody gives a wrong clue by accident.
-
-The student game already has the content: more than 1,600 questions with checked answers for 134 topics.
-No new video needed if the rules stay the same.
-
 ### Spy Among Us, classroom version with one team: play it like the student game
 *Added 26 Dec 2026. Owner: "this could be even better than the current version of the teacher version for one player (potentially the two team version too)."*
 - [ ] One team: three computer players that say their sentences, instead of the teacher as the second player.

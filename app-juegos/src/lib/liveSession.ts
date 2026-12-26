@@ -347,6 +347,10 @@ export type RelayRosterEntry = { id: string | number; name: string; color: TeamC
 
 export type RelayPhase = "lobby" | "ready" | "asking" | "reveal" | "final";
 
+// Help for one team's current word (lib/relay.ts): up to three question ideas, the one they chose and its right answer
+// (only shown to whoever answers), and the possible words that are crossed out.
+export type RelayHelpState = { ideas: string[]; picked: string | null; answer: string | null; crossed: string[] };
+
 export type RelayStatePayload = {
   phase: RelayPhase;
   roster: RelayRosterEntry[];
@@ -408,6 +412,8 @@ export type RelayStatePayload = {
   // continueFromReveal/changeWord actually transitions the single shared turn, so a phone's tap
   // can be stamped with the turn it was responding to. See RelayActionPayload.seq.
   turnSeq?: number;
+  // "turns" only: the asking team's help. In "together" every team has its own in byTeam.
+  help?: RelayHelpState;
   ts: number;
 };
 
@@ -427,6 +433,7 @@ export type RelayTeamState = {
   revealPoints?: number;
   revealTeamFinished?: boolean;
   revealStartsNewRound?: boolean;
+  help?: RelayHelpState;
   // Bumped synchronously inside resolveTogether/continueTogether/changeWordFor (never via React
   // state) the instant this team's turn actually transitions — never through a setState+render
   // round-trip, which is what let a second near-simultaneous tap for the same already-resolved
@@ -440,7 +447,9 @@ export type RelayTeamState = {
 export type RelayActionPayload = {
   teamId: string | number;
   deviceId: string;
-  action: "guessed" | "missed" | "next" | "changeWord";
+  // "idea" and "cross" come from the asker's own phone. They never end a turn.
+  action: "guessed" | "missed" | "next" | "changeWord" | "idea" | "cross";
+  text?: string; // the chosen question ("" = none), or the word to cross out
   // What this phone's state said the turn's sequence number was when it was tapped (RelayTeamState.seq
   // in "together" mode, RelayStatePayload.turnSeq in "turns" mode). The screen drops a tap whose seq
   // no longer matches its own ref — and because that ref is bumped synchronously inside the very

@@ -58,3 +58,58 @@ export function shortAnswer(question: string, yes: boolean): string {
   const does = who === "they" && v === "does" ? "do" : who === "they" && v === "is" ? "are" : v;
   return yes ? `Yes, ${who} ${does}.` : `No, ${who} ${does === "can" ? "can't" : `${does}n't`}.`;
 }
+
+// ---- The classroom game: question ideas and the crossed-out words ----
+
+// For each word (in small letters) with checked answers: the questions of its topic, and that topic's other such words.
+export type RelayHelpBook = Map<string, { questions: RelayQuestion[]; words: Set<string> }>;
+
+// Loaded when the game opens. A teacher's own words and grammar labels ("gerund as subject") are not in it: nobody has
+// checked their answers, so the game gives no ideas for them.
+export async function loadRelayHelp(questions: QuestionData[]): Promise<RelayHelpBook> {
+  const [{ HOT_SEAT_CLUES }, { RELAY_QUESTIONS }] = await Promise.all([import("../data/hotSeatClues"), import("../data/relayQuestions")]);
+  const topics = new Map<string, Set<string>>();
+  for (const { word, sourceTopic } of questions) {
+    const key = word?.trim().toLowerCase();
+    if (!key || !sourceTopic || !RELAY_QUESTIONS[sourceTopic] || !HOT_SEAT_CLUES[key]) continue;
+    topics.set(sourceTopic, (topics.get(sourceTopic) ?? new Set()).add(key));
+  }
+  const book: RelayHelpBook = new Map();
+  for (const [id, words] of topics) {
+    const list = RELAY_QUESTIONS[id].map(([text, yes]) => ({ text, yes: new Set(yes.toLowerCase().split(";")) }));
+    for (const w of words) if (!book.has(w)) book.set(w, { questions: list, words });
+  }
+  return book;
+}
+
+// What one team knows about its word. `of` says which word this is about, so a new word starts with nothing.
+export type RelayNotes = { of: string; asked: string[]; picked: string | null; crossed: Record<string, boolean> };
+export const noNotes = (of: string): RelayNotes => ({ of, asked: [], picked: null, crossed: {} });
+
+// The words that can't be it any more. Someone's own tap counts before what the answers say.
+export function crossedOut(word: string, notes: RelayNotes, pool: string[], book: RelayHelpBook): string[] {
+  const help = book.get(word.toLowerCase());
+  const asked = help ? help.questions.filter(q => notes.asked.includes(q.text)) : [];
+  return pool.filter(w => notes.crossed[w] ?? (!!help && help.words.has(w.toLowerCase()) && asked.some(q => isYes(q, w) !== isYes(q, word))));
+}
+
+const IDEAS = 3;
+// Three questions that still tell the team something, from the six that split the words best. Always the same three until one is asked, on every screen.
+export function questionIdeas(word: string, notes: RelayNotes, book: RelayHelpBook): string[] {
+  const help = book.get(word.toLowerCase());
+  if (!help) return [];
+  const out = new Set(crossedOut(word, { ...notes, crossed: {} }, [...help.words], book));
+  const left = [...help.words].filter(w => !out.has(w));
+  const order = (text: string) => [...`${notes.of}${text}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 9973, 7);
+  const split = (q: RelayQuestion) => Math.abs(left.filter(w => isYes(q, w)).length - left.length / 2);
+  return help.questions
+    .filter(q => !notes.asked.includes(q.text) && left.some(w => isYes(q, w)) && left.some(w => !isYes(q, w)))
+    .sort((a, b) => split(a) - split(b) || order(a.text) - order(b.text)).slice(0, IDEAS * 2)
+    .sort((a, b) => order(a.text) - order(b.text)).slice(0, IDEAS).map(q => q.text);
+}
+
+// "Yes, it is." for the question the team chose, or null.
+export function pickedAnswer(word: string, notes: RelayNotes, book: RelayHelpBook): { question: string; answer: string } | null {
+  const q = book.get(word.toLowerCase())?.questions.find(x => x.text === notes.picked);
+  return q ? { question: q.text, answer: shortAnswer(q.text, isYes(q, word)) } : null;
+}

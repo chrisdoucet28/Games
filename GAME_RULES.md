@@ -237,6 +237,9 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - One student per team cannot see their team's word and asks **yes/no questions** to find it.
 - 5 questions per student. Guess on question 1, 2, 3, 4 or 5: 300 / 230 / 160 / 80 / 10. Then a
   teammate comes up with a new word. A round = everyone has had a turn. The teacher chooses the rounds.
+- **"Need a question?"** (free): three ideas from the topic. The student says one out loud; whoever answers sees the right answer. After
+  "Question asked", the words that don't fit are crossed out. Anyone asking can also tap a word to cross it out. With a teacher's own words
+  there are no ideas, only the tapping. On the big screen, "all at once" shows the plain list: every team has a different word.
 - Three ways to play: screen (one question, then the next team); phones all at once (needs 2 or more
   phones per team); phones taking turns (the one for teams of one student: other teams answer).
 - Screen and phones-taking-turns are the same game.

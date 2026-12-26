@@ -17,10 +17,14 @@ import { useWordDeck } from "../../hooks/useWordDeck";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, setMusicContext, stopMusic } from "../../lib/music";
 import { useRivals } from "../../hooks/useRivals";
-import { guessPoints, MAX_POINTS, MIN_POINTS, QUESTIONS_PER_PERSON } from "../../lib/relay";
+import {
+  crossedOut, guessPoints, loadRelayHelp, MAX_POINTS, MIN_POINTS, noNotes, pickedAnswer, questionIdeas, QUESTIONS_PER_PERSON,
+  type RelayHelpBook, type RelayNotes,
+} from "../../lib/relay";
+import { RelayAnswer, RelayIdeas, RelayWordBank } from "../shared/RelayHelp";
 import {
   generateSessionCode, openRelayChannel, closeChannel,
-  type RelayPhase, type RelayStatePayload, type RelayActionPayload, type RelayTeamState,
+  type RelayPhase, type RelayStatePayload, type RelayActionPayload, type RelayHelpState, type RelayTeamState,
 } from "../../lib/liveSession";
 
 const GM = GAME_MODES.find(g => g.id === "relay")!;
@@ -310,6 +314,36 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
     redealTeamWords();
   };
 
+  // Question ideas and crossed-out words, per team (lib/relay.ts). Not saved: a resumed game starts with new words.
+  const [helpBook, setHelpBook] = useState<RelayHelpBook>(() => new Map());
+  useEffect(() => {
+    let gone = false;
+    loadRelayHelp(questions).then(book => { if (!gone) setHelpBook(book); }).catch(() => { /* the game works without ideas */ });
+    return () => { gone = true; };
+  }, [questions]);
+  const [notesByTeam, setNotesByTeam] = useState<Record<string, RelayNotes>>({});
+  // The turn and the word: notes about another word are never shown.
+  const notesFor = (key: string, all = notesByTeam): RelayNotes => {
+    const of = `${slotIndexByTeam[key] ?? 0}|${teamWords[key] ?? ""}`;
+    return all[key]?.of === of ? all[key] : noNotes(of);
+  };
+  const updateNotes = (key: string, change: (n: RelayNotes) => RelayNotes) => setNotesByTeam(prev => ({ ...prev, [key]: change(notesFor(key, prev)) }));
+  const helpFor = (key: string): RelayHelpState => {
+    const word = teamWords[key] ?? "", notes = notesFor(key), answer = customWords ? null : pickedAnswer(word, notes, helpBook);
+    return {
+      ideas: customWords ? [] : questionIdeas(word, notes, helpBook), picked: answer?.question ?? null, answer: answer?.answer ?? null,
+      crossed: crossedOut(word, notes, words, customWords ? new Map() : helpBook),
+    };
+  };
+  const pickIdea = (key: string, text: string | null) => { if (!text || helpFor(key).ideas.includes(text)) updateNotes(key, n => ({ ...n, picked: text })); };
+  const toggleCross = (key: string, word: string) => {
+    if (!words.includes(word)) return;
+    const now = helpFor(key).crossed.includes(word);
+    updateNotes(key, n => ({ ...n, crossed: { ...n.crossed, [word]: !now } }));
+  };
+  // The chosen question was asked and answered: now its words can be crossed out.
+  const noteAsked = (key: string) => updateNotes(key, n => (n.picked ? { ...n, asked: [...n.asked, n.picked], picked: null } : n));
+
   const currentTeam = teams[teamIndex];
   const currentKey = String(currentTeam?.id);
   const wordBankShown = wordBankShownByTeam[currentKey] ?? false;
@@ -470,6 +504,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
       newUsed = 0;
       swapped = true;
     } else {
+      noteAsked(key);
       newUsed += 1;
       // Ran out of this person's own share without guessing — a safety valve so one stuck word can't
       // stall this team's slot forever; the next teammate takes over instead.
@@ -541,6 +576,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
       setPointsByTeam(prev => ({ ...prev, [team.id]: (prev[team.id] ?? 0) + points }));
       playSound("relay");
     }
+    if (!guessed) noteAsked(key);
     const newUsed = guessed ? 0 : used + 1;
     if (!guessed && newUsed < budget) {
       setQuestionsUsedByTeam(prev => ({ ...prev, [key]: newUsed }));
@@ -648,6 +684,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
       playStyle: together ? "together" : "turns",
       byTeam: together ? buildByTeam() : undefined,
       turnSeq: phoneActionSeqRef.current,
+      help: phase === "asking" && !together && !isCpuTurn ? helpFor(currentKey) : undefined,
       ts: Date.now(),
     };
   };
@@ -672,6 +709,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
         revealPoints: tPhase === "reveal" ? reveal?.points : undefined,
         revealTeamFinished: tPhase === "reveal" ? reveal?.teamFinished : undefined,
         revealStartsNewRound: tPhase === "reveal" ? reveal?.startsNewRound : undefined,
+        help: inPlay && tPhase === "asking" ? helpFor(key) : undefined,
         seq: phoneActionSeqByTeamRef.current[key] ?? 0,
       };
     });
@@ -684,10 +722,10 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
   // always calls the latest closure.
   const buildPayloadRef = useRef(buildPayload);
   const sendStateRef = useRef<(() => void) | null>(null);
-  const liveRef = useRef({ phase, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor });
+  const liveRef = useRef({ phase, askerDeviceId, currentKey, isCpuTurn, pickIdea, toggleCross, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor });
   useEffect(() => {
     buildPayloadRef.current = buildPayload;
-    liveRef.current = { phase, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor };
+    liveRef.current = { phase, askerDeviceId, currentKey, isCpuTurn, pickIdea, toggleCross, answererDeviceIds, markGuessed, markMissed, changeWord, continueFromReveal, together, knownByTeam, teamPhaseOf, rotatedDevices, resolveTogether, continueTogether, changeWordFor };
   });
 
   useEffect(() => {
@@ -742,6 +780,15 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
         else if (action.action === "missed" && tPhase === "asking" && !isAsker) live.resolveTogether(key, false);
         else if (action.action === "changeWord" && tPhase === "asking" && !isAsker) live.changeWordFor(key);
         else if (action.action === "next" && tPhase === "reveal") live.continueTogether(key);
+        else if (action.action === "idea" && tPhase === "asking" && isAsker) live.pickIdea(key, action.text || null);
+        else if (action.action === "cross" && tPhase === "asking" && isAsker) live.toggleCross(key, action.text ?? "");
+        return;
+      }
+      if (action.action === "idea" || action.action === "cross") {
+        if (live.phase !== "asking" || live.isCpuTurn || action.deviceId !== live.askerDeviceId) return;
+        if (action.seq !== undefined && action.seq !== phoneActionSeqRef.current) return;
+        if (action.action === "idea") live.pickIdea(live.currentKey, action.text || null);
+        else live.toggleCross(live.currentKey, action.text ?? "");
         return;
       }
       if (!live.answererDeviceIds.includes(action.deviceId)) return;
@@ -770,7 +817,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
 
   useEffect(() => {
     sendStateRef.current?.();
-  }, [phase, teamIndex, slotIndexByTeam, questionsUsedByTeam, teamWords, revealWord, revealInfo, connectedByTeam, askerByTeam, wordsByTeam, pointsByTeam, teamPhaseByTeam, revealByTeam, together]);
+  }, [notesByTeam, helpBook, phase, teamIndex, slotIndexByTeam, questionsUsedByTeam, teamWords, revealWord, revealInfo, connectedByTeam, askerByTeam, wordsByTeam, pointsByTeam, teamPhaseByTeam, revealByTeam, together]);
 
   useEffect(() => {
     if (phase === "final" && channelRef.current) {
@@ -1161,6 +1208,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
     );
   }
 
+  const help = phase === "asking" && !isCpuTurn ? helpFor(currentKey) : null;
   const bigBtn = (bg: string, color = "white"): React.CSSProperties => ({
     background: bg, color, border: "3px solid #1A1A2E", borderRadius: "14px", padding: "16px", fontSize: "18px",
     fontWeight: "900", cursor: "pointer", boxShadow: "4px 4px 0 #1A1A2E",
@@ -1271,10 +1319,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
               {wordBankShown ? (
                 <>
                   <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", marginBottom: "10px" }}>Possible words — the live word is hidden</div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "7px", justifyContent: "center", alignContent: "center", minHeight: "120px", padding: "8px 36px" }}>
-                    {[...words].sort().map((word, i) => (
-                      <span key={`${word}-${i}`} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "5px 12px", fontSize: "14px", fontWeight: "700" }}>{word}</span>
-                    ))}
+                  <div style={{ minHeight: "120px", padding: "8px 0" }}>
+                    <RelayWordBank words={words} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
                   </div>
                 </>
               ) : (
@@ -1285,6 +1331,12 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                   </div>
                 </>
               )}
+            </div>
+            {/* The right answer stays hidden with the word: the asker may be looking. */}
+            {!wordBankShown && <RelayAnswer help={help} />}
+            <div style={{ maxWidth: "520px", margin: "0 auto 14px" }}>
+              <RelayIdeas key={notesFor(currentKey).of} help={help} short={!wordBankShown} onPick={q => pickIdea(currentKey, q)} />
+              {wordBankShown && help?.picked && <div style={{ color: "#CCFBF1", fontSize: "14px", fontWeight: "700", textAlign: "center", marginTop: "8px" }}>Press "Show word" to see the right answer.</div>}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: "12px" }}>
               <button onClick={markGuessed} className="rl-btn" style={bigBtn("#22C55E")}>Guessed it! +{pointsIfGuessedNow}</button>
@@ -1308,19 +1360,18 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "18px", textAlign: "left" }}>
               <div>
                 <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Possible words this round</div>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "center", maxHeight: "260px", overflowY: "auto" }}>
-                  {[...words].sort().map((word, i) => (
-                    <span key={`${word}-${i}`} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", fontWeight: "700" }}>{word}</span>
-                  ))}
+                <div style={{ maxHeight: "300px", overflowY: "auto" }}>
+                  <RelayWordBank words={words} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
                 </div>
               </div>
               <div>
                 <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Question starters</div>
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "260px", overflowY: "auto" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "260px", overflowY: "auto", marginBottom: "10px" }}>
                   {RELAY_QUESTION_STARTERS.map(q => (
                     <div key={q} style={{ background: "rgba(20,184,166,0.1)", color: "#CCFBF1", border: "1px solid #14B8A640", borderRadius: "8px", padding: "6px 10px", fontSize: "13px", fontWeight: "700", textAlign: "center" }}>{q}</div>
                   ))}
                 </div>
+                <RelayIdeas key={notesFor(currentKey).of} help={help} onPick={q => pickIdea(currentKey, q)} />
               </div>
             </div>
           </div>
