@@ -1,3 +1,4 @@
+import { isStudentSide } from "../../lib/studentSide";
 import { useEffect } from "react";
 
 // A real, stable, publicly-viewable page — required for the Google OAuth consent screen's
@@ -107,7 +108,7 @@ export function PrivacyPolicyScreen() {
           Questions about this policy or your data? Email <a href="mailto:chrisdoucet18@gmail.com">chrisdoucet18@gmail.com</a>.
         </p>
 
-        <a href="/" style={{ display: "inline-block", marginTop: "20px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}>← Back to ClassCade</a>
+        <a href={isStudentSide() ? "/students" : "/"} style={{ display: "inline-block", marginTop: "20px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}>← Back to ClassCade</a>
       </div>
     </div>
   );

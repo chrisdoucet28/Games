@@ -9,6 +9,7 @@ import { ClassJoinScreen } from './components/shared/ClassJoinScreen';
 import { JoinGameScreen } from './components/shared/JoinGameScreen';
 import { useAuth } from './hooks/useAuth';
 import { capturePendingJoinCode, clearPendingJoinCode } from './lib/pendingJoin';
+import { forgetStudentSide, hadStudentAccount, logOutStudent, rememberStudentSide } from './lib/studentSide';
 import { supabase, isSupabaseConfigured } from './lib/supabaseClient';
 import { getProfile, setMarketingOptIn, takePendingMarketingOptIn, takePendingSignupRole, chooseRole, updateProfile } from './lib/profile';
 import { getSubscription, FREE_SUBSCRIPTION } from './lib/subscription';
@@ -355,6 +356,12 @@ function AuthenticatedApp() {
   useEffect(() => {
     if (session && window.location.pathname === '/students') window.history.replaceState(null, '', '/');
   }, [session]);
+  // The shared pages (Learn, quiz, games) go "back" to the side someone came from (see lib/studentSide).
+  useEffect(() => {
+    if (roleInfo?.chosen) { if (roleInfo.role === 'student') rememberStudentSide('account'); else forgetStudentSide(); }
+    else if (!loading && !session && window.location.pathname === '/join') rememberStudentSide();
+    else if (!loading && !session && window.location.pathname === '/' && !isPhoneWidth() && !hadStudentAccount()) forgetStudentSide();
+  }, [roleInfo, loading, session]);
   const requireAuth = (reason: string, resume: () => void) => {
     authPromptResumeRef.current = resume;
     setCameFromAnonymousExplore(true);
@@ -426,19 +433,21 @@ function AuthenticatedApp() {
       return (
         <>
           <PhoneFrontDoor
-            onTeacher={() => setTeacherSiteOnPhone(true)}
+            onTeacher={() => { forgetStudentSide(); setTeacherSiteOnPhone(true); }}
             onStudent={() => { window.history.replaceState(null, '', '/students'); setPhoneStudentChosen(true); }}
           />
           <Analytics />
         </>
       );
     }
-    if (window.location.pathname === '/students' || (isPhoneWidth() && !teacherSiteOnPhone)) {
+    // A student whose login has run out opens the home page: their own front page, not the teacher one.
+    const studentCameBack = window.location.pathname === '/' && window.location.search === '' && !teacherSiteOnPhone && hadStudentAccount();
+    if (window.location.pathname === '/students' || studentCameBack || (isPhoneWidth() && !teacherSiteOnPhone)) {
       return (
         <>
           <StudentLanding
             onAuth={() => setShowStudentAuth(true)}
-            onTeacherSite={() => { window.history.replaceState(null, '', '/'); setTeacherSiteOnPhone(true); }}
+            onTeacherSite={() => { forgetStudentSide(); window.history.replaceState(null, '', '/'); setTeacherSiteOnPhone(true); }}
           />
           <Analytics />
         </>
@@ -537,7 +546,7 @@ function AuthenticatedApp() {
   if (!STUDENT_ACCOUNTS_PAUSED && (!effectiveRoleInfo.chosen || effectiveRoleInfo.role === 'student')) {
     return (
       <div>
-        <StatusBadge action="Log Out" onAction={() => supabase.auth.signOut()} theme={theme} isAdmin={isAdmin}>
+        <StatusBadge action="Log Out" onAction={() => (effectiveRoleInfo.chosen ? logOutStudent() : void supabase.auth.signOut())} theme={theme} isAdmin={isAdmin}>
           <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#22C55E', display: 'inline-block', marginRight: '6px' }} />
           Logged in as {session.user.email}
         </StatusBadge>

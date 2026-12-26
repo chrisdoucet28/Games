@@ -14,6 +14,9 @@ export interface TeamColor {
     // wherever a team's identity is shown if the team never picked one.
     mascot?: string | null;
     score: number;
+    // Saved with a class: the two computer players this team met when it played alone, and their points, so they go on
+    // where they stopped next lesson. Never shown before a game starts (see lib/soloOpponent).
+    rivals?: { name: string; mascot: string; score: number }[];
   }
 
   // A saved "preset" team belonging to a class's roster — not a live in-game Team (no score, no

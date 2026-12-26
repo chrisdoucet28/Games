@@ -28,7 +28,8 @@ import {
   type Bounty, type BountyRoundEntry,
 } from "../../lib/liveSession";
 import { phoneNeeds } from "../../lib/phoneCheck";
-import { findMistakes } from "../../lib/grammarCheck";
+import { reviewSentence } from "../../lib/ownSentence";
+import { SECOND_SENTENCES } from "../../data/secondSentences";
 import { topicName } from "../../lib/topicName";
 
 const GM = GAME_MODES.find(g => g.id === "bounty")!;
@@ -398,20 +399,27 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
     pushBanner(<><Icon name="warning" size={14} /> {team?.name ?? "That"}'s sentence is now a bounty — {bountyValue(value)}!</>, "wrong");
   };
 
+  const usedMistakes = useRef(new Set<string>());
   // A computer player hands in its sentence (see the <After> timers on the board, one for each of them).
   const resolveRivalEntry = (cpuId: string | number) => {
-    if (cgmPool.length > 0 && Math.random() < CPU_WRONG_CHANCE_BY_DIFFICULTY[difficulty]) {
+    // A right sentence is this round's example or a second one from ClassCade's own content, never an invented one.
+    // The two computer players can't write the same one, so with none left the second one makes a mistake.
+    const second = SECOND_SENTENCES[currentPrompt?.sourceTopic ?? ""]?.[String(currentPrompt?.question)];
+    const cpuText = [currentPrompt?.answer, second].find(s => s && !roundEntries.some(e => isRival(e.teamId) && e.text === s)) ?? "";
+    if (cgmPool.length > 0 && (!cpuText || Math.random() < CPU_WRONG_CHANCE_BY_DIFFICULTY[difficulty])) {
       // A real mistake from this round's own topic, and one that is not already on the board.
+      // Not one from an earlier round either, as long as the topic has others.
       const free = cgmPool.filter(item => !bounties.some(b => b.originalWrongText === item.question));
-      const topicMatches = free.filter(item => item.sourceTopic === currentPrompt?.sourceTopic);
+      const fromTopic = free.filter(item => item.sourceTopic === currentPrompt?.sourceTopic);
+      const unused = fromTopic.filter(item => !usedMistakes.current.has(item.question));
+      const topicMatches = unused.length > 0 ? unused : fromTopic;
       const wrongCandidates = topicMatches.length > 0 ? topicMatches : free.length > 0 ? free : cgmPool;
-      resolveRoundWrong(cpuId, wrongCandidates[Math.floor(Math.random() * wrongCandidates.length)].question);
+      const mistake = wrongCandidates[Math.floor(Math.random() * wrongCandidates.length)].question;
+      usedMistakes.current.add(mistake);
+      resolveRoundWrong(cpuId, mistake);
       return;
     }
-    // Its right sentence is this round's own example answer, never an invented one. Only one player can write that
-    // exact sentence, so the second one just gets its points. The text also goes into its entry, for the recap.
-    const taken = roundEntries.some(e => isRival(e.teamId) && e.text);
-    const cpuText = taken ? "" : currentPrompt?.answer ?? "";
+    // The text also goes into its entry, for the recap.
     setRoundEntries(prev => prev.map(e => (e.teamId === cpuId ? { ...e, text: cpuText } : e)));
     resolveRoundCorrect(cpuId);
     if (cpuText) {
@@ -517,9 +525,14 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
   // several teams. The student gets a rival's wrong sentence first, with no clock on it, and also their own once it comes
   // back with a mistake that the computer players can't find (see resolveRivalFix).
   const studentId = propTeams[0]?.id;
+  // What the rules would change in the student's sentence, or null when they can't find or repair the mistake.
+  const studentFix = (text: string) => {
+    const review = currentPrompt ? reviewSentence(text, currentPrompt) : null;
+    return review?.repaired ? review : null;
+  };
   const chaserOf = (b: Bounty) => {
     if (b.resolved || b.claimedBy !== undefined || (isRival(b.originalTeamId) && b.excludedTeamId !== studentId)) return undefined;
-    if (b.originalTeamId === studentId && b.excludedTeamId !== studentId && findMistakes(b.wrongText).mistakes.length === 0) return undefined;
+    if (b.originalTeamId === studentId && b.excludedTeamId !== studentId && !studentFix(b.wrongText)) return undefined;
     const able = teams.filter(t => isRival(t.id) && t.id !== b.originalTeamId && t.id !== b.excludedTeamId);
     return able[b.id % able.length];
   };
@@ -533,7 +546,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
   );
 
   // A computer player's try. A rival's sentence has a known answer, so the game knows if the fix is right. With the
-  // student's own sentence, fixed rules find typical mistakes (lib/grammarCheck): the fix, right or wrong, goes on the
+  // student's own sentence, fixed rules find typical mistakes (lib/ownSentence): the fix, right or wrong, goes on the
   // poster and the teacher judges it, like any team's. A mistake the rules don't know is one it can't fix.
   const resolveRivalFix = (bountyId: number, cpuId: string | number) => {
     const bounty = bounties.find(b => b.id === bountyId);
@@ -545,9 +558,9 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore: on
       else resolveCpuFixFailure(bountyId);
       return;
     }
-    const { text, mistakes } = findMistakes(bounty.wrongText);
-    if (mistakes.length === 0) { resolveCpuFixFailure(bountyId); return; }
-    submitBountyFix(bountyId, cpuId, works ? text : mistakes[Math.floor(Math.random() * mistakes.length)].wrongFix);
+    const fix = studentFix(bounty.wrongText);
+    if (!fix || (!works && fix.wrongFixes.length === 0)) { resolveCpuFixFailure(bountyId); return; }
+    submitBountyFix(bountyId, cpuId, works ? fix.right : fix.wrongFixes[Math.floor(Math.random() * fix.wrongFixes.length)]);
   };
 
   const roundComplete = roundEntries.length > 0 && roundEntries.every(e => e.resolved);

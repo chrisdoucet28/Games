@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { QuestionData } from "../../types";
-import { checkOpen, checkTyped } from "../../lib/answerCheck";
+import { checkOpen, checkTyped, plainWords } from "../../lib/answerCheck";
 import { soloTask, type SoloTask } from "../../lib/soloTasks";
 import { KeepSentence, taskText, worthReading } from "../../lib/studentSentences";
 import { checkVocab } from "../../lib/vocabCheck";
@@ -160,21 +160,23 @@ export function TypeAnswer({ task, judge, onMark }: { task: Extract<SoloTask, { 
 let prefersTyping = false;
 
 // `question` goes with the sentence to the student's teacher, if they send it (see SendToTeacher).
-export function SpeakAnswer({ task, question, onMark }: { task: Extract<SoloTask, { kind: "open" }>; question: QuestionData; onMark: (correct: boolean, text: string) => void }) {
+// `anything`: the game itself decides what is wrong with the sentence, so only a single word is stopped here.
+export function SpeakAnswer({ task, question, onMark, anything = false }: { task: Extract<SoloTask, { kind: "open" }>; question: QuestionData; anything?: boolean; onMark: (correct: boolean, text: string) => void }) {
   const keep = useContext(KeepSentence);
   const [typing, setTyping] = useState(() => !!task.typing || prefersTyping || !canListen());
   const [text, setText] = useState("");
   const [message, setMessage] = useState("");
-  // The microphone stops at a pause, so a second sentence is added to the first.
+  // "Say more" adds to what was said before.
   const before = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => grow(field.current));
-  const { listening, problem, start, stop } = useSpeech(heard => setText(`${before.current} ${heard}`.trim()));
+  const { listening, problem, start, stop, halt } = useSpeech(heard => setText(`${before.current} ${heard}`.trim()));
   const blocked = problem === "blocked";
   const showTyping = typing || blocked;
   const choose = (t: boolean) => { if (!task.typing) prefersTyping = t; setTyping(t); setMessage(""); };
   const check = () => {
-    const missing = (task.vocab && checkVocab(text, task.vocab)) ?? checkOpen(text, task);
+    halt();
+    const missing = anything ? (plainWords(text).length < 2 ? "Write a full sentence." : null) : (task.vocab && checkVocab(text, task.vocab)) ?? checkOpen(text, task);
     if (missing) { setMessage(missing); return; }
     if (!task.compare && question.sourceTopic && worthReading(text)) keep?.({ topic: question.sourceTopic, prompt: taskText(question), sentence: text.trim(), spoken: !showTyping });
     onMark(true, text.trim());
@@ -185,7 +187,7 @@ export function SpeakAnswer({ task, question, onMark }: { task: Extract<SoloTask
       {blocked && <div role="status" style={note}>The microphone isn't working here, so type your answer.</div>}
       {!showTyping && (text === "" || listening) && (
         <button type="button" onClick={listening ? stop : () => speak(false)} style={{ ...bigButton(listening ? "#FCA5A5" : "#86EFAC"), minHeight: 64, fontSize: 19 }}>
-          <Icon name="mic" size={22} /> {listening ? "Listening… tap when you finish" : "Tap and speak"}
+          <Icon name="mic" size={22} /> {listening ? "Listening… take your time" : "Tap and speak"}
         </button>
       )}
       {(showTyping || text !== "") && (
@@ -194,7 +196,7 @@ export function SpeakAnswer({ task, question, onMark }: { task: Extract<SoloTask
           style={{ ...box, resize: "none", lineHeight: 1.35, display: "block", marginTop: listening ? 12 : 0 }} />
       )}
       {(message || (problem === "silent" && !text)) && <div role="status" style={{ ...note, marginTop: 8 }}>{message || "We didn't hear anything. Try again."}</div>}
-      {text !== "" && !listening && <button type="submit" style={bigButton("#FCD34D")}>Check</button>}
+      {text !== "" && <button type="submit" style={bigButton("#FCD34D")}>Check</button>}
       <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
         {!showTyping && text !== "" && !listening && <><button type="button" onClick={() => speak(true)} style={plainButton}>Say more</button><button type="button" onClick={() => speak(false)} style={plainButton}>Start again</button></>}
         {!listening && !blocked && canListen() && <button type="button" onClick={() => choose(!typing)} style={plainButton}>{typing ? "Speak instead" : "Type instead"}</button>}

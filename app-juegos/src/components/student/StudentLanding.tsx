@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { setMetaDescription } from "../../lib/pageMeta";
 import { BADGES } from "../../data/studentRewards";
+import { isStudentSide, rememberStudentSide } from "../../lib/studentSide";
 import { Icon } from "../shared/Icon";
 
 // The logged-out front door for students: what a phone visitor lands on, and what /students shows on
@@ -12,6 +13,7 @@ const SKY = "#0369A1";
 
 export function StudentLanding({ onAuth, onTeacherSite }: { onAuth: () => void; onTeacherSite: () => void }) {
   useEffect(() => {
+    if (!isStudentSide()) rememberStudentSide();
     document.title = "ClassCade for Students: Free English Practice, Lessons and Badges";
     setMetaDescription("Practice English on your phone for free: games, quick quizzes, short lessons from A1 to C1, daily streaks and badges. Make a free student account to save your progress.");
   }, []);

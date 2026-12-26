@@ -46,7 +46,7 @@ export function PracticeScreen() {
   // Everything student-specific is additive: logged out (and for teachers) this screen behaves
   // exactly as it always has. `?topic=<id>` (used by the lesson page's "Practice this topic" link)
   // just preselects that topic.
-  const { isStudent, loggedIn } = useStudentSession();
+  const { isStudent, loggedIn, home } = useStudentSession();
   const { reward, report, reset: resetReward, retry: retrySave } = useRoundReward(isStudent);
   const roundIdRef = useRef("");
 
@@ -137,7 +137,7 @@ export function PracticeScreen() {
 
   return (
     <div style={{ minHeight: "100vh", background: BG, fontFamily: "'Segoe UI',system-ui,sans-serif" }}>
-      <BackBar isStudent={isStudent} />
+      <BackBar home={home} />
       {/* Full-height intro hero only on the picker — it's a one-time "here's what this page is"
           moment. On a phone, keeping it at full size through the quiz and summary too ate roughly a
           third of the screen on every single question for chrome that had already done its job (and

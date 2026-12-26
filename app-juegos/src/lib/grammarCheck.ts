@@ -189,6 +189,8 @@ const RULES: Rule[] = [
   rule("(i'm|i am|he's|he is|she's|she is) born", ([, p]) => { const w = p.split(/[' ]/)[0]; return [`${w} was born`, `${w} born`, "Say “was born”."]; }),
   rule("(i|he|she|we|they) born", ([, p], at) => !starts(at) ? null : [`${p} ${isOne(p) || low(p) === "i" ? "was" : "were"} born`, `${p} ${am(p)} born`, "Say “was born” or “were born”."]),
   rule("(i|he|she|we|they) (?:have|has) ((?:\\d+|[a-z]+) years old)", ([, p, y], at) => !starts(at) ? null : [`${p} ${am(p)} ${y}`, `${p} ${am(p)} having ${y}`, `For ages, use “be”: “${am(p)}”.`]),
+  rule("(i|he|she|we|they) be", ([, p], at) => !starts(at) ? null : [`${p} ${am(p)}`, `${p} being`, `After “${p}”, say “${am(p)}”, not “be”.`]),
+  rule("(i|he|she|we|they) (interested in|afraid of|allergic to|responsible for|proud of|hungry|busy|late for)", ([, p, a], at) => !starts(at) ? null : [`${p} ${am(p)} ${a}`, `${p} ${low(p) === "i" || !isOne(p) ? "have" : "has"} ${a}`, `You need “${am(p)}” here: “${low(p) === "i" ? "I" : low(p)} ${am(p)} ${low(a)}”.`]),
   rule("(it's|it is) depends?", ([, i]) => [`${i[0]}t depends`, `${i} depending`, "Say “it depends”."]),
   // I don't know nothing
   rule("(don't|doesn't|didn't|can't|couldn't|won't|haven't|hasn't) (\\w+) (nothing|nobody|nowhere)(?! (?:but|else))", ([, a, v, n]) => { const r = low(n).replace("no", "any"); return [`${a} ${v} ${r}`, `${a} ${v} no ${r}`, `Use only one negative: “${low(a)}” and “${r}”.`]; }),

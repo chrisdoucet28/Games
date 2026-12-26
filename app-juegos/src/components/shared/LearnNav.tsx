@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LESSON_TOPICS, LEVEL_COLOR, FOCUS_LABEL, matchesTopicSearch, type LearnTopic } from "../../data/learnTopics";
 import { FOCUS_ORDER, focusOf, levelOf, menuGroups, prevNext, relatedLessons, focusIndexHref } from "../../data/learnNav";
+import { useStudentSession } from "../../hooks/useStudentSession";
 import { Icon } from "./Icon";
 
 // Navigation for the public Learn pages (/learn and /learn/<id>): a menu bar with a dropdown per
@@ -20,6 +21,7 @@ const lessonHref = (id: string) => `/learn/${id}`;
 // so it's reachable from anywhere on a long lesson. The panel opens on click (not hover) so it works
 // the same on a phone, and closes on outside click, Escape, or picking something.
 export function LearnNavBar({ currentId }: { currentId?: string }) {
+  const { home } = useStudentSession();
   const [open, setOpen] = useState<string | null>(null);
   const [term, setTerm] = useState("");
   const barRef = useRef<HTMLDivElement>(null);
@@ -47,6 +49,10 @@ export function LearnNavBar({ currentId }: { currentId?: string }) {
   return (
     <div style={{ position: "sticky", top: 0, zIndex: 50, background: "white", borderBottom: "2px solid rgba(3,105,161,0.2)", boxShadow: "0 2px 8px rgba(12,30,61,0.06)" }}>
       <div ref={barRef} style={{ position: "relative", maxWidth: "760px", margin: "0 auto", padding: "8px 12px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
+        {/* A row of its own, so leaving never means scrolling to the end of the page. */}
+        <a href={home.href} style={{ flex: "1 0 100%", boxSizing: "border-box", color: NAVY, fontWeight: 800, fontSize: "14px", textDecoration: "none", padding: "8px", display: "flex", alignItems: "center", gap: "7px" }}>
+          <Icon name="back" size={13} color={NAVY} /> {home.label}
+        </a>
         <a href="/learn" style={{ color: SKY, fontWeight: 900, fontSize: "13px", textDecoration: "none", padding: "8px 8px", display: "inline-flex", alignItems: "center", gap: "5px" }}>
           <Icon name="learn" size={14} color={SKY} /> Learn
         </a>
@@ -118,12 +124,13 @@ export function LearnNavBar({ currentId }: { currentId?: string }) {
 
 // ── Breadcrumb ──────────────────────────────────────────────────────────────────────────────────
 export function LearnBreadcrumb({ topic }: { topic: LearnTopic }) {
+  const { home } = useStudentSession();
   const focus = focusOf(topic);
   const level = levelOf(topic);
   const link: React.CSSProperties = { color: "#BAE6FD", textDecoration: "none", fontWeight: 700 };
   return (
     <nav aria-label="Breadcrumb" style={{ fontSize: "12px", color: "#7DB8DB", marginBottom: "4px" }}>
-      <a href="/" style={link}>ClassCade</a> › <a href="/learn" style={link}>Learn</a> › <a href={focusIndexHref(focus, level)} style={link}>{FOCUS_LABEL[focus]} {level}</a> › <span aria-current="page">{topic.lesson.title}</span>
+      <a href={home.href} style={link}>ClassCade</a> › <a href="/learn" style={link}>Learn</a> › <a href={focusIndexHref(focus, level)} style={link}>{FOCUS_LABEL[focus]} {level}</a> › <span aria-current="page">{topic.lesson.title}</span>
     </nav>
   );
 }
@@ -132,7 +139,7 @@ export function LearnBreadcrumb({ topic }: { topic: LearnTopic }) {
 // Visitors and students get the solo quiz (works on a phone, no account). A signed-in teacher's main
 // button is a game for their class instead, with the solo quiz as the small link. A signed-out
 // visitor who is a teacher still gets a small "play it with your class" link.
-export function PlayAsGameCard({ topic, isTeacher }: { topic: LearnTopic; isTeacher: boolean }) {
+export function PlayAsGameCard({ topic, isTeacher, forStudent = false }: { topic: LearnTopic; isTeacher: boolean; forStudent?: boolean }) {
   const solo = `/practice?topic=${topic.id}`;
   const classGame = `/?playTopic=${topic.id}`;
   const btn: React.CSSProperties = {
@@ -150,7 +157,7 @@ export function PlayAsGameCard({ topic, isTeacher }: { topic: LearnTopic; isTeac
             ? "A team game for your class on this lesson, or a quick solo quiz."
             : "A quick quiz on this topic. No account needed, works on your phone."}
           {" "}
-          <a href={isTeacher ? solo : classGame} style={small}>{isTeacher ? "Try the solo quiz" : "Teacher? Play it with your class"}</a>
+          <a href={isTeacher ? solo : forStudent ? `/play?topics=${topic.id}` : classGame} style={small}>{isTeacher ? "Try the solo quiz" : forStudent ? "Or play a game alone" : "Teacher? Play it with your class"}</a>
         </div>
       </div>
       {isTeacher

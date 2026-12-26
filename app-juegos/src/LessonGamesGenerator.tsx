@@ -583,6 +583,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       color: TEAM_COLORS[i] ?? t.color,
       mascot: null,
       score: 0,
+      rivals: undefined,
     })));
   };
 
@@ -1289,10 +1290,12 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     // scores as a fallback before ever defaulting to 0, so a name only reads as genuinely new if
     // it isn't in EITHER source.
     let persistedScores: Record<string, number> = {};
+    const rivalsByName = new Map(teams.map(t => [t.name, t.rivals]));
     if (activeClassId) {
       try {
         const cls = await getClass(activeClassId);
         persistedScores = Object.fromEntries((cls?.teams ?? []).map(t => [t.name, t.score]));
+        cls?.teams.forEach(t => { if (t.rivals) rivalsByName.set(t.name, t.rivals); });
       } catch {
         // Best-effort — if this fails, fall through to the same 0-default as before rather than
         // blocking setup entirely over a transient fetch error.
@@ -1300,7 +1303,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     }
     const builtTeams = teamNames.slice(0, numTeams).map((name, i) => ({
       id: i, name, color: TEAM_COLORS[teamColors[i] ?? i], mascot: teamMascots[i] ?? null,
-      score: existingScores[name] ?? persistedScores[name] ?? 0,
+      score: existingScores[name] ?? persistedScores[name] ?? 0, rivals: rivalsByName.get(name),
     }));
     if (builtTeams.every(t => t.score === 0)) forgetRivals();
     setTeams(builtTeams);

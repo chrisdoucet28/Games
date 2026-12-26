@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TEAM_COLORS } from "../../data/constants";
 import { setMusicContext, setMusicGame } from "../../lib/music";
 import { plainWords } from "../../lib/answerCheck";
-import { findMistakes } from "../../lib/grammarCheck";
+import { reviewSentence } from "../../lib/ownSentence";
 import { pickRivals, shuffled, type SoloAnswer, type SoloGameProps, type SoloLevel } from "../../lib/soloGames";
 import { playSound } from "../../lib/sounds";
-import { checkVocab } from "../../lib/vocabCheck";
+import { SECOND_SENTENCES } from "../../data/secondSentences";
 import { soloTask, type SoloTask } from "../../lib/soloTasks";
 import type { QuestionData, Team } from "../../types";
 import { BoardHeader, BountyCard, BountyStyles, CpuRoundEntryCard } from "../shared/BountyPieces";
@@ -20,8 +20,8 @@ import { bigButton, SOLO_INK } from "./soloStyles";
 // writes a sentence with the same word, a wrong sentence becomes a WANTED poster, and anyone except its
 // writer can fix it for the bounty. Here two computer players write too. Their wrong sentences are the
 // topic's own "correct grammar mistakes", so the computer knows the right answer and can check the fix.
-// The student's own sentence is checked with fixed rules (lib/grammarCheck). If they find a mistake it becomes a
-// poster too: the computer players try first, and a wrong try goes back to the student. The rules only know
+// The student's own sentence is checked with fixed rules (lib/ownSentence): the word on the card, a full sentence, and
+// typical grammar mistakes. If they find a mistake it becomes a poster too: the computer players try first, and a wrong try goes back to the student. The rules only know
 // typical mistakes, so a sentence they accept can still be wrong. One difference: a claimed bounty has a time
 // limit, because nobody is there to say "hurry up".
 const ROUNDS = 8;
@@ -39,9 +39,9 @@ const RIVALS: Record<SoloLevel, { wrong: [number, number]; fixes: [number, numbe
 type FixTask = Extract<SoloTask, { kind: "type" }>;
 type Wrong = { question: QuestionData; task: FixTask };
 // The student's own sentence with a mistake: what it should be, and why.
-type Own = { text: string; right: string; why: string };
-// What a computer player wrote: a wrong sentence, or nothing wrong.
-type Entry = { player: 1 | 2; wrong: Wrong | null };
+type Own = { text: string; right: string; why: string; wrongFixes: string[] };
+// What a computer player wrote: a wrong sentence, or a right one.
+type Entry = { player: 1 | 2; wrong: Wrong | null; text: string };
 type Closed = { by: number | null; text: string };
 
 const between = ([low, high]: [number, number]) => low + Math.random() * (high - low);
@@ -89,14 +89,19 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
   };
 
   const handIn = (ok: boolean, text: string) => {
-    const check = ok ? findMistakes(text) : null;
-    const own = check?.mistakes.length ? { text, right: check.text, why: [...new Set(check.mistakes.map(m => m.why))].slice(0, 3).join(" ") } : null;
+    const review = ok ? reviewSentence(text, word) : null;
+    const own = review && { text, right: review.right, why: review.why, wrongFixes: review.wrongFixes };
     log(word, ok && !own);
     setMine({ text: ok ? text : "", wrong: own });
     if (own) say(`There's a mistake. Your sentence is now a bounty: ${VALUE * 2} pts!`, false);
     else if (ok) { pay(0, VALUE); playSound("bounty"); say(`You got it! +${VALUE} pts`, true); }
     const wrong = RIVALS[level].wrong;
-    setEntries(([1, 2] as const).map(player => ({ player, wrong: Math.random() < wrong[player - 1] ? nextMistake() : null })));
+    // The right sentences they can write: a second one with this word, then the example (unless the student's sentence needs it as its fix). With none left, it's a mistake.
+    const free = [SECOND_SENTENCES[word.sourceTopic ?? ""]?.[String(word.question)], review && !review.repaired ? undefined : String(word.answer)].filter((s): s is string => !!s);
+    setEntries(([1, 2] as const).map(player => {
+      const mistake = free.length === 0 || Math.random() < wrong[player - 1] ? nextMistake() : null;
+      return { player, wrong: mistake, text: mistake ? "" : free.shift() ?? "" };
+    }));
   };
 
   // The computer players hand in one after the other, once the student has finished writing.
@@ -171,6 +176,7 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
                     </>
                   )}
                   {i > 0 && !wrong && <div style={{ fontSize: 15, fontWeight: 800, color: "#166534" }}><Icon name="check" size={13} /> Right first time</div>}
+                  {i > 0 && !wrong && entries[i - 1].text && <div style={{ ...line("#F0FDF4", "#BBF7D0", "#166534"), marginTop: 6 }}>“{entries[i - 1].text}”</div>}
                   {first && (
                     <>
                       <div style={{ ...tag, color: "#B91C1C" }}>First try</div>
@@ -180,7 +186,7 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
                       {why && <div style={{ fontSize: 14, color: "#374151", marginTop: 6, lineHeight: 1.4 }}>{why}</div>}
                     </>
                   )}
-                  {i === 0 && (
+                  {i === 0 && !entries.some(e => e.text === word.answer) && closed[0]?.text !== word.answer && (
                     <>
                       <div style={{ ...tag, color: "#92400E", marginTop: 8 }}>One way to say it</div>
                       <div style={line("#FFFBEB", "#FCD34D", "#92400E")}>“{word.answer}”</div>
@@ -199,13 +205,13 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
               <div style={{ fontWeight: 900, fontSize: 14, color: "#B45309", marginBottom: 6 }}>Everyone writes a sentence with this</div>
               <TopicTag question={word} color="#7C2D12" />
               <div style={{ fontWeight: 900, fontSize: "clamp(20px,5vw,30px)", lineHeight: 1.25, marginBottom: 12, overflowWrap: "break-word" }}>{task.prompt}</div>
-              <SpeakAnswer key={round} task={{ ...task, typing: true }} question={word} onMark={handIn} />
+              <SpeakAnswer key={round} task={{ ...task, typing: true }} question={word} onMark={handIn} anything />
             </div>
           )}
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
             {mine?.wrong && !closed[0] && (
               <Poster key={`${round}-0`} writer={0} own={mine.wrong} teams={teams} level={level} busy={fixing} onFixing={setFixing}
-                judge={text => (task.vocab ? checkVocab(text, task.vocab) : null)}
+                card={word}
                 onMiss={(who, value) => say(who === 0 ? `Not right. The bounty is now ${value} pts!` : `${teams[who].name} got it wrong. Now you can fix it for ${value} pts!`, false)}
                 onClosed={(by, value, text) => close(0, by, value, text)} />
             )}
@@ -223,11 +229,11 @@ export function SoloBounty({ questions, level, mascot, onFinish }: SoloGameProps
 }
 
 // One WANTED poster: who may claim it, who is fixing it, and what it is worth now.
-function Poster({ writer, wrong, own, judge, teams, level, busy, onFixing, onTried, onMiss, onClosed }: {
+function Poster({ writer, wrong, own, card, teams, level, busy, onFixing, onTried, onMiss, onClosed }: {
   writer: number;
   wrong?: Wrong; // a computer player's sentence, with a known answer
   own?: Own; // or the student's
-  judge?: (text: string) => string | null; // what the student's own sentence must have
+  card?: QuestionData; // and the card it was written for
   teams: Team[]; level: SoloLevel;
   busy: boolean; // the student is already fixing the other poster
   onFixing: (on: boolean) => void;
@@ -241,23 +247,25 @@ function Poster({ writer, wrong, own, judge, teams, level, busy, onFixing, onTri
   const [barred, setBarred] = useState(writer); // whoever got it wrong last lets someone else try
   const [left, setLeft] = useState(rules.seconds);
   // What the poster says now: with the student's own sentence, a wrong fix takes its place, as in class.
-  const [now, setNow] = useState(() => own ?? { text: wrong?.task.start ?? "", right: wrong?.task.accepted[0] ?? "", why: "" });
+  const [now, setNow] = useState(() => own ?? { text: wrong?.task.start ?? "", right: wrong?.task.accepted[0] ?? "", why: "", wrongFixes: [] });
   const [tried, setTried] = useState([now.text]);
   const [changedBy, setChangedBy] = useState<number | null>(null);
   const value = VALUE * (misses + 1);
 
-  // A computer player's wrong fix: only one of two mistakes fixed, or the mistake changed into another one.
+  // A computer player's wrong fix: only one of two mistakes fixed, or the mistake changed into another one. With no
+  // such fix (the word is missing completely) the poster stays as it is.
   const wrongFix = (): Own => {
-    const { mistakes } = findMistakes(now.text);
-    const text = shuffled(mistakes.map(m => m.wrongFix)).find(w => !same(w, now.right) && !tried.some(x => same(x, w)));
-    return text ? { ...now, text } : now;
+    const text = shuffled(now.wrongFixes).find(w => !same(w, now.right) && !tried.some(x => same(x, w)));
+    if (!text) return now;
+    const review = card && reviewSentence(text, card);
+    return review ? { ...review, text } : { ...now, text };
   };
   const finish = (who: number, ok: boolean, typed = "") => {
     if (who === 0) { onFixing(false); onTried?.(ok); }
     if (ok) { onClosed(who, value, own && who === 0 ? typed : now.right); return; }
     if (misses + 1 >= MAX_MISSES) { onClosed(null, 0, own ? own.right : now.right); return; }
     if (own) {
-      const next = who === 0 ? (typed ? { ...now, text: typed, right: findMistakes(typed).text } : now) : wrongFix();
+      const next = who === 0 ? (typed && card ? { ...now, ...reviewSentence(typed, card), text: typed } : now) : wrongFix();
       if (next.text !== now.text) { setNow(next); setTried(t => [...t, next.text]); setChangedBy(who); }
     }
     setMisses(misses + 1); setBarred(who); setClaimedBy(null);
@@ -296,14 +304,12 @@ function Poster({ writer, wrong, own, judge, teams, level, busy, onFixing, onTri
   const reply = wrong?.task.prompt.startsWith("Correct the reply") ? wrong.task.prompt : null;
   const name = (who: number) => (who === 0 ? "You" : teams[who].name);
   const check = (text: string): boolean | string => {
-    const missing = judge?.(text);
-    if (missing) return missing;
     if (tried.some(t => same(t, text))) return "Someone tried that already. Change something else.";
-    return findMistakes(text).mistakes.length === 0;
+    return !card || reviewSentence(text, card) === null;
   };
   return (
     <div style={{ width: 400, maxWidth: "100%" }}>
-      <div style={{ textAlign: "center", fontWeight: 800, fontSize: 15, color: "#78350F", marginBottom: 4 }}>{changedBy === null ? `${name(writer)} wrote this` : `${name(changedBy)} changed it to this`}{reply && <><br />{reply}</>}</div>
+      <div style={{ textAlign: "center", fontWeight: 800, fontSize: 15, color: "#78350F", marginBottom: 4 }}>{changedBy === null ? `${name(writer)} wrote this` : `${name(changedBy)} changed it to this`}{reply && <><br />{reply}</>}{card && <><br />The word: {String(card.question)}</>}</div>
       <BountyCard
         bounty={{ id: writer, originalTeamId: writer, wrongText: now.text, originalWrongText: now.text, value, missCount: misses, excludedTeamId: barred, claimedBy: claimedBy ?? undefined, resolved: false }}
         team={claimedBy === null ? undefined : teams[claimedBy]}

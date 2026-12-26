@@ -63,7 +63,7 @@ export function SoloScreen() {
   const [round, setRound] = useState(0);
   const [outcome, setOutcome] = useState<(SoloOutcome & { before: number | null; isNew: boolean }) | null>(null);
   const [mascot, setMascot] = useState(deviceMascot);
-  const { isStudent, loggedIn } = useStudentSession();
+  const { isStudent, loggedIn, home } = useStudentSession();
   const { reward, report, reset, retry } = useRoundReward(isStudent);
   const isStudentRef = useRef(isStudent);
   useEffect(() => { isStudentRef.current = isStudent; }, [isStudent]);
@@ -138,7 +138,7 @@ export function SoloScreen() {
 
   if (phase === "pick" || !game || !gameId) return (
     <div style={{ ...page, background: "#F0F9FF" }}>
-      <BackBar isStudent={isStudent} />
+      <BackBar home={home} />
       <div style={{ background: "linear-gradient(160deg,#0C1E3D 0%,#0369A1 45%,#0EA5E9 100%)", padding: "30px 20px 26px", textAlign: "center" }}>
         <Icon name="controller" size={36} color="#FCD34D" />
         <h1 style={{ color: "#FFFFFF", fontSize: "26px", fontWeight: 900, margin: "6px 0 0" }}>Play on your own</h1>

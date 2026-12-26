@@ -1300,7 +1300,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           </div>
         )}
 
-        {selfPlay && (phase === "discuss" || phase === "vote" || (phase === "speak" && speakTeam.id === selfMe)) && (
+        {selfPlay && (phase === "discuss" || phase === "vote" || (phase === "speak" && speakTeam.id !== selfMe)) && (
           <div style={{ background: isSpy(selfMe) ? "#7F1D1D" : "#1D4ED8", border: "3px solid #1A1A2E", borderRadius: 14, padding: "10px 12px", marginBottom: 12, color: "#FFFFFF", textAlign: "center" }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{isSpy(selfMe) ? "You are the SPY! Your topic:" : "Your topic:"}</div>
             <div style={{ fontSize: 19, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? spyRound.spyTopic : round.crewmateTopic}</div>
@@ -1496,7 +1496,13 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               )}
               {selfPlay && speakTeam.id === selfMe ? (
                 <div style={{ background: "#FFFFFF", color: "#1A1A2E", border: "3px solid #1A1A2E", borderRadius: 14, padding: 12 }}>
-                  <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>Say 2 or 3 sentences about your topic.</div>
+                  {/* The whole card, right above the button: on a phone nothing higher up is on the screen while speaking. */}
+                  <div style={{ background: isSpy(selfMe) ? "#7F1D1D" : "#1D4ED8", borderRadius: 10, padding: "9px 11px", marginBottom: 10, color: "#FFFFFF" }}>
+                    <div style={{ fontSize: 14, fontWeight: 700 }}>{isSpy(selfMe) ? "You are the SPY! Your card:" : "Your card:"}</div>
+                    <div style={{ fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? spyRound.spyTopic : round.crewmateTopic}</div>
+                    <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt}</div>
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>Say 2 or 3 sentences about it.</div>
                   <SpeakAnswer key={ri} task={selfTask} question={selfQuestion} onMark={selfSpeaks} />
                 </div>
               ) : <button

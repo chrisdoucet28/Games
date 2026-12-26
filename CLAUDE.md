@@ -176,6 +176,10 @@ classroom habit: ask the owner.
   grammar structure with two syntactic slots that are inherently one grammar point (`"'so' +
   adjective + 'that'"`, `"'enough' + noun + 'to' + infinitive"`) is also fine — that's one
   structure, not two words.
+- **Bounty Board second sentences**: after adding a topic or changing its `use vocabulary in a sentence` items, run
+  `npx tsx scripts/make-second-sentences.ts` and then `npx tsx scripts/check-own-sentences.ts` from `app-juegos/`. The first finds a second
+  right sentence for each card in the topic's own content, for the second computer player. The second checks that the game never
+  calls a right example wrong.
 - **Billing**: free tier = 1 class + 2 teams per game (the class limit is enforced server-side by
   a Postgres trigger, not just the UI; the team limit is UI-only, a deliberate tradeoff). Paid =
   unlimited classes + up to 5 teams. `public.subscriptions` is Stripe-agnostic by design (a

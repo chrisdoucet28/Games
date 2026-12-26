@@ -27,6 +27,11 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Missing words count in Bounty Board.** For one student, a sentence without the word on the card ("was about leave"), or one that is too short, now becomes a bounty too. Before, the game only gave a reminder. Every computer player now shows a real sentence at the end of the round.
+- **(Dec 26) More time to speak.** The microphone now waits through pauses, so slow or shy speakers can finish their sentence.
+- **(Dec 26) Your card stays on the screen in Spy Among Us.** In the game for one student, the topic and the prompt are right above the speaking button.
+- **(Dec 26) Computer players remember their points.** In a class with one team, the same two computer players come back next lesson with the points they had.
+- **(Dec 26) Students stay on the student pages.** "Back" in Learn, the quiz and the games now returns a student to the student page, and it is always at the top.
 - **(Dec 26) Your own sentence can become a bounty.** In Bounty Board for one student, the game now spots typical grammar mistakes in the student's sentence. It goes on a WANTED poster, the computer players try to fix it, and if they get it wrong the student can win it back for more points.
 - **(Dec 26) Bounty Board with one team is closer to the real game.** The computer players now show their fix of the student's wrong sentence. The teacher judges it, and a wrong fix goes back to the student for more points.
 - **(Dec 26) Clearer words in Rocket Fuel and Bounty Board.** The topic name is now above every word, on the big screen and on phones. 142 unclear prompts now show the grammar ("wrote", not "write").

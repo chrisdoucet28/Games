@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { saveStudentSettings, sendPasswordLink, type StudentLogin } from "../../lib/studentSettings";
-import { supabase } from "../../lib/supabaseClient";
+import { logOutStudent } from "../../lib/studentSide";
 
 // The student's own settings: login, password, privacy, log out, and switching to a teacher account.
 const SKY = "#0369A1";
@@ -47,7 +47,7 @@ export function AccountTab({ login, cardStyle, onSwitchToTeacher, switchError }:
         </div>
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
           {login?.hasPassword && <button type="button" disabled={busy} onClick={changePassword} style={button}>{busy ? "Sending…" : "Change password"}</button>}
-          <button type="button" onClick={() => supabase.auth.signOut()} style={button}>Log out</button>
+          <button type="button" onClick={logOutStudent} style={button}>Log out</button>
         </div>
         {message && <div role={message.ok ? "status" : "alert"} style={{ marginTop: "12px", borderRadius: "10px", padding: "10px 12px", fontSize: "14px", lineHeight: 1.45, background: message.ok ? "#DCFCE7" : "#FEE2E2", color: message.ok ? "#166534" : "#991B1B" }}>{message.text}</div>}
       </div>

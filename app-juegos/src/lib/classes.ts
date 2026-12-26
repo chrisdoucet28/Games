@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { withRivals } from "./soloOpponent";
 import type { SavedClass, Team, QuestionData, TeamRosterEntry } from "../types";
 
 export async function listClasses(): Promise<SavedClass[]> {
@@ -62,7 +63,8 @@ export type SaveProgressInput = {
 // known score untouched rather than being dropped. The only way a name should actually disappear
 // from a class for good is the explicit "remove from roster" action (deleteFromTeamRoster) — never
 // just "wasn't picked for today."
-async function mergeTeamsForPersist(classId: string, teams: Team[]): Promise<Team[]> {
+async function mergeTeamsForPersist(classId: string, playing: Team[]): Promise<Team[]> {
+  const teams = withRivals(playing); // before the wait below: the teacher may switch to another class meanwhile
   const { data, error } = await supabase
     .from("classes")
     .select("teams")
@@ -72,7 +74,11 @@ async function mergeTeamsForPersist(classId: string, teams: Team[]): Promise<Tea
 
   const persisted: Team[] = (data?.teams as Team[] | null) ?? [];
   const byName = new Map(persisted.map(t => [t.name.trim().toLowerCase(), t]));
-  teams.forEach(t => { byName.set(t.name.trim().toLowerCase(), t); });
+  teams.forEach(t => {
+    const key = t.name.trim().toLowerCase();
+    // A lesson with several teams knows nothing about computer players: keep the ones saved before.
+    byName.set(key, { ...t, rivals: teams !== playing ? t.rivals : byName.get(key)?.rivals ?? t.rivals });
+  });
   return Array.from(byName.values());
 }
 

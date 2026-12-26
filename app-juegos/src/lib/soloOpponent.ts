@@ -40,13 +40,21 @@ const toTeams = (team: Team, s: Stored): Team[] => s.players.map((p, i) => ({ id
 // The computer players this team has met in this lesson, or none.
 export const rivalsOf = (team: Team | undefined, s: Stored | null): Team[] => (team && s && s.played && s.team === teamKey(team) ? toTeams(team, s) : []);
 
-// Called when a game starts. A team back at 0 points starts level with them; so does one whose points come from an earlier lesson.
+// Called when a game starts. A team back at 0 points starts level with them. In a new lesson they come back with the points
+// saved in the class (withRivals); a team without saved ones starts level.
 export function startRivals(team: Team): Team[] {
   const known = stored && stored.team === teamKey(team) && stored.players.every(p => p.mascot !== team.mascot) ? stored : null;
-  const players = known ? known.players : pickRivals(team.mascot).map(r => ({ ...r, score: team.score }));
+  const saved = team.rivals?.length === 2 && team.rivals.every(p => p.mascot !== team.mascot) ? team.rivals : null;
+  const players = known ? known.players : saved ?? pickRivals(team.mascot).map(r => ({ ...r, score: team.score }));
   const next: Stored = { team: teamKey(team), at: Date.now(), played: true, players: team.score === 0 ? players.map(p => ({ ...p, score: 0 })) : players };
   store(next);
   return toTeams(team, next);
+}
+// The teams as they should be saved in a class: a team on its own takes its computer players along.
+export function withRivals(teams: Team[]): Team[] {
+  const s = stored;
+  if (teams.length !== 1 || !s?.played || s.team !== teamKey(teams[0])) return teams;
+  return [{ ...teams[0], rivals: s.players.map(({ name, mascot, score }) => ({ name, mascot, score })) }];
 }
 export function addRivalScore(id: string | number, delta: number) {
   const s = stored;

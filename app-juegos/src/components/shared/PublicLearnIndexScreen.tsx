@@ -21,7 +21,7 @@ export function PublicLearnIndexScreen() {
 
   // Extra UI only for a signed-in student — everyone else (and Google) sees the page exactly as
   // before. The done-set is fetched once here and passed down, not per card.
-  const { isStudent, loggedIn } = useStudentSession();
+  const { isStudent, loggedIn, studentSide, home } = useStudentSession();
   const [doneIds, setDoneIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (!isStudent) return;
@@ -52,7 +52,7 @@ export function PublicLearnIndexScreen() {
         <p style={{ color: "#BAE6FD", fontSize: "14px", maxWidth: "520px", margin: "10px auto 0", lineHeight: 1.6 }}>
           Quick, no-fluff explanations covering grammar, vocabulary, and themes from A1 to C1 — the
           same {LESSON_TOPICS.length} topics tested by{" "}
-          <a href="/" style={{ color: "#FCD34D", fontWeight: "700" }}>ClassCade</a>'s classroom games.
+          <a href={home.href} style={{ color: "#FCD34D", fontWeight: "700" }}>ClassCade</a>'s classroom games.
         </p>
       </div>
 
@@ -140,7 +140,7 @@ export function PublicLearnIndexScreen() {
 
         {/* Only pitched at someone who isn't already logged in -- a signed-in student or teacher
             has already signed up, so "Sign Up Free" makes no sense to show them. */}
-        {!loggedIn && (
+        {!loggedIn && !studentSide && (
           <div style={{ textAlign: "center", background: "white", border: "2px solid rgba(3,105,161,0.2)", borderRadius: "16px", padding: "28px 20px" }}>
             <div style={{ fontWeight: "900", fontSize: "17px", color: "#0C1E3D", marginBottom: "8px" }}>Want to turn these into a classroom game?</div>
             <p style={{ color: "#4B5563", fontSize: "14px", margin: "0 0 16px", lineHeight: 1.5 }}>
@@ -156,7 +156,7 @@ export function PublicLearnIndexScreen() {
           </div>
         )}
 
-        <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "24px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}><Icon name="back" size={13} /> {isStudent ? "Back to my page" : "Back to ClassCade"}</a>
+        <a href={home.href} style={{ display: "inline-flex", alignItems: "center", gap: "6px", marginTop: "24px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}><Icon name="back" size={13} /> {home.label}</a>
       </div>
     </div>
   );

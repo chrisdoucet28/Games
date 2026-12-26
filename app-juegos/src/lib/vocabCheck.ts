@@ -20,9 +20,13 @@ const GRAMMAR: { card: RegExp; words: RegExp; say: string }[] = [
 const low = (s: string) => s.toLowerCase().replace(/[‘’`´]/g, "'");
 
 // "be known for", "give someone a hand": the small words around the phrase change in a real sentence.
-const core = (phrase: string) => /^(someone|somebody|something)$/i.test(phrase) ? phrase : phrase.replace(/^(subject \+ )?(be|is) (?=\S)/i, "").replace(/\b(someone|somebody|something)('s)?\b/gi, " ").trim();
+export const core = (phrase: string) => /^(someone|somebody|something)$/i.test(phrase) ? phrase : phrase.replace(/^(subject \+ )?(be|is) (?=\S)/i, "").replace(/\b(someone|somebody|something)('s)?\b/gi, " ").trim();
+
+// "be used to" is not "used to": the sentence needs am, is, are, was...
+const BE = /\b(am|is|are|was|were|be|been|being|get|gets|got|getting|become|became|feel|feels|felt|seem|seems|seemed)\b|\w'(m|s|re)\b|\b(isn|aren|wasn|weren)'t\b/;
 
 function usesPhrase(text: string, phrase: string): boolean {
+  if (/^be \S/i.test(phrase) && !BE.test(low(text))) return false;
   const wanted = orderWords(core(phrase));
   if (!wanted) return false;
   const said = plainWords(text), written = writtenOut(text).split(" ");

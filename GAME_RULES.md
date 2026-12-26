@@ -24,7 +24,8 @@ Rules for this file:
 ## A class with one team
 
 - Two computer players, picked from Robo, Hoot, Dino and Penny, stay for the whole lesson. Their points add up from game to game on the
-  scoreboard and the results page, but are never saved to a class. They start again at 0 with "Reset scores", a new team or another class.
+  scoreboard and the results page, but never on the class page. They start again at 0 with "Reset scores", a new team or another class.
+- Their points are saved with the class (`rivals` on the team, never shown there), so they come back next lesson where they stopped.
 - **Both play** in Sentence Auction, Race Track, Rocket Fuel, Bounty Board, Hot Seat and Word Relay. The start page asks how good they are.
 - **One of them plays** in Battleship, Vault Heist, King of the Hill, Castle Defense, Hot Potato and Minefield.
 - No computer players in Word Whack, Order Up, Card Shuffle and Zombie Siege. In Spy Among Us the teacher is the second player.
@@ -74,6 +75,8 @@ Separate, shorter versions for one student. Students type or say the answer, as 
     before the computer players do. Same points as in class. Fixed rules for typical learner mistakes (`lib/grammarCheck.ts`, no AI) check
     the student's own sentence. A mistake makes it a poster for 40: the computer players try first, and a wrong fix sends it back to the
     student for more points. After three wrong fixes the answer is shown. The rules miss many mistakes, and then the sentence counts as right.
+    A sentence without the word on the card, or one that is too short, counts as a mistake too (`lib/ownSentence.ts`). A right computer
+    player shows the card's example or its second sentence (`data/secondSentences.ts`); with none left it makes a mistake.
   - **Spy Among Us:** 4 rounds with three computer players. They "say" prepared sentences (`data/spyTalks.ts`), and the student can listen
     to them. The student is the spy once, never in round 1. A talk needs at least 8 words. On Hard the sentences are not shown
     again at the vote. It cannot tell if the student's own sentences are really about the topic.

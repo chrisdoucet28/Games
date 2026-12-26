@@ -21,14 +21,24 @@ export const canListen = () => Recognizer() !== undefined;
 // "blocked" means speaking won't work here at all, so the game should offer typing.
 export type SpeechProblem = "blocked" | "silent";
 
+// Slow speakers need time: the browser itself stops listening after about a second of silence, so we start it again
+// until nothing new has been said for a while, or the student taps the button or Check.
+const WAIT_FOR_FIRST_WORD = 12000;
+const WAIT_AFTER_WORDS = 7000;
+// Chrome on Android repeats words when it is asked to keep listening, so there we only start it again.
+const keepsListening = () => !/Android/i.test(navigator.userAgent);
+
 export function useSpeech(onText: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [problem, setProblem] = useState<SpeechProblem | null>(null);
   const current = useRef<Recognition | null>(null);
+  const stopping = useRef(false);
   const onTextRef = useRef(onText);
   useEffect(() => { onTextRef.current = onText; }, [onText]);
 
+  const quiet = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const finish = useCallback(() => {
+    clearTimeout(quiet.current);
     current.current = null;
     setListening(false);
     setMusicSuspended(false);
@@ -38,24 +48,43 @@ export function useSpeech(onText: (text: string) => void) {
     const R = Recognizer();
     if (!R) { setProblem("blocked"); return; }
     if (current.current) return;
+    let said = ""; // from the times it listened before this one
+    let latest = "", ending = false, startedAt = 0, emptyEnds = 0;
     const r = new R();
-    let heard = false, failed = false;
+    const waitFor = (ms: number) => {
+      clearTimeout(quiet.current);
+      quiet.current = setTimeout(() => { ending = true; r.stop(); }, ms);
+    };
     r.lang = "en-US";
     r.interimResults = true;
-    r.continuous = false;
+    r.continuous = keepsListening();
     r.onresult = e => {
       const text = Array.from(e.results).map(x => x[0]?.transcript ?? "").join(" ").replace(/\s+/g, " ").trim();
-      if (text) { heard = true; onTextRef.current(text); }
+      if (!text || current.current !== r) return;
+      if (text !== latest) waitFor(WAIT_AFTER_WORDS);
+      latest = text;
+      onTextRef.current(`${said} ${text}`.trim());
     };
     r.onerror = e => {
-      failed = true;
-      if (e.error !== "aborted") setProblem(e.error === "no-speech" ? "silent" : "blocked");
+      if (e.error === "no-speech" || e.error === "aborted") return; // just silence: onend decides
+      ending = true;
+      // Words already heard are kept; the student can still say more or type.
+      if (!said && !latest) setProblem("blocked");
     };
     r.onend = () => {
       if (current.current !== r) return;
-      if (!heard && !failed) setProblem("silent");
+      emptyEnds = latest || Date.now() - startedAt > 1500 ? 0 : emptyEnds + 1;
+      said = `${said} ${latest}`.trim();
+      latest = "";
+      if (!ending && !stopping.current && emptyEnds < 3) {
+        try { startedAt = Date.now(); r.start(); return; } catch { /* the browser refuses: stop here */ }
+      }
+      if (!said) setProblem(p => p ?? "silent");
       finish();
     };
+    stopping.current = false;
+    startedAt = Date.now();
+    waitFor(WAIT_FOR_FIRST_WORD);
     setProblem(null);
     current.current = r;
     setListening(true);
@@ -64,12 +93,18 @@ export function useSpeech(onText: (text: string) => void) {
     try { r.start(); } catch { setProblem("blocked"); finish(); }
   }, [finish]);
 
-  const stop = useCallback(() => current.current?.stop(), []);
+  const stop = useCallback(() => { stopping.current = true; current.current?.stop(); }, []);
+  // Turns it off at once and keeps the words it has: for Check while it is still listening.
+  const halt = useCallback(() => {
+    const r = current.current;
+    if (r) { finish(); r.abort(); }
+  }, [finish]);
   // Leaving the question turns the microphone off.
   useEffect(() => () => {
     const r = current.current;
+    clearTimeout(quiet.current);
     if (r) { current.current = null; r.abort(); setMusicSuspended(false); }
   }, []);
 
-  return { listening, problem, start, stop };
+  return { listening, problem, start, stop, halt };
 }

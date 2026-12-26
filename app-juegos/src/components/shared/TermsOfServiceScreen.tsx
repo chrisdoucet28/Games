@@ -1,3 +1,4 @@
+import { isStudentSide } from "../../lib/studentSide";
 import { useEffect } from "react";
 
 // Companion to PrivacyPolicyScreen.tsx — same routing pattern, same reasoning. See that file's
@@ -82,7 +83,7 @@ export function TermsOfServiceScreen() {
           If we make meaningful changes to these terms, we'll update the date at the top of this page.
         </p>
 
-        <a href="/" style={{ display: "inline-block", marginTop: "20px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}>← Back to ClassCade</a>
+        <a href={isStudentSide() ? "/students" : "/"} style={{ display: "inline-block", marginTop: "20px", color: "#0369A1", fontWeight: "700", textDecoration: "none" }}>← Back to ClassCade</a>
       </div>
     </div>
   );
