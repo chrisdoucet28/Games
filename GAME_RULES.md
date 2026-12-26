@@ -106,6 +106,7 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - Everyone sees one sentence. Each team decides true or false **and** bets 25, 50, 100 or everything,
   from its own bank of 200. Right: win the bet. Wrong: lose it.
 - Optional correction: a team that says a wrong sentence is wrong must also give the correct sentence to win.
+- On phones, a correction that is still the same wrong sentence can't be sent.
 - Bank at 0: sit out one round, then return with 25. The final bank is added to the team's score.
 - **Class habit:** the choice and the bet are **secret**. On screen, teams whisper them to the teacher
   or write them down, so other teams do not hear. On phones they are private by themselves.
@@ -180,6 +181,8 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - Fuel is secret until the launch. Rockets fall one at a time, lowest first. Launch bonus 50 / 30 / 15 / 5.
 - Phones: every student on the team gets their own word and **types** a sentence, also with 10 seconds
   to think and an "I'm ready" button. The teacher marks them after the turn.
+- **Word check on phones** (also in Order Up and Bounty Board): if a word is missing or the sentence is very short, the phone says so
+  before sending. The student fixes it or taps "Send it anyway". One word alone can't be sent. It never checks grammar: the teacher does.
 
 ### Order Up (`orderup`)
 - Customers wait with 1, 2 or 3 things on their order: a sentence form, a grammar point or a word. A
@@ -194,7 +197,8 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - Every team gets the same word and **writes** its own sentence at the same time. Right: 20.
 - A wrong sentence becomes a WANTED poster for 40. A **different** team claims it and fixes it. Each
   wrong fix raises it by 20 (60, 80...).
-- Up to 8 rounds. On screen, students write on paper and the teacher types it on the board.
+- Up to 8 rounds. On screen, students write on paper and the teacher types it on the board. On phones they type, and a fix that is
+  still the same wrong sentence can't be sent.
 
 ### Hot Seat (`hotseat`)
 - One student cannot see the word. The team describes it: no saying it, no spelling it.

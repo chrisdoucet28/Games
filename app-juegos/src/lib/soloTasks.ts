@@ -5,7 +5,7 @@ import { TOPIC_OPTIONS } from "../data/topicOptions";
 import { plainWords } from "./answerCheck";
 import { near, PAST } from "./wordForms";
 import { orderWords } from "./orderCheck";
-import { vocabNeeds, type VocabNeeds } from "./vocabCheck";
+import { vocabMin, vocabNeeds, type VocabNeeds } from "./vocabCheck";
 
 // The questions for the solo versions of the classroom games. The student does what the class does:
 // types the word or the sentence, or says their own sentence. Nobody is there to judge, so a typed question
@@ -166,7 +166,7 @@ export function soloTask(q: QuestionData): SoloTask | null {
     case "correct grammar mistakes": return correct(question, answer);
     case "rewrite sentences": return rewrite(q, question, answer);
     case "finish the sentence": return { kind: "open", prompt: `${question} …`, starter: question, sample: `${question} ${answer}`, needs: [], min: 1 };
-    case "use vocabulary in a sentence": return { kind: "open", prompt: question, sample: answer, needs: [], min: Math.max(2, Math.min(4, new Set(plainWords(answer)).size)), vocab: vocabNeeds(question, answer) };
+    case "use vocabulary in a sentence": return { kind: "open", prompt: question, sample: answer, needs: [], min: vocabMin(answer), vocab: vocabNeeds(question, answer) };
     case "fill in the blank": return blank(question, answer);
     case "quick question": return quickQuestion(question, answer);
     default: return null;

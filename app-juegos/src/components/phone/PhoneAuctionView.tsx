@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
+import { checkFix } from "../../lib/phoneCheck";
+import { useSentenceCheck } from "../../hooks/useSentenceCheck";
+import { SentenceTip } from "./SentenceTip";
 import type { AuctionStatePayload, AuctionBetPayload, AuctionCorrectionPayload } from "../../lib/liveSession";
 
 type Props = {
@@ -20,6 +23,7 @@ const BET_AMOUNTS = [25, 50, 100];
 export function PhoneAuctionView({ state, teamId, onBet, onSubmitCorrection }: Props) {
   const [vote, setVote] = useState<"true" | "false" | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
+  const { tipFor, trySend, sendAnyway } = useSentenceCheck();
   // Correction Mode: this team correctly bet the sentence was wrong, and now owes a typed
   // correction before the win lands for real — see AuctionStatePayload.pendingCorrectionTeamIds.
   const [correctionText, setCorrectionText] = useState("");
@@ -51,8 +55,12 @@ export function PhoneAuctionView({ state, teamId, onBet, onSubmitCorrection }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingCorrection]);
 
+  const fixKey = `fix-${state.qi}`, fixProblem = checkFix(correctionText, state.sentence);
   const submitCorrection = () => {
     if (!correctionText.trim()) return;
+    trySend(fixKey, fixProblem, sendCorrection);
+  };
+  const sendCorrection = () => {
     onSubmitCorrection({ teamId, text: correctionText.trim() });
     setCorrectionSubmitted(true);
   };
@@ -156,6 +164,7 @@ export function PhoneAuctionView({ state, teamId, onBet, onSubmitCorrection }: P
                     marginBottom: "12px", fontFamily: "inherit", resize: "none",
                   }}
                 />
+                <SentenceTip tip={correctionText.trim() ? tipFor(fixKey, fixProblem) : null} onSendAnyway={() => sendAnyway(sendCorrection)} />
                 <button
                   onClick={submitCorrection}
                   disabled={!correctionText.trim()}

@@ -27,6 +27,9 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 26) Phones check the word before sending.** In Rocket Fuel, Bounty Board and Order Up, a student's phone now says when the
+  word is missing or the sentence is very short, so the teacher gets fewer unfinished sentences. Students can still send it. In
+  Bounty Board and Sentence Auction, a phone won't send a correction that hasn't changed. The teacher still marks the grammar.
 - **(Dec 26) Read your students' sentences.** Students in a class can send their teacher the sentences they write or say in the games
   they play alone. The teacher taps Good or corrects the sentence (Students page, or on the phone), and the student sees it on
   their own page. Students choose whether to send them, and scores don't change.

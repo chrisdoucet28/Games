@@ -23,6 +23,7 @@ import {
   type BountyBoardPhase, type BountyBoardStatePayload, type BountyBoardActionPayload,
   type Bounty, type BountyRoundEntry,
 } from "../../lib/liveSession";
+import { phoneNeeds } from "../../lib/phoneCheck";
 
 const GM = GAME_MODES.find(g => g.id === "bounty")!;
 
@@ -721,6 +722,7 @@ export function BountyBoardGame({ questions, teams: propTeams, onUpdateScore, on
         roundNumber: roundNumberRef.current,
         totalRounds,
         promptText: currentPromptRef.current?.question ?? "",
+        promptNeeds: currentPromptRef.current ? phoneNeeds(currentPromptRef.current) : undefined,
         roundEntries: roundEntriesRef.current,
         bounties: bountiesRef.current,
         scores,

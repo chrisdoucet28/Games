@@ -1,6 +1,7 @@
 import { supabase } from "./supabaseClient";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import type { TeamColor } from "../types";
+import type { PhoneNeeds } from "./phoneCheck";
 import type { ParsedMCQ, MissedMCQ, Difficulty } from "../hooks/useMoleGame";
 
 // Short, hand-typeable fallback code — excludes visually ambiguous characters (0/O, 1/I/l) since
@@ -752,6 +753,7 @@ export type BountyBoardStatePayload = {
   roundNumber: number;
   totalRounds: number;
   promptText: string;
+  promptNeeds?: PhoneNeeds; // what the phone checks before sending (lib/phoneCheck.ts)
   roundEntries: BountyRoundEntry[];
   bounties: Bounty[];
   scores: Record<string, number>;
@@ -857,7 +859,8 @@ export type RocketFuelStatePayload = {
   // team at once, dealt out independently (see RocketFuelGame.tsx's promptsByDevice). Absent for
   // any device not currently working a prompt (between rounds, round just ended and is being
   // reviewed, this phone hasn't been dealt one yet, or its own clock has run out).
-  promptByDevice: Record<string, { word?: string; question: string }>;
+  // `needs`: what the phone checks before sending (lib/phoneCheck.ts).
+  promptByDevice: Record<string, { word?: string; question: string; needs?: PhoneNeeds }>;
   // This device's own remaining seconds — see the header comment above. Absent until the device is
   // first dealt a prompt; present and possibly 0 once it has been (0 means it's done for this turn,
   // not disconnected).

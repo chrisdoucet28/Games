@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { checkOrderSentence } from "../../lib/phoneCheck";
 import { TeamIcon } from "../shared/TeamIcon";
+import { useSentenceCheck } from "../../hooks/useSentenceCheck";
+import { SentenceTip } from "./SentenceTip";
 import { OrderUpItem } from "../shared/OrderUpItem";
 import type { OrderUpStatePayload, OrderUpActionPayload, OrderUpTicketInfo } from "../../lib/liveSession";
 
@@ -25,6 +28,7 @@ const quiet: React.CSSProperties = { background: "none", color: "#4B5563", borde
 // changing shared board every connected phone renders its own claimed-vs-open view off of.
 export function PhoneOrderUpView({ state, teamId, onAction, solo }: Props) {
   const team = state.roster.find(t => t.id === teamId);
+  const { tipFor, trySend, sendAnyway } = useSentenceCheck();
   // Keyed by ticket id, not a single value — a team can hold several claimed tickets at once.
   // Local edits shadow the broadcast value until submitted; a reconnecting phone naturally
   // prefills from the ticket's own submittedSentence, so no sync effect is needed.
@@ -72,6 +76,8 @@ export function PhoneOrderUpView({ state, teamId, onAction, solo }: Props) {
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {myTickets.map(t => {
               const value = drafts[t.id] ?? t.submittedSentence ?? "";
+              const send = () => onAction({ teamId, action: "submitSentence", ticketId: t.id, sentence: value.trim() });
+              const problem = solo ? null : checkOrderSentence(value, t.items);
               const isBeingJudged = state.judgingTicketId === t.id;
               const submitted = t.submittedSentence !== undefined && t.submittedSentence === value;
               return (
@@ -105,6 +111,7 @@ export function PhoneOrderUpView({ state, teamId, onAction, solo }: Props) {
                         placeholder="Type your sentence…"
                         style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FBCFE8", borderRadius: "8px", padding: "6px 8px", fontSize: "16px", fontFamily: "inherit", resize: "vertical" }}
                       />
+                      <SentenceTip tip={value.trim() ? tipFor(String(t.id), problem) : null} onSendAnyway={() => sendAnyway(send)} />
                       {solo?.problem?.ticketId === t.id && <div role="status" style={{ fontSize: "15px", fontWeight: 800, color: "#B45309", margin: "4px 0" }}>{solo.problem.text}</div>}
                       {solo && exampleFor === t.id && <div style={{ fontSize: "15px", fontWeight: 700, color: "#15803D", margin: "4px 0" }}>{solo.example(t)}</div>}
                       <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: "8px", marginTop: "6px" }}>
@@ -112,7 +119,7 @@ export function PhoneOrderUpView({ state, teamId, onAction, solo }: Props) {
                         {solo?.example(t) && exampleFor !== t.id && <button type="button" onClick={() => setExampleFor(t.id)} style={quiet}>See an example</button>}
                         {submitted && <span style={{ fontSize: "16px", fontWeight: "800", color: "#22C55E" }}>✅ Submitted</span>}
                         <button
-                          onClick={() => onAction({ teamId, action: "submitSentence", ticketId: t.id, sentence: value.trim() })}
+                          onClick={() => (solo ? send() : trySend(String(t.id), problem, send))}
                           disabled={value.trim() === ""}
                           style={{
                             background: value.trim() === "" ? "#D1D5DB" : "linear-gradient(135deg,#BE185D,#F43F5E)", color: "white", border: "none",

@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { RocketFuelStatePayload, RocketFuelActionPayload } from "../../lib/liveSession";
+import { checkOwnSentence } from "../../lib/phoneCheck";
 import { TeamIcon } from "../shared/TeamIcon";
+import { useSentenceCheck } from "../../hooks/useSentenceCheck";
+import { SentenceTip } from "./SentenceTip";
 
 type Props = {
   state: RocketFuelStatePayload;
@@ -34,6 +37,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
   const thinking = readingLeft > 0 && !readyTapped;
 
   const [draft, setDraft] = useState("");
+  const { tipFor, trySend, sendAnyway } = useSentenceCheck();
   // Owns the "Sent!" screen's whole lifetime, independent of whether the new prompt has arrived
   // yet — bonus starts null (not known yet) and fills in once the screen's broadcast carries it,
   // which is what actually triggers moving on (see the effects below). Also what stops a
@@ -102,6 +106,13 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
   // A prompt is currently assigned to THIS phone — the next most important thing to show.
   if (myPrompt) {
     const text = draft.trim();
+    const problem = checkOwnSentence(text, myPrompt.needs);
+    const send = () => {
+      bonusKeyAtSubmitRef.current = state.lastBonusByDevice[deviceId]?.key ?? 0;
+      onAction({ teamId, deviceId, action: "submit", text });
+      setSubmitted({ bonus: null });
+      setReadyTapped(false);
+    };
     return (
       <div style={wrapStyle}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
@@ -142,14 +153,9 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
           placeholder="Type your sentence…"
           style={{ width: "100%", boxSizing: "border-box", border: "2px solid #4338CA66", borderRadius: "14px", padding: "14px 14px", fontSize: "18px", fontFamily: "inherit", resize: "vertical", marginBottom: "14px" }}
         />
+        <SentenceTip tip={text ? tipFor(myPrompt.question, problem) : null} onSendAnyway={() => sendAnyway(send)} />
         <button
-          onClick={() => {
-            if (!text) return;
-            bonusKeyAtSubmitRef.current = state.lastBonusByDevice[deviceId]?.key ?? 0;
-            onAction({ teamId, deviceId, action: "submit", text });
-            setSubmitted({ bonus: null });
-            setReadyTapped(false);
-          }}
+          onClick={() => { if (text) trySend(myPrompt.question, problem, send); }}
           disabled={!text}
           style={{
             width: "100%", background: !text ? "#4B5563" : "linear-gradient(135deg,#4338CA,#6366F1)", color: "white", border: "none",

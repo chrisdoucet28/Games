@@ -37,6 +37,9 @@ export function vocabNeeds(question: string, example: string): VocabNeeds {
   };
 }
 
+// Never ask for more words than the class's example has.
+export const vocabMin = (example: string) => Math.max(2, Math.min(4, new Set(plainWords(example)).size));
+
 // What is missing, in words for the student, or null.
 export function checkVocab(text: string, needs: VocabNeeds): string | null {
   // Several words in quotes are choices or a pair: one of them is enough.

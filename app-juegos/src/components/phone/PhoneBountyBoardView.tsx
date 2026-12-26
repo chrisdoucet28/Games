@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { checkFix, checkOwnSentence } from "../../lib/phoneCheck";
 import { TeamIcon } from "../shared/TeamIcon";
+import { useSentenceCheck } from "../../hooks/useSentenceCheck";
+import { SentenceTip } from "./SentenceTip";
 import type { BountyBoardStatePayload, BountyBoardActionPayload } from "../../lib/liveSession";
 
 type Props = {
@@ -23,6 +26,7 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
   // before without ever meaning to.
   const [roundDraft, setRoundDraft] = useState<string | null>(null);
   useEffect(() => { setRoundDraft(null); }, [state.roundNumber]);
+  const { tipFor, trySend, sendAnyway } = useSentenceCheck();
   // Keyed by bounty id — a team could in principle hold more than one fix draft across bounties
   // that opened up in quick succession.
   const [fixDrafts, setFixDrafts] = useState<Record<number, string>>({});
@@ -53,6 +57,10 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
   }
 
   const myEntry = state.roundEntries.find(e => e.teamId === teamId);
+  const roundKey = `round-${state.roundNumber}`;
+  const roundText = (roundDraft ?? myEntry?.text ?? "").trim();
+  const roundProblem = checkOwnSentence(roundText, state.promptNeeds);
+  const sendRound = () => onAction({ teamId, action: "submitRound", text: roundText });
   const myOpenBounty = state.bounties.find(b => b.originalTeamId === teamId && !b.resolved);
   const myClaimedBounties = state.bounties.filter(b => b.claimedBy === teamId && !b.resolved);
   const openBounties = state.bounties.filter(b => b.claimedBy === undefined && b.excludedTeamId !== teamId && !b.resolved);
@@ -118,10 +126,11 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
               placeholder="Type your sentence…"
               style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FDE68A", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontFamily: "inherit", resize: "vertical" }}
             />
+            <SentenceTip tip={roundText ? tipFor(roundKey, roundProblem) : null} onSendAnyway={() => sendAnyway(sendRound)} />
             <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
               {myEntry?.submitted && (roundDraft ?? myEntry.text) === myEntry.text && <span style={{ fontSize: "11px", fontWeight: "800", color: "#22C55E" }}>✅ Submitted</span>}
               <button
-                onClick={() => onAction({ teamId, action: "submitRound", text: (roundDraft ?? myEntry?.text ?? "").trim() })}
+                onClick={() => trySend(roundKey, roundProblem, sendRound)}
                 disabled={(roundDraft ?? myEntry?.text ?? "").trim() === ""}
                 style={{
                   background: (roundDraft ?? myEntry?.text ?? "").trim() === "" ? "#D1D5DB" : "linear-gradient(135deg,#92400E,#B45309)", color: "white", border: "none",
@@ -146,6 +155,8 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
               // scratch, and matches the same "give them something to build from" pattern already
               // used elsewhere (e.g. Minefield).
               const draftValue = fixDrafts[b.id] ?? b.fixText ?? b.wrongText;
+              const fixKey = `fix-${b.id}-${b.missCount}`, fixProblem = checkFix(draftValue, b.wrongText);
+              const sendFix = () => onAction({ teamId, action: "submitBountyFix", bountyId: b.id, text: draftValue.trim() });
               return (
                 <div key={b.id} style={{ background: "white", border: "2px solid #B91C1C", borderRadius: "14px", padding: "10px 12px" }}>
                   <div style={{ fontSize: "11px", fontWeight: "800", color: "#B91C1C", marginBottom: "6px" }}>💰 {b.value} pts</div>
@@ -158,10 +169,11 @@ export function PhoneBountyBoardView({ state, teamId, onAction }: Props) {
                     placeholder="Type your fix…"
                     style={{ width: "100%", boxSizing: "border-box", border: "1px solid #FCA5A5", borderRadius: "8px", padding: "6px 8px", fontSize: "13px", fontFamily: "inherit", resize: "vertical" }}
                   />
+                  <SentenceTip tip={tipFor(fixKey, fixProblem)} onSendAnyway={() => sendAnyway(sendFix)} />
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
                     {b.fixText === draftValue && draftValue !== "" && <span style={{ fontSize: "11px", fontWeight: "800", color: "#22C55E" }}>✅ Submitted</span>}
                     <button
-                      onClick={() => onAction({ teamId, action: "submitBountyFix", bountyId: b.id, text: draftValue.trim() })}
+                      onClick={() => trySend(fixKey, fixProblem, sendFix)}
                       disabled={draftValue.trim() === ""}
                       style={{
                         background: draftValue.trim() === "" ? "#D1D5DB" : "linear-gradient(135deg,#991B1B,#B91C1C)", color: "white", border: "none",

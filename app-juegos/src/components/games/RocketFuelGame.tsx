@@ -22,6 +22,7 @@ import {
   generateSessionCode, openRocketChannel, closeChannel,
   type RocketFuelPhase, type RocketFuelStatePayload, type RocketFuelActionPayload,
 } from "../../lib/liveSession";
+import { phoneNeeds } from "../../lib/phoneCheck";
 
 const GM = GAME_MODES.find(g => g.id === "rocket")!;
 
@@ -723,9 +724,9 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore, onE
       const mappedPhase: RocketFuelPhase = rawPhase === "intro" ? "lobby"
         : rawPhase === "team-turn" || rawPhase === "team-end" ? "turn"
         : "final";
-      const promptByDevice: Record<string, { word?: string; question: string }> = {};
+      const promptByDevice: RocketFuelStatePayload["promptByDevice"] = {};
       Object.entries(promptsByDeviceRef.current).forEach(([deviceId, q]) => {
-        promptByDevice[deviceId] = { word: q.word, question: q.question ?? "" };
+        promptByDevice[deviceId] = { word: q.word, question: q.question ?? "", needs: phoneNeeds(q) };
       });
       const payload: RocketFuelStatePayload = {
         phase: mappedPhase,
