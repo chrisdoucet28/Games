@@ -259,8 +259,7 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - **1 or 2 teams:** computer players make it four (three or two of them), with the normal rules. They say prepared sentences
   (`data/spyTalks.ts`) and vote. On Hard their sentences are not shown again at the vote. One team is the spy exactly once, never in
   round 1; with two teams, a team is the spy about half of the rounds.
-- The computer players can't hear students. When one team is the spy, the teacher says if the topic was well hidden or too easy to
-  spot, and that decides how likely they are to vote for it. With two teams their votes for a team are chance, by level.
+- The computer players can't hear students, so when a team is the spy, how often they vote for it depends only on their level.
 - Other choices: one team against the teacher, or just two teams: no vote, each has a different topic and guesses the other's (100 each).
   Two teams and the teacher as a third: the normal rules.
 - With one team on the big screen, its card stays on the screen.

@@ -220,8 +220,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const level = selfPlay?.level ?? classLevel;
   const [cpus] = useState(() => (selfPlay ? makeSpyCpuTeams(propTeams[0]?.mascot) : canChoose ? makeSpyRivals(propTeams, saved?.cpus) : []));
   const [selfTalk, setSelfTalk] = useState("");
-  // One team against the computer players: did the student give the spy's topic away? The teacher says so, the computer can't hear it.
-  const [gaveAway, setGaveAway] = useState(false);
   // What the computer players say. A solo game brings it along with its questions.
   const [talkLibrary, setTalkLibrary] = useState<Record<string, Record<string, string[]>> | "failed" | null>(null);
   useEffect(() => {
@@ -767,7 +765,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
 
   const nextRound = () => {
     setSelfTalk("");
-    setGaveAway(false);
     if (ri + 1 >= totalRounds) {
       setPhase("final");
       return;
@@ -867,9 +864,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     const { vote } = SELF_RIVALS[level];
     const heard = new Set((talks ?? []).slice(0, 3).flatMap(bigWords));
     const blendsIn = isSpy(selfMe) && bigWords(selfTalk).some(w => heard.has(w));
-    const chance = !isSpy(selfMe) || realCount > 1 ? vote
-      : selfPlay ? (blendsIn ? vote * 0.6 : selfTalk ? vote : 0.9)
-      : gaveAway ? 0.9 : vote * 0.6;
+    // In class nobody can check what a team said, so there the level alone decides.
+    const chance = !selfPlay || !isSpy(selfMe) ? vote : blendsIn ? vote * 0.6 : selfTalk ? vote : 0.9;
     const all: Record<string | number, string | number> = { ...votes };
     cpus.forEach(t => {
       const others = teams.filter(o => o.id !== t.id && !isSpy(o.id));
@@ -1544,15 +1540,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   </div>
                   <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>Say 2 or 3 sentences about it.</div>
                   <SpeakAnswer key={ri} task={selfTask} question={selfQuestion} onMark={selfSpeaks} />
-                </div>
-              ) : classCpus && realCount === 1 && speakTeam.id === selfMe && isSpy(selfMe) ? (
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: "white", marginBottom: 10 }}>Teacher: could you tell it was a different topic?</div>
-                  <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-                    {([[false, "No, well hidden", "#22C55E"], [true, "Yes, too easy to spot", "#F59E0B"]] as const).map(([gave, label, bg]) => (
-                      <button key={label} onClick={() => { setGaveAway(gave); nextSpeaker(); }} className="sau-btn" style={{ background: bg, color: "#1A1A2E", border: "3px solid #1A1A2E", boxShadow: "4px 4px 0 #1A1A2E", borderRadius: 12, padding: "12px 24px", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>{label}</button>
-                    ))}
-                  </div>
                 </div>
               ) : <button
                 onClick={nextSpeaker}
