@@ -36,9 +36,6 @@ type Phase =
   | "vote"
   | "spy-guess"
   | "reveal"
-  | "speak-2p"
-  | "guess-2p"
-  | "reveal-2p"
   | "final";
 
 type SpyRound = QuestionData;
@@ -128,21 +125,17 @@ type SpySnapshot = {
   spyWinsByTeam: Record<string | number, number>;
   crewWinsByTeam: Record<string | number, number>;
   gameScoreByTeam: Record<string | number, number>;
-  // Only meaningful in solo (teacher stand-in) or a real-2-team game the teacher opted into —
-  // undefined/absent in normal multi-team games, where there's no teacher participant to track a
-  // score for.
+  // Only for two teams with the teacher as the third player.
   teacherScore?: number;
-  // Only meaningful for a real 2-team game — whether the teacher had opted
-  // in as a 3rd player when this was saved. Read directly off initialGameState before this type's
-  // own validation even runs, since effectiveTeamCount needs it first — see its own comment above.
+  // Old saves have this instead of `mode`.
   teacherJoining?: boolean;
   // Who plays when there are one or two teams (absent in saves from before the computer players).
   mode?: Mode;
   level?: Level;
   cpus?: Rival[];
 };
-// One or two teams: with computer players, just the two teams (1v1), or with the teacher.
-type Mode = "cpu" | "teams" | "teacher";
+// One or two teams play with computer players. Two teams can have the teacher as a third player instead.
+type Mode = "cpu" | "teacher";
 type Level = keyof typeof SELF_RIVALS;
 
 function validateSpySnapshot(raw: unknown, teamCount: number, roundCount: number): SpySnapshot | undefined {
@@ -157,12 +150,6 @@ function validateSpySnapshot(raw: unknown, teamCount: number, roundCount: number
     teacherJoining: typeof s.teacherJoining === "boolean" ? s.teacherJoining : undefined,
     mode: s.mode, level: s.level, cpus: s.cpus,
   };
-}
-
-function spyTopicExplanation(round: SpyRound, spyRound: SpyRound, samePair: boolean): string {
-  return samePair
-    ? round.explanation ?? ""
-    : `Crewmates talked about ${round.crewmateTopic}. The spy talked about ${spyRound.spyTopic}.`;
 }
 
 const START_COLORS = darkStart("#38BDF8", "#CBD5E1");
@@ -199,26 +186,22 @@ function TalkCard({ talk }: { talk: Talk }) {
 
 export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onEnd, selfPlay, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const DISCUSS_SECONDS = 120;
-  // One or two teams choose who else plays. "cpu": computer players make it four, with the group rules. "teacher": the
-  // teacher is one more player, which makes one team a 1v1 (isTwoPlayer below) and two teams a group of three.
-  // "teams": two teams on their own, a 1v1. The number of `teams` alone decides which rules apply.
+  // The game always has a vote, so it needs at least three players. One or two teams get computer players, which make it
+  // four. Two teams can choose the teacher as the third player instead.
   const realCount = propTeams.length;
-  const canChoose = realCount <= 2 && !selfPlay;
+  const smallClass = realCount <= 2 && !selfPlay;
+  const canChoose = realCount === 2 && !selfPlay;
   const totalRounds = selfPlay ? Math.min(SELF_ROUNDS, questions.length) : questions.length;
   const [selfOrder] = useState(() => selfSpyOrder(totalRounds));
   // Read straight from a resumed game's own save: `teams` has to be built before validateSpySnapshot can check the rest.
   const saved = initialGameState as Partial<SpySnapshot> | null | undefined;
-  const [mode, setMode] = useState<Mode>(() => {
-    if (!canChoose) return "teams";
-    const before = saved ? saved.mode ?? (realCount === 1 || saved.teacherJoining ? "teacher" : "teams") : "cpu";
-    return realCount === 1 && before === "teams" ? "cpu" : before;
-  });
+  const [mode, setMode] = useState<Mode>(() => (canChoose && saved && (saved.mode ?? (saved.teacherJoining ? "teacher" : "cpu")) === "teacher" ? "teacher" : "cpu"));
   const teacherJoining = canChoose && mode === "teacher";
-  const classCpus = canChoose && mode === "cpu";
+  const classCpus = smallClass && mode === "cpu";
   const withCpus = !!selfPlay || classCpus;
   const [classLevel, setClassLevel] = useState<Level>(saved?.level ?? "medium");
   const level = selfPlay?.level ?? classLevel;
-  const [cpus] = useState(() => (selfPlay ? makeSpyCpuTeams(propTeams[0]?.mascot) : canChoose ? makeSpyRivals(propTeams, saved?.cpus) : []));
+  const [cpus] = useState(() => (selfPlay ? makeSpyCpuTeams(propTeams[0]?.mascot) : smallClass ? makeSpyRivals(propTeams, saved?.cpus) : []));
   const [selfTalk, setSelfTalk] = useState("");
   // What the computer players say. A solo game brings it along with its questions.
   const [talkLibrary, setTalkLibrary] = useState<Record<string, Record<string, string[]>> | "failed" | null>(null);
@@ -251,7 +234,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     else if (isSoloCpu(id)) { if (classCpus && realCount === 1) addRivalScore(id, delta); /* the rest is only in gameScoreByTeam */ }
     else { onUpdateScore(id, delta); }
   };
-  const isTwoPlayer = teams.length === 2;
   const randomTeamIndex = () => Math.floor(Math.random() * Math.max(teams.length, 1));
   // With computer players, the spy of a round. One team: exactly once in the game, never in round 1. Two teams: a team half
   // of the time, and then the one that was the spy less often.
@@ -264,37 +246,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   };
 
   const [ri, setRi] = useState(() => resumed?.ri ?? 0);
-  // Exactly-2-team games (real 1v1 and solo-vs-teacher) always have one crew and one spy, so
-  // pairing both prompts from the same spyRounds entry meant the identical crew-vs-spy mismatch
-  // every time that round came up. There the spy's own prompt/topic comes from an independently
-  // drawn round of the same source topic (same grammar, different scenario, so it's never a
-  // different-topic leak). Groups of 3+ keep the pairing: the spy role rotates across teams there.
-  // Spy rounds already used this game, so a spy round doesn't come back until every other round in
-  // that topic has had its turn (marked by the effect below, once a draw is actually committed).
-  const usedSpyRisRef = useRef<Set<number>>(new Set());
-  const pickSpyRi = (crewRi: number, lastSpyRi?: number) => {
-    if (!isTwoPlayer) return crewRi;
-    const crewRound = questions[crewRi] as SpyRound | undefined;
-    // Untagged rounds have no same-topic pool to draw from (and the guess list would then only
-    // contain this round's own two topics), so they keep the authored pairing.
-    if (!crewRound?.spySourceTopic) return crewRi;
-    // Never the crew's own round either — that would just be the authored pairing again.
-    const others = questions
-      .map((q, i) => ({ q: q as SpyRound, i }))
-      .filter(({ q, i }) => i !== crewRi && q.spySourceTopic === crewRound.spySourceTopic)
-      .map(({ i }) => i);
-    if (!others.length) return crewRi;
-    let fresh = others.filter(i => !usedSpyRisRef.current.has(i));
-    if (!fresh.length) {
-      // Every other round has been used once — start a new cycle, but not on the one just played.
-      usedSpyRisRef.current.clear();
-      fresh = others.filter(i => i !== lastSpyRi);
-      if (!fresh.length) fresh = others;
-    }
-    return fresh[Math.floor(Math.random() * fresh.length)];
-  };
-  const [spyRi, setSpyRi] = useState(() => pickSpyRi(resumed?.ri ?? 0));
-  useEffect(() => { usedSpyRisRef.current.add(spyRi); }, [spyRi]);
   const [spyTeamIdx, setSpyTeamIdx] = useState(() => (selfPlay ? selfOrder[0] : resumed?.spyTeamIdx ?? pickSpyIdx(0, {})));
   // Cross-round tallies for the final results screen — everything else here (votes, guesses) resets
   // every round. "Spy wins" = escaped the vote outright or guessed the real topic after being
@@ -316,14 +267,13 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     if (selfPlay) return "peek";
     if (!resumed) return "intro";
     if (!presetPhoneSession) return "peek";
-    return isTwoPlayer ? "speak-2p" : "discuss";
+    return "discuss";
   });
   // Tension for the actual decision moments (voting who the spy is, the spy guessing the topic) —
   // not "discuss"/"speak", which is free conversation, not an answer under pressure. Also covers
-  // "reveal"/"reveal-2p" (who the spy actually was) — teacher feedback: the reveal sting needs a
+  // "reveal" (who the spy actually was) — teacher feedback: the reveal sting needs a
   // quiet bed under it to actually land, not the more energetic gameplay track fighting it.
-  const wantsQuietMusic = phase === "vote" || phase === "spy-guess" || phase === "guess-2p"
-    || phase === "reveal" || phase === "reveal-2p";
+  const wantsQuietMusic = phase === "vote" || phase === "spy-guess" || phase === "reveal";
   useEffect(() => {
     if (wantsQuietMusic) setMusicContext("tension");
     return () => setMusicContext("gameplay");
@@ -361,13 +311,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const [rollDice, setRollDice] = useState<(number | null)[]>(() => teams.map(() => null));
   const [rollDone, setRollDone] = useState(false);
 
-  const [tp2SpeakIdx, setTp2SpeakIdx] = useState(0);
-  const [tp2Guesses, setTp2Guesses] = useState<Record<string | number, string>>({});
-  const [tp2GuessIdx, setTp2GuessIdx] = useState(0);
-  const [tp2SpeakOrder, setTp2SpeakOrder] = useState<Team[]>(() => [...teams]);
-
-  // "Play on Phones" mode — available in group mode, solo, and real 1v1 alike (see
-  // enterRoundStartPhase below for how each ruleset handles it). Always defaults to screen, even
+  // "Play on Phones" mode — see enterRoundStartPhase below. Always defaults to screen, even
   // on Resume: a resumed mission skips the intro screen entirely (see `phase` init above), same
   // intentional limitation as Auction's phone mode.
   const [inputMode, setInputMode] = useState<"screen" | "phone">(presetPhoneSession ? "phone" : "screen");
@@ -383,15 +327,10 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // only happens when phone mode itself toggles on/off, not on every round/phase/speaker change —
   // same pattern as AuctionGame.tsx's qiRef/sentenceRef/phaseRef.
   const riRef = useRef(ri);
-  const spyRiRef = useRef(spyRi);
   const spyTeamIdxRef = useRef(spyTeamIdx);
   const phaseRef = useRef(phase);
   const speakOrderRef = useRef(speakOrder);
   const speakIdxRef = useRef(speakIdx);
-  // 1v1's own speaking-order/index — sendState() picks these instead of speakOrderRef/speakIdxRef
-  // whenever phase is "speak-2p".
-  const tp2SpeakOrderRef = useRef(tp2SpeakOrder);
-  const tp2SpeakIdxRef = useRef(tp2SpeakIdx);
   // sendState's "votes"/"reveal" fields (below) need the latest of each — mirrored the same way.
   const votesRef = useRef(votes);
   const spyGuessRef = useRef(spyGuess);
@@ -399,16 +338,13 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const sendStateRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     riRef.current = ri;
-    spyRiRef.current = spyRi;
     spyTeamIdxRef.current = spyTeamIdx;
     phaseRef.current = phase;
     speakOrderRef.current = speakOrder;
     speakIdxRef.current = speakIdx;
-    tp2SpeakOrderRef.current = tp2SpeakOrder;
-    tp2SpeakIdxRef.current = tp2SpeakIdx;
     votesRef.current = votes;
     spyGuessRef.current = spyGuess;
-  }, [ri, spyRi, spyTeamIdx, phase, speakOrder, speakIdx, tp2SpeakOrder, tp2SpeakIdx, votes, spyGuess]);
+  }, [ri, spyTeamIdx, phase, speakOrder, speakIdx, votes, spyGuess]);
 
   // Opens/closes the realtime channel only when phone mode itself is toggled on/off. Mostly
   // screen -> phone like it always was (`state` broadcasts: each round's private role+prompt for
@@ -422,23 +358,19 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
 
     const sendState = () => {
       const currentRound = questions[riRef.current] as SpyRound | undefined;
-      const currentSpyRound = questions[spyRiRef.current] as SpyRound | undefined;
       const spyId = teams[spyTeamIdxRef.current]?.id;
       const roles: Record<string, SpyRoleInfo> = {};
       teams.forEach(t => {
         roles[String(t.id)] = t.id === spyId
-          ? { role: "spy", topic: currentSpyRound?.spyTopic ?? "", prompt: currentSpyRound?.spyPrompt ?? "" }
+          ? { role: "spy", topic: currentRound?.spyTopic ?? "", prompt: currentRound?.spyPrompt ?? "" }
           : { role: "crew", topic: currentRound?.crewmateTopic ?? "", prompt: currentRound?.crewmatePrompt ?? "" };
       });
       // Only "intro" (not started) collapses to "lobby" — every other phase is reported as-is.
       // "peek" itself is never reachable in phone mode (see enterRoundStartPhase), so phones only
-      // ever see "lobby", "speak-2p"/"discuss"/"vote"/"reveal", or "final".
+      // ever see "lobby", "discuss"/"speak"/"vote"/"reveal", or "final".
       const rawPhase = phaseRef.current;
       const mappedPhase: SpyPhase = rawPhase === "intro" ? "lobby" : (rawPhase as SpyPhase);
-      // 1v1's speak-2p tracks its own order/index (tp2SpeakOrder/tp2SpeakIdx) instead of the
-      // group-mode speakOrder/speakIdx state.
-      const usingTp2Order = rawPhase === "speak-2p";
-      // The teacher stand-in (solo play) is a fully joinable phone team like any other — it needs
+      // The teacher stand-in (third player with two teams) is a fully joinable phone team like any other — it needs
       // its own phone to see its role privately, same as a real team would, since this broadcast
       // and the shared/projected screen are visible to the whole class.
       const roster = teams;
@@ -448,9 +380,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             spyTeamId: spyId,
             crewmateTopic: currentRound.crewmateTopic ?? "",
             crewmatePrompt: currentRound.crewmatePrompt ?? "",
-            spyTopic: currentSpyRound?.spyTopic ?? currentRound.spyTopic ?? "",
-            spyPrompt: currentSpyRound?.spyPrompt ?? currentRound.spyPrompt ?? "",
-            explanation: spyTopicExplanation(currentRound, currentSpyRound ?? currentRound, spyRiRef.current === riRef.current),
+            spyTopic: currentRound.spyTopic ?? "",
+            spyPrompt: currentRound.spyPrompt ?? "",
+            explanation: currentRound.explanation ?? "",
             spyGuess: spyGuessRef.current,
           }
         : null;
@@ -459,8 +391,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
         ri: riRef.current,
         roster: roster.map(t => ({ id: t.id, name: t.name, color: t.color, mascot: t.mascot })),
         roles,
-        speakOrder: (usingTp2Order ? tp2SpeakOrderRef.current : speakOrderRef.current).map(t => t.id),
-        speakIdx: usingTp2Order ? tp2SpeakIdxRef.current : speakIdxRef.current,
+        speakOrder: speakOrderRef.current.map(t => t.id),
+        speakIdx: speakIdxRef.current,
         connectedTeamIds: Array.from(connectedTeamIdsRef.current),
         votes: votesRef.current as Record<string, string | number>,
         reveal,
@@ -513,7 +445,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // the instant either changes, not just once every 4s.
   useEffect(() => {
     sendStateRef.current?.();
-  }, [phase, ri, spyRi, speakIdx, votes, spyGuess]);
+  }, [phase, ri, speakIdx, votes, spyGuess]);
 
   // Tells every connected phone the mission is over the moment it actually ends, same reasoning
   // as Auction's identical effect — without this, a closed channel looks identical to a dropped
@@ -551,27 +483,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // Shared by the Start Mission button and nextRound() — decides which phase a fresh round
   // actually opens on:
   //   - screen mode: always "peek" from the top, unchanged.
-  //   - group mode + phone: peek is skipped entirely (every real team already got its role via
-  //     phone) straight to "discuss", unchanged from the group-mode-only version of this feature.
-  //   - any 2-player + phone (real 2-team OR solo vs. the teacher's stand-in): both sides already
-  //     have their role via their own phone, so peek is skipped, but everyone still gets "discuss"
-  //     before speaking. This used to skip straight to speak-2p for solo specifically, on the
-  //     theory that solo has "nobody real to discuss with" — but that confused "no teammate to
-  //     confer WITH" (true, there's only one person per side in a 1v1) with "nobody needs a
-  //     moment to think" (false: the teacher's stand-in is a real participant on their own phone
-  //     with their own real topic — see makeTeacherTeam/teacherJoining — and needs the same
-  //     prep time the student gets). Caught live: a teacher playing solo 1v1 got zero planning
-  //     time at all, same bug the real-2-team fix above was supposed to have already covered.
-  //     speak-2p's order is picked here already so it's ready the moment discuss ends.
+  //   - phones: everyone already has their role on their own phone, so it opens on "discuss".
   const enterRoundStartPhase = () => {
     if (inputMode !== "phone") {
       setPhase("peek");
       setPeekIdx(0);
       return;
-    }
-    if (isTwoPlayer) {
-      setTp2SpeakOrder([...teams].sort(() => Math.random() - 0.5));
-      setTp2SpeakIdx(0);
     }
     setPhase("discuss");
   };
@@ -579,7 +496,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // The very first round's "Start Mission" click. With one or two teams the spy, the order and the dice were set up before
   // the teacher chose who plays, so round 1 is drawn again for the players there really are.
   const startMission = () => {
-    if (canChoose) {
+    if (smallClass) {
       if (classCpus && realCount === 1) startRivals(propTeams[0]);
       const freshSpyIdx = pickSpyIdx(0, {});
       setSpyTeamIdx(freshSpyIdx);
@@ -587,13 +504,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
       if (freshSpyId !== undefined) setTimesWasSpy({ [freshSpyId]: 1 });
       setSpeakOrder([...teams]);
       setRollDice(teams.map(() => null));
-      // spyRi was drawn at mount too, while `teams` was still the 2 real teams — so a separate
-      // same-topic round was picked for the spy (the 1v1 rule). Once the teacher has joined as a
-      // 3rd player that draw must go, or round 1's spy gets one prompt while the reveal and "The
-      // difference" describe the authored pair (caught live: phone said "Cleaning", screen said
-      // "Next Week"). Re-drawn here with the final team count; for 3 players this is just `ri`.
-      usedSpyRisRef.current.clear();
-      setSpyRi(pickSpyRi(ri));
     }
     enterRoundStartPhase();
   };
@@ -626,11 +536,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     );
   }
 
-  // The round the spy's own prompt/topic come from — identical to `round` except in 2-team games.
-  const spyRound = (questions[spyRi] as SpyRound | undefined) ?? round;
-  // round.explanation describes the authored crew/spy pair — only true when the spy's round is
-  // that same round. Shared by the screen's reveal and the phones' reveal so they never differ.
-  const revealExplanation = spyTopicExplanation(round, spyRound, spyRi === ri);
   // On the start page there can be fewer players than when the spy was drawn (the teacher changed who plays); startMission draws again.
   const spyTeam = teams[spyTeamIdx] ?? teams[0];
   const peekTeam = teams[peekIdx];
@@ -728,18 +633,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     setTimeout(() => runOrderRoll(teams.map((_, i) => i), {}), 300);
   };
 
-  // The discuss screen's "Ready" button — a real 2-team game has nothing to roll dice for (there's
-  // only one other team it could possibly be), so it goes straight into speak-2p instead of
-  // order-roll. tp2SpeakOrder is already set from enterRoundStartPhase, still valid here.
-  const finishDiscuss = () => {
-    if (isTwoPlayer) {
-      if (timerRef.current) clearInterval(timerRef.current);
-      setPhase("speak-2p");
-      return;
-    }
-    startOrderRoll();
-  };
-
   useEffect(() => {
     if (phase !== "discuss") {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -771,7 +664,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     }
 
     setRi((value) => value + 1);
-    setSpyRi(pickSpyRi(ri + 1, spyRi));
     const newSpyIdx = selfPlay ? selfOrder[ri + 1] : pickSpyIdx(ri + 1, timesWasSpy);
     setSpyTeamIdx(newSpyIdx);
     const newSpyId = teams[newSpyIdx]?.id;
@@ -779,8 +671,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
       setTimesWasSpy((prev) => ({ ...prev, [newSpyId]: (prev[newSpyId] ?? 0) + 1 }));
     }
     // Phone mode already pushed everyone's new role privately via the state broadcast where
-    // applicable — enterRoundStartPhase() picks the right phase (and peekIdx) for screen mode,
-    // group phone mode, solo phone mode, and real-2-team 1v1 phone mode alike.
+    // applicable — enterRoundStartPhase() picks the right phase (and peekIdx) for screen mode
+    // and phones alike.
     enterRoundStartPhase();
     setRevealed(false);
     setVotes({});
@@ -789,10 +681,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     setSpeakOrder([...teams]);
     setRollDice(teams.map(() => null));
     setRollDone(false);
-    setTp2SpeakIdx(0);
-    setTp2Guesses({});
-    setTp2GuessIdx(0);
-    setTp2SpeakOrder([...teams].sort(() => Math.random() - 0.5));
   };
 
   const resolveVotes = (votes: Record<string | number, string | number>) => {
@@ -872,11 +760,11 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
       all[t.id] = !isSpy(t.id) && Math.random() < chance ? spyTeam.id : others[Math.floor(Math.random() * others.length)].id;
     });
     setVotes(all);
-    if (selfPlay && !isSpy(selfMe)) selfPlay.onAnswer({ type: "spy vote", question: `One player had a different topic: “${talks?.[3] ?? ""}”`, answer: revealExplanation, sourceTopic: round.sourceTopic }, votes[selfMe] === spyTeam.id);
+    if (selfPlay && !isSpy(selfMe)) selfPlay.onAnswer({ type: "spy vote", question: `One player had a different topic: “${talks?.[3] ?? ""}”`, answer: round.explanation ?? "", sourceTopic: round.sourceTopic }, votes[selfMe] === spyTeam.id);
     return all;
   };
   const selfTask = { kind: "open" as const, prompt: "", needs: [], min: 8 };
-  const selfQuestion: QuestionData = { ...round, type: "speaking task", question: (isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt) ?? "", answer: isSpy(selfMe) ? round.talks?.[3] : round.talks?.[0] };
+  const selfQuestion: QuestionData = { ...round, type: "speaking task", question: (isSpy(selfMe) ? round.spyPrompt : round.crewmatePrompt) ?? "", answer: isSpy(selfMe) ? round.talks?.[3] : round.talks?.[0] };
   const selfSpeaks = (ok: boolean, text: string) => {
     selfPlay?.onAnswer(selfQuestion, ok);
     setSelfTalk(text);
@@ -896,23 +784,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // HotSeatGame.tsx's markCorrectRef/skipWordRef/endTurnRef.
   const castVoteRef = useRef(castVote);
   useEffect(() => { castVoteRef.current = castVote; });
-
-  const resolve2pGuesses = () => {
-    const spyPlayer = teams[spyTeamIdx];
-    const crewPlayer = teams.find((team) => team.id !== spyPlayer.id) ?? teams[0];
-    const spyGuessedRight = tp2Guesses[spyPlayer.id] === round.crewmateTopic;
-    const crewGuessedRight = tp2Guesses[crewPlayer.id] === spyRound.spyTopic;
-
-    if (spyGuessedRight) {
-      updateScore(spyPlayer.id, 100);
-      setSpyWinsByTeam((prev) => ({ ...prev, [spyPlayer.id]: (prev[spyPlayer.id] ?? 0) + 1 }));
-    }
-    if (crewGuessedRight) {
-      updateScore(crewPlayer.id, 100);
-      setCrewWinsByTeam((prev) => ({ ...prev, [crewPlayer.id]: (prev[crewPlayer.id] ?? 0) + 1 }));
-    }
-    setPhase("reveal-2p");
-  };
 
   const allVoted = people.every((team) => votes[team.id] !== undefined);
   const timerPct = (timeLeft / DISCUSS_SECONDS) * 100;
@@ -937,24 +808,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     vote: "Phase 5: Vote",
     "spy-guess": "Spy's Last Chance",
     reveal: "Reveal",
-    // Solo skips "discuss" (nothing to huddle about alone), so its speak-2p/guess-2p stay one
-    // phase number earlier than a real 2-team game's, which goes through discuss first — see
-    // phaseLabel below, which overrides these two for the non-solo case.
-    "speak-2p": "Phase 2: Speak",
-    "guess-2p": "Phase 3: Guess",
-    "reveal-2p": "Reveal",
     final: "Final Results",
-  };
-
-  // Every 2-player game (solo included) now goes through discuss before speak-2p/guess-2p (see
-  // enterRoundStartPhase), so those two are always one phase number later than PHASES' own
-  // solo-only numbering assumed.
-  const phaseLabel = (p: Phase): string => {
-    if (isTwoPlayer) {
-      if (p === "speak-2p") return "Phase 3: Speak";
-      if (p === "guess-2p") return "Phase 4: Guess";
-    }
-    return PHASES[p];
   };
 
   const arenaStyle: React.CSSProperties = {
@@ -972,12 +826,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           <GameTitle icon="ufo" name="Spy Among Us" colors={START_COLORS} />
           <GameSteps
             colors={START_COLORS}
-            note={<>{isTwoPlayer ? "You can both score, or neither." : withCpus ? "Four players. Each round, one of them is the Spy." : `${teams.length} teams. Each round, one of them is the Spy.`}</>}
-            steps={isTwoPlayer ? [
-              { title: "Read", body: "Each side gets a different secret topic." },
-              { title: "Speak", body: "Take turns talking about your topic without giving it away." },
-              { title: "Guess", body: "Guess the other side's topic to score." },
-            ] : [
+            note={<>{withCpus ? "Four players. Each round, one of them is the Spy." : `${teams.length} teams. Each round, one of them is the Spy.`}</>}
+            steps={[
               { title: "Read", body: withCpus ? "Every player gets the same secret topic, except one: the Spy." : "Every team gets the same secret topic, except one: the Spy." },
               { title: "Speak", body: "Take turns talking about your topic. The Spy tries to blend in." },
               { title: "Vote", body: "Vote for the Spy. Catch them to score. If they escape, they score." },
@@ -986,14 +836,10 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
           {canChoose && (
             <GameChoice<Mode>
-              question="Who is playing?" colors={START_COLORS} helpId="start-opponent" value={mode} onChange={setMode}
-              choices={realCount === 1 ? [
-                { id: "cpu", icon: "robot", title: "Three computer players", body: "They say their sentences and vote. One of the four is the Spy." },
-                { id: "teacher", icon: "school", title: "The teacher", body: "You each get a topic and guess the other one's." },
-              ] : [
+              question="Who else is playing?" colors={START_COLORS} helpId="start-opponent" value={mode} onChange={setMode}
+              choices={[
                 { id: "cpu", icon: "robot", title: "Two computer players", body: "They say their sentences and vote. One of the four is the Spy." },
-                { id: "teams", icon: "people", title: "Just the two teams", body: "They guess each other's topic." },
-                { id: "teacher", icon: "school", title: "The teacher too", body: "You're the third team. One team is the Spy and everyone votes." },
+                { id: "teacher", icon: "school", title: "The teacher", body: "You're the third player. One of the three is the Spy, and everyone votes." },
               ]}
             />
           )}
@@ -1074,7 +920,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           >
             <Icon name="ufo" size={20} /> Start Mission!
           </button>
-          {classCpus && talkLibrary === "failed" && <p role="alert" style={{ color: "#FCA5A5", fontSize: 15, fontWeight: 700 }}>The computer players couldn't load. Check the internet and refresh the page, or choose another way to play.</p>}
+          {classCpus && talkLibrary === "failed" && <p role="alert" style={{ color: "#FCA5A5", fontSize: 15, fontWeight: 700 }}>The computer players couldn't load. Check the internet and refresh the page{canChoose ? ", or play with the teacher" : ""}.</p>}
         </div>
       </div>
     );
@@ -1157,7 +1003,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           }}
         >
           <span style={{ color: "white", fontWeight: "900", fontSize: "16px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <Icon name="ufo" size={15} /> Spy Among Us{isTwoPlayer ? " - 1v1" : ""} - Round {ri + 1}/{totalRounds}
+            <Icon name="ufo" size={15} /> Spy Among Us - Round {ri + 1}/{totalRounds}
           </span>
           <span
             style={{
@@ -1170,28 +1016,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               fontSize: "13px",
             }}
           >
-            {phaseLabel(phase)}
+            {PHASES[phase]}
           </span>
         </div>
-
-        {isTwoPlayer && phase === "peek" && peekIdx === 0 && (
-          <div
-            style={{
-              background: "#1D4ED8",
-              border: "2px solid #1A1A2E",
-              boxShadow: "3px 3px 0 #1A1A2E",
-              borderRadius: "12px",
-              padding: "12px 16px",
-              marginBottom: "14px",
-              color: "white",
-              fontSize: "13px",
-              lineHeight: 1.6,
-            }}
-          >
-            <div style={{ fontWeight: "900", fontSize: "14px", marginBottom: "4px", display: "flex", alignItems: "center", gap: "5px" }}><Icon name="ufo" size={13} /> 1v1 Mode</div>
-            Both sides peek their secret card, get a minute to plan what they'll say, then each speaks about their topic. Afterwards, each side tries to guess what the other topic was.
-          </div>
-        )}
 
         {phase === "peek" && (
           <div style={{ textAlign: "center" }}>
@@ -1231,7 +1058,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   <Icon name="satellite" size={16} /> Reveal my role
                 </button>
               ) : (() => {
-                const myPrompt = (isSpy(peekTeam.id) ? spyRound.spyPrompt : round.crewmatePrompt) ?? "";
+                const myPrompt = (isSpy(peekTeam.id) ? round.spyPrompt : round.crewmatePrompt) ?? "";
                 const { instruction, example } = splitPromptExample(myPrompt);
                 return (
                 <div>
@@ -1254,7 +1081,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                     </div>
                     <div style={{ fontWeight: "900", marginBottom: "10px", lineHeight: 1.25 }}>
               <div style={{ fontSize: "14px", opacity: 0.85 }}>Your topic</div>
-              <div style={{ fontSize: "24px", overflowWrap: "anywhere" }}>{isSpy(peekTeam.id) ? spyRound.spyTopic : round.crewmateTopic}</div>
+              <div style={{ fontSize: "24px", overflowWrap: "anywhere" }}>{isSpy(peekTeam.id) ? round.spyTopic : round.crewmateTopic}</div>
             </div>
                     <div
                       style={{
@@ -1290,12 +1117,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                       if (peekIdx + 1 < people.length) {
                         setPeekIdx((value) => value + 1);
                       } else {
-                        // Same discuss-before-speaking rule as enterRoundStartPhase — everyone
-                        // gets a moment to think before speaking, solo included.
-                        if (isTwoPlayer) {
-                          setTp2SpeakOrder([...teams].sort(() => Math.random() - 0.5));
-                          setTp2SpeakIdx(0);
-                        }
                         setPhase("discuss");
                       }
                     }}
@@ -1339,8 +1160,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
         {cardStays && (phase === "discuss" || phase === "vote" || (phase === "speak" && (!selfPlay || speakTeam.id !== selfMe))) && (
           <div style={{ background: isSpy(selfMe) ? "#7F1D1D" : "#1D4ED8", border: "3px solid #1A1A2E", borderRadius: 14, padding: "10px 12px", marginBottom: 12, color: "#FFFFFF", textAlign: "center" }}>
             <div style={{ fontSize: 14, fontWeight: 700 }}>{isSpy(selfMe) ? "You are the SPY! Your topic:" : "Your topic:"}</div>
-            <div style={{ fontSize: 19, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? spyRound.spyTopic : round.crewmateTopic}</div>
-            {(phase === "discuss" || (phase === "speak" && speakTeam.id === selfMe)) && <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45, marginTop: 6 }}>{isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt}</div>}
+            <div style={{ fontSize: 19, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? round.spyTopic : round.crewmateTopic}</div>
+            {(phase === "discuss" || (phase === "speak" && speakTeam.id === selfMe)) && <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.45, marginTop: 6 }}>{isSpy(selfMe) ? round.spyPrompt : round.crewmatePrompt}</div>}
           </div>
         )}
 
@@ -1392,7 +1213,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
             <div style={{ textAlign: "center" }}>
               <button
-                onClick={finishDiscuss}
+                onClick={startOrderRoll}
                 className="sau-btn"
                 style={{
                   background: "#38BDF8",
@@ -1406,7 +1227,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   cursor: "pointer",
                 }}
               >
-                {isTwoPlayer ? "Ready - Start Speaking!" : "Ready - Roll for Speaking Order!"}
+                Ready - Roll for Speaking Order!
               </button>
             </div>
           </div>
@@ -1535,8 +1356,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   {/* The whole card, right above the button: on a phone nothing higher up is on the screen while speaking. */}
                   <div style={{ background: isSpy(selfMe) ? "#7F1D1D" : "#1D4ED8", borderRadius: 10, padding: "9px 11px", marginBottom: 10, color: "#FFFFFF" }}>
                     <div style={{ fontSize: 14, fontWeight: 700 }}>{isSpy(selfMe) ? "You are the SPY! Your card:" : "Your card:"}</div>
-                    <div style={{ fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? spyRound.spyTopic : round.crewmateTopic}</div>
-                    <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{isSpy(selfMe) ? spyRound.spyPrompt : round.crewmatePrompt}</div>
+                    <div style={{ fontSize: 18, fontWeight: 900, overflowWrap: "anywhere" }}>{isSpy(selfMe) ? round.spyTopic : round.crewmateTopic}</div>
+                    <div style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4, marginTop: 4 }}>{isSpy(selfMe) ? round.spyPrompt : round.crewmatePrompt}</div>
                   </div>
                   <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>Say 2 or 3 sentences about it.</div>
                   <SpeakAnswer key={ri} task={selfTask} question={selfQuestion} onMark={selfSpeaks} />
@@ -1762,8 +1583,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               </div>
               <div style={{ background: "#7F1D1D", border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "12px", padding: "14px" }}>
                 <div style={{ fontWeight: "800", fontSize: "12px", color: "#FCA5A5", marginBottom: "8px" }}>SPY TOPIC</div>
-                <div style={{ fontWeight: "900", fontSize: "16px", color: "white", marginBottom: "8px" }}>{spyRound.spyTopic}</div>
-                <div style={{ fontSize: "13px", color: "#FECACA", lineHeight: 1.5, fontStyle: "italic" }}>"{spyRound.spyPrompt}"</div>
+                <div style={{ fontWeight: "900", fontSize: "16px", color: "white", marginBottom: "8px" }}>{round.spyTopic}</div>
+                <div style={{ fontSize: "13px", color: "#FECACA", lineHeight: 1.5, fontStyle: "italic" }}>"{round.spyPrompt}"</div>
               </div>
             </div>
 
@@ -1772,7 +1593,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 <FlagPromptButton gameId="spy" questionData={round} />
               </div>
               <div style={{ fontWeight: "800", fontSize: "13px", color: "#7DD3FC", marginBottom: "4px" }}>The difference</div>
-              <div style={{ color: "#E2E8F0", fontSize: "14px" }}>{revealExplanation}</div>
+              <div style={{ color: "#E2E8F0", fontSize: "14px" }}>{round.explanation}</div>
             </div>
 
             {spyGuess && (
@@ -1849,336 +1670,6 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
           </div>
         )}
-
-        {phase === "speak-2p" &&
-          (() => {
-            const speaker = tp2SpeakOrder[tp2SpeakIdx] ?? teams[0];
-            const isLast = tp2SpeakIdx >= tp2SpeakOrder.length - 1;
-            return (
-              <div>
-                <div
-                  style={{
-                    background: speaker.color.dark,
-                    border: "3px solid #1A1A2E",
-                    boxShadow: "4px 4px 0 #1A1A2E",
-                    borderRadius: "16px",
-                    padding: "22px",
-                    textAlign: "center",
-                    marginBottom: "14px",
-                  }}
-                >
-                  <div style={{ fontWeight: "900", fontSize: "20px", color: "white", marginBottom: "8px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-                    <Icon name="mic" size={17} /> <TeamIcon team={speaker} /> {speaker.name} - speak now!
-                  </div>
-                  <div style={{ fontSize: "14px", color: "#94A3B8", marginBottom: "16px" }}>
-                    Talk about your topic. Do not say what your role is - your opponent is listening carefully.
-                  </div>
-                  <button
-                    onClick={() => {
-                      if (isLast) {
-                        setTp2GuessIdx(0);
-                        setTp2Guesses({});
-                        setPhase("guess-2p");
-                      } else {
-                        setTp2SpeakIdx((value) => value + 1);
-                      }
-                    }}
-                    className="sau-btn"
-                    style={{
-                      background: speaker.color.bg,
-                      color: "white",
-                      border: "3px solid #1A1A2E",
-                      boxShadow: "4px 4px 0 #1A1A2E",
-                      borderRadius: "12px",
-                      padding: "12px 28px",
-                      fontSize: "15px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Done - {isLast ? "Start guessing!" : `Next: ${tp2SpeakOrder[tp2SpeakIdx + 1].name}`}
-                  </button>
-                </div>
-                <div style={{ display: "flex", gap: "8px", justifyContent: "center" }}>
-                  {tp2SpeakOrder.map((team, index) => (
-                    <div
-                      key={team.id}
-                      style={{
-                        width: "12px",
-                        height: "12px",
-                        borderRadius: "50%",
-                        background: index < tp2SpeakIdx ? "#22C55E" : index === tp2SpeakIdx ? team.color.bg : "#334155",
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-
-        {phase === "guess-2p" &&
-          (() => {
-            const spyPlayer = teams[spyTeamIdx];
-            const crewPlayer = teams.find((team) => team.id !== spyPlayer.id) ?? teams[0];
-            const guesserOrder = [spyPlayer, crewPlayer];
-            const guesser = guesserOrder[tp2GuessIdx] ?? guesserOrder[0];
-            const isSpyGuessing = guesser.id === spyPlayer.id;
-            const isLastGuesser = tp2GuessIdx >= guesserOrder.length - 1;
-
-            return (
-              <div>
-                <div
-                  style={{
-                    background: "rgba(245,158,11,0.12)",
-                    border: "2px solid #F59E0B",
-                    borderRadius: "12px",
-                    padding: "12px",
-                    textAlign: "center",
-                    marginBottom: "14px",
-                  }}
-                >
-                  <div style={{ fontWeight: "800", color: "#FCD34D", fontSize: "14px" }}>
-                    {guesserOrder[tp2GuessIdx === 0 ? 1 : 0].name} - look away! It is {guesser.name}'s turn to guess.
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    background: isSpyGuessing ? "#7F1D1D" : "#1D4ED8",
-                    border: "3px solid #1A1A2E",
-                    boxShadow: "4px 4px 0 #1A1A2E",
-                    borderRadius: "16px",
-                    padding: "24px",
-                    marginBottom: "16px",
-                    color: "white",
-                    textAlign: "center",
-                  }}
-                >
-                  <div style={{ marginBottom: "10px" }}><Icon name={isSpyGuessing ? "search" : "astronaut"} size={32} /></div>
-                  <div style={{ fontWeight: "900", fontSize: "18px", marginBottom: "6px" }}>{guesser.name}</div>
-                  <div style={{ fontSize: "14px", opacity: 0.85, marginBottom: "18px" }}>
-                    {isSpyGuessing
-                      ? "You were the spy. Based on what you heard, what topic was your opponent talking about?"
-                      : "You were the crewmate. Based on what you heard, what was the spy's topic?"}
-                  </div>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxWidth: "340px", margin: "0 auto 18px" }}>
-                    {spyGuessOptions.map((option) => (
-                      <button
-                        key={option}
-                        onClick={() => setTp2Guesses((current) => ({ ...current, [guesser.id]: option }))}
-                        className="sau-btn"
-                        style={{
-                          background: tp2Guesses[guesser.id] === option ? "#38BDF8" : "rgba(255,255,255,0.10)",
-                          color: tp2Guesses[guesser.id] === option ? "#0C1B2E" : "white",
-                          border: "2px solid #1A1A2E",
-                          boxShadow: "3px 3px 0 #1A1A2E",
-                          borderRadius: "10px",
-                          padding: "10px 16px",
-                          fontWeight: "800",
-                          fontSize: "15px",
-                          cursor: "pointer",
-                          textAlign: "left",
-                        }}
-                      >
-                        {tp2Guesses[guesser.id] === option ? "✓ " : "○ "}
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => {
-                      if (!tp2Guesses[guesser.id]) return;
-                      if (isLastGuesser) {
-                        resolve2pGuesses();
-                      } else {
-                        setTp2GuessIdx((value) => value + 1);
-                      }
-                    }}
-                    disabled={!tp2Guesses[guesser.id]}
-                    className="sau-btn"
-                    style={{
-                      background: tp2Guesses[guesser.id] ? "#38BDF8" : "#4B5563",
-                      color: tp2Guesses[guesser.id] ? "#0C1B2E" : "white",
-                      border: "3px solid #1A1A2E",
-                      boxShadow: tp2Guesses[guesser.id] ? "4px 4px 0 #1A1A2E" : "none",
-                      borderRadius: "12px",
-                      padding: "12px 28px",
-                      fontSize: "15px",
-                      fontWeight: "900",
-                      cursor: tp2Guesses[guesser.id] ? "pointer" : "not-allowed",
-                    }}
-                  >
-                    {isLastGuesser ? "Reveal answers!" : `Lock in - pass to ${guesserOrder[1].name}`}
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
-        {phase === "reveal-2p" &&
-          (() => {
-            const spyPlayer = teams[spyTeamIdx];
-            const crewPlayer = teams.find((team) => team.id !== spyPlayer.id) ?? teams[0];
-            const spyGuessedRight = tp2Guesses[spyPlayer.id] === round.crewmateTopic;
-            const crewGuessedRight = tp2Guesses[crewPlayer.id] === spyRound.spyTopic;
-            // round.explanation describes the authored crew/spy pair — wrong once the spy's round was drawn independently.
-            const explanation = revealExplanation;
-
-            return (
-              <div style={{ position: "relative" }}>
-                {/* zIndex needed: the spy card below also sets position:relative, and without an
-                    explicit stacking order it paints after (on top of) this button in tree order,
-                    silently swallowing clicks even though the button is visually present. */}
-                <div style={{ position: "absolute", top: 0, right: 0, zIndex: 2 }}>
-                  <FlagPromptButton gameId="spy" questionData={round} />
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "14px" }}>
-                  <div
-                    style={{
-                      background: crewPlayer.color.dark,
-                      border: "3px solid #1A1A2E",
-                      boxShadow: "4px 4px 0 #1A1A2E",
-                      borderRadius: "14px",
-                      padding: "14px",
-                      textAlign: "center",
-                    }}
-                  >
-                    <div style={{ marginBottom: "4px" }}><Icon name="astronaut" size={28} /></div>
-                    <div style={{ fontWeight: "900", fontSize: "14px", color: "white" }}>{crewPlayer.name}</div>
-                    <div style={{ fontSize: "12px", color: "#94A3B8", marginBottom: "8px" }}>
-                      was the Crewmate
-                    </div>
-                    <div
-                      style={{
-                        background: "rgba(255,255,255,0.1)",
-                        borderRadius: "8px",
-                        padding: "6px 10px",
-                        fontSize: "12px",
-                        fontWeight: "700",
-                        color: "#93C5FD",
-                      }}
-                    >
-                      Topic: {round.crewmateTopic}
-                    </div>
-                  </div>
-                  <div
-                    key={ri}
-                    style={{
-                      background: "#7F1D1D",
-                      border: "3px solid #1A1A2E",
-                      boxShadow: "4px 4px 0 #1A1A2E",
-                      borderRadius: "14px",
-                      padding: "14px",
-                      textAlign: "center",
-                      position: "relative",
-                    }}
-                  >
-                    <div style={{ marginBottom: "4px", display: "inline-block", animation: "sauEject 1.4s ease-in forwards" }}><Icon name="search" size={28} /></div>
-                    <div style={{ fontWeight: "900", fontSize: "14px", color: "white" }}>{spyPlayer.name}</div>
-                    <div style={{ fontSize: "12px", color: "#FCA5A5", marginBottom: "8px" }}>was the Spy</div>
-                    <div
-                      style={{
-                        background: "rgba(255,255,255,0.08)",
-                        borderRadius: "8px",
-                        padding: "6px 10px",
-                        fontSize: "12px",
-                        fontWeight: "700",
-                        color: "#FECACA",
-                      }}
-                    >
-                      Topic: {spyRound.spyTopic}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "14px" }}>
-                  <div
-                    style={{
-                      background: spyGuessedRight ? "rgba(34,197,94,0.15)" : "rgba(239,68,68,0.15)",
-                      border: `2px solid ${spyGuessedRight ? "#22C55E" : "#EF4444"}`,
-                      boxShadow: `3px 3px 0 ${spyGuessedRight ? "#22C55E" : "#EF4444"}`,
-                      borderRadius: "12px",
-                      padding: "14px",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                      <Icon name={spyGuessedRight ? "check" : "close"} size={18} />
-                      <span style={{ fontWeight: "900", fontSize: "14px", color: spyGuessedRight ? "#86EFAC" : "#FCA5A5" }}>
-                        {spyPlayer.name} (Spy) guessed the crewmate topic:
-                      </span>
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#E2E8F0", marginBottom: "4px" }}>
-                      Guessed: <strong>"{tp2Guesses[spyPlayer.id] || "-"}"</strong>
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#E2E8F0" }}>
-                      Correct answer: <strong>"{round.crewmateTopic}"</strong>
-                    </div>
-                    {spyGuessedRight && (
-                      <div style={{ marginTop: "6px", fontWeight: "700", fontSize: "13px", color: "#86EFAC" }}>
-                        Spy earns 100 pts!
-                      </div>
-                    )}
-                  </div>
-
-                  <div
-                    style={{
-                      background: crewGuessedRight ? "rgba(34,197,94,0.15)" : "rgba(239,68,68,0.15)",
-                      border: `2px solid ${crewGuessedRight ? "#22C55E" : "#EF4444"}`,
-                      boxShadow: `3px 3px 0 ${crewGuessedRight ? "#22C55E" : "#EF4444"}`,
-                      borderRadius: "12px",
-                      padding: "14px",
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                      <Icon name={crewGuessedRight ? "check" : "close"} size={18} />
-                      <span style={{ fontWeight: "900", fontSize: "14px", color: crewGuessedRight ? "#86EFAC" : "#FCA5A5" }}>
-                        {crewPlayer.name} (Crewmate) guessed the spy topic:
-                      </span>
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#E2E8F0", marginBottom: "4px" }}>
-                      Guessed: <strong>"{tp2Guesses[crewPlayer.id] || "-"}"</strong>
-                    </div>
-                    <div style={{ fontSize: "13px", color: "#E2E8F0" }}>
-                      Correct answer: <strong>"{spyRound.spyTopic}"</strong>
-                    </div>
-                    {crewGuessedRight && (
-                      <div style={{ marginTop: "6px", fontWeight: "700", fontSize: "13px", color: "#86EFAC" }}>
-                        Crewmate earns 100 pts!
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ background: "rgba(56,189,248,0.1)", border: "2px solid #1A1A2E", boxShadow: "3px 3px 0 #1A1A2E", borderRadius: "12px", padding: "12px", marginBottom: "14px" }}>
-                  <div style={{ fontWeight: "800", fontSize: "13px", color: "#7DD3FC", marginBottom: "4px" }}>The difference</div>
-                  <div style={{ color: "#E2E8F0", fontSize: "14px" }}>{explanation}</div>
-                </div>
-
-                <div style={{ textAlign: "center" }}>
-                  <button
-                    onClick={nextRound}
-                    className="sau-btn"
-                    style={{
-                      background: "#38BDF8",
-                      color: "#0C1B2E",
-                      border: "3px solid #1A1A2E",
-                      boxShadow: "4px 4px 0 #1A1A2E",
-                      borderRadius: "12px",
-                      padding: "12px 28px",
-                      fontSize: "15px",
-                      fontWeight: "800",
-                      cursor: "pointer",
-                      display: "inline-flex", alignItems: "center", gap: "8px",
-                    }}
-                  >
-                    {ri + 1 >= totalRounds ? <><Icon name="trophy" size={17} /> See Final Results</> : "Next Round"}
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
       </div>
     </div>
   );

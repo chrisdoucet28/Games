@@ -260,8 +260,8 @@ It never changes a score. Used by every solo game with a free sentence, not by t
   (`data/spyTalks.ts`) and vote. On Hard their sentences are not shown again at the vote. One team is the spy exactly once, never in
   round 1; with two teams, a team is the spy about half of the rounds.
 - The computer players can't hear students, so when a team is the spy, how often they vote for it depends only on their level.
-- Other choices: one team against the teacher, or just two teams: no vote, each has a different topic and guesses the other's (100 each).
-  Two teams and the teacher as a third: the normal rules.
+- Two teams can have the teacher as a third player instead of the computer players. Same rules, three players.
+- There is always a vote. The old way for two players (guess each other's topic) was removed on 27 Dec 2026.
 - With one team on the big screen, its card stays on the screen.
 - On screen, the other teams look down while one team reads its card.
 

@@ -92,7 +92,7 @@ export function closeChannel(channel: RealtimeChannel | null): void {
   if (channel) supabase.removeChannel(channel);
 }
 
-// --- Spy Among Us (group mode + solo + 1v1) ---
+// --- Spy Among Us ---
 //
 // Mostly receive-only like it always was — each round's `roles` map covers every team's private
 // role+prompt, broadcast to everyone on the channel, same "channel code is the trust boundary"
@@ -102,13 +102,11 @@ export function closeChannel(channel: RealtimeChannel | null): void {
 export type SpyRosterEntry = { id: string | number; name: string; color: TeamColor; mascot?: string | null };
 
 // Mirrors SpyAmongUsGame.tsx's own Phase type minus "intro" (collapses to "lobby" — see
-// mapPhase in SpyAmongUsGame.tsx). "peek" is a real, reachable phase here (unlike group mode,
-// where phone mode skips it entirely) whenever solo play's teacher stand-in still needs their own
-// on-screen reveal. "speak-2p"/"guess-2p"/"reveal-2p" are the 1v1 ruleset's counterparts to
-// "speak"/"spy-guess"/"reveal".
+// mapPhase in SpyAmongUsGame.tsx). Phones never show "peek":
+// every team reads its role on its own phone.
 export type SpyPhase =
-  | "lobby" | "peek" | "discuss" | "order-roll" | "speak" | "speak-2p"
-  | "vote" | "spy-guess" | "guess-2p" | "reveal-2p" | "reveal" | "final";
+  | "lobby" | "peek" | "discuss" | "order-roll" | "speak"
+  | "vote" | "spy-guess" | "reveal" | "final";
 
 // `topic` is the short crewmateTopic/spyTopic label (e.g. "Present Perfect (Travel)") — shown
 // alongside `prompt` on the player's own card during play, not just at reveal, so a team can
