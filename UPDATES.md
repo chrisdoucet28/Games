@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 27) New Spy Among Us How to Play video.** It now shows how small classes play: computer players join so there are always four players, and the teacher can play too.
 - **(Dec 26) Spy Among Us for small classes.** With one or two teams, computer players now join so there are always four players and a real vote. They say their own sentences, vote, and can be the Spy. You choose how good they are. The teacher can also play, in the place of one of them. The old version where two players guess each other's topic is gone.
 - **(Dec 26) Help for stuck students in Word Relay.** In class, "Need a question?" gives three yes/no questions to choose from. Whoever answers sees the right answer, and the words that don't fit are crossed out. Students can also tap words to cross them out themselves. It works on the big screen and on phones. A teacher's own word list has the crossing out, but no question ideas.
 - **(Dec 26) Word forms are checked on every card.** Cards show a verb as in a dictionary ("be used to", "break the ice"). A short note now says that the verb has to change, on the big screen, on phones and in the games for one student. For one student, Bounty Board now finds sentences like "She break the ice", "He famous for his music" or "I am used to wake up early" for every verb and most adjectives on the cards.

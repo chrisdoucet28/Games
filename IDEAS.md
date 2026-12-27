@@ -6,9 +6,7 @@ Nothing on this list is approved to build: ask first.
 
 ## Games
 
-### Spy Among Us: new How to Play video
-*Added 26 Dec 2026.* The classroom game has computer players for one and two teams now.
-- [ ] Make a new video. The current one doesn't show the computer players. Plan its beats with the owner first.
+Nothing waiting right now.
 
 ## Checks
 
