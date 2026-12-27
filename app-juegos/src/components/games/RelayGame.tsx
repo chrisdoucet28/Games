@@ -951,7 +951,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                 if (introStep !== "qr") handlePickPhoneMode();
               }}
               choices={isSolo ? [
-                { id: "screen", icon: "screen", title: "On this screen", body: "You keep track of the questions." },
+                { id: "screen", icon: "screen", title: "On this screen", body: "The teacher keeps track of the questions." },
                 { id: "turns", icon: "phone", title: "On a phone", body: "The student plays from their own phone." },
               ] : [
                 { id: "screen", icon: "screen", title: "On this screen", body: "One person from each team comes up. No phones." },

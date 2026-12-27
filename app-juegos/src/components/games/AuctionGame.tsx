@@ -524,8 +524,8 @@ export function AuctionGame({ questions, teams: propTeams, onUpdateScore: onReal
           question="When a sentence is wrong, what happens?" colors={START_COLORS} helpId="auction-correction"
           value={correctionMode ? "correct" : "explain"} onChange={id => setCorrectionMode(id === "correct")}
           choices={[
-            { id: "explain", icon: "chat", title: "Just explain it", body: "Faster. The explanation shows, then you move on." },
-            { id: "correct", icon: "pencil", title: "Teams correct it", body: "Teams write the correct sentence to win their bet. You judge it." },
+            { id: "explain", icon: "chat", title: "Just explain it", body: "Faster. The explanation shows, then the next sentence." },
+            { id: "correct", icon: "pencil", title: "Teams correct it", body: "Teams write the correct sentence to win their bet. The teacher judges it." },
           ]}
         />
 

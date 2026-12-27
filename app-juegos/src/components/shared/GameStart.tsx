@@ -83,7 +83,7 @@ export function ScreenOrPhones({ question, screen, phone, value, onScreen, onPho
   );
 }
 
-export function CpuOrTeacher({ value, onChange, teacher = "You take the other team's turns.", colors }: {
+export function CpuOrTeacher({ value, onChange, teacher = "The teacher takes the other team's turns.", colors }: {
   value: "cpu" | "teacher"; onChange: (id: "cpu" | "teacher") => void; teacher?: string; colors: StartColors;
 }) {
   return (

@@ -397,7 +397,7 @@ export function MinefieldGame({ gridData, questions, selfPlay, teams: propTeams,
           ))}
         </div>
         {isSolo && (
-          <CpuOrTeacher value={opponentType} onChange={setOpponentType} colors={START_COLORS} teacher="You pick tiles but don't speak. You can still hit a mine." />
+          <CpuOrTeacher value={opponentType} onChange={setOpponentType} colors={START_COLORS} teacher="The teacher picks tiles but doesn't speak, and can still hit a mine." />
         )}
         <button onClick={() => setPhase("pick")} className="mf-btn" style={{ background: "#6D28D9", color: "white", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "16px 48px", fontSize: "19px", fontWeight: "900", cursor: "pointer", boxShadow: "5px 5px 0 #1A1A2E" }}>
           {topicRotation ? "Start This Topic" : "Enter the Minefield"}

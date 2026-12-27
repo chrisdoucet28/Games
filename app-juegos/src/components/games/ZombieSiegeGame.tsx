@@ -1117,8 +1117,8 @@ export function ZombieSiegeGame({ questions, teams, onUpdateScore, onEnd, forceF
             question="Who is defending the house?" colors={START_COLORS} helpId="start-opponent"
             value={withTeacherAlly ? "yes" : "no"} onChange={id => setWithTeacherAlly(id === "yes")}
             choices={[
-              { id: "no", icon: "person", title: "You alone", body: "One defender against the zombies." },
-              { id: "yes", icon: "people", title: "You and the teacher", body: "The teacher helps with their own gun and axes, but doesn't score." },
+              { id: "no", icon: "person", title: "The team alone", body: "One defender against the zombies." },
+              { id: "yes", icon: "people", title: "The team and the teacher", body: "The teacher helps with their own gun and axes, but doesn't score." },
             ]}
           />
         )}

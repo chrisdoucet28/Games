@@ -17,7 +17,7 @@ const TOP_BAR: HelpItem[] = [
 const START = "Choose this on the game's start page.";
 const ONE_TEAM = "This shows on the start page when you play with one team.";
 const phones = (body: string): HelpItem => ({ name: "Screen or phones", body: `${body} Students scan a game code. No account needed.`, target: "start-where", where: START });
-const OPPONENT: HelpItem = { name: "Only one team?", body: "They can play against the computer or against you.", target: "start-opponent", where: ONE_TEAM };
+const OPPONENT: HelpItem = { name: "Only one team?", body: "They can play against the computer or against the teacher.", target: "start-opponent", where: ONE_TEAM };
 const game = (title: string, items: HelpItem[]): ScreenHelp => ({ title, items: [...items, ...TOP_BAR] });
 
 export const SCREEN_HELP: Record<string, ScreenHelp> = {
