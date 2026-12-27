@@ -78,8 +78,8 @@ const MASCOT_ART: Record<MascotName, React.ReactNode> = {
         <stop offset="0%" stopColor="#E2E8F0" />
         <stop offset="100%" stopColor="#94A3B8" />
       </radialGradient>
-      <line x1="12" y1="4.5" x2="12" y2="2" stroke="#94A3B8" strokeWidth="1.6" />
-      <circle cx="12" cy="1.6" r="1.2" fill="#FDE047" />
+      <line x1="12" y1="10.6" x2="12" y2="6.4" stroke="#94A3B8" strokeWidth="1.6" />
+      <circle cx="12" cy="5.8" r="1.5" fill="#FDE047" />
       <rect x="3.5" y="10" width="17" height="12" rx="6" fill="url(#m-robot-body)" />
       <circle cx="8.7" cy="14.5" r="2.1" fill="#38BDF8" />
       <circle cx="15.3" cy="14.5" r="2.1" fill="#38BDF8" />
