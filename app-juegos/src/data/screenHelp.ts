@@ -233,7 +233,8 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ]),
   "game:spy": game("Spy Among Us", [
     phones("On phones, each team reads its secret topic in private."),
-    { name: "Join in as the teacher", body: "With two teams, you can play as the third so there's a real vote.", target: "start-teacher", where: "This shows on the start page when you have two teams." },
+    { name: "Who is playing?", body: "With one or two teams, computer players make it four. They say their sentences and vote. You can also choose to play yourself.", target: "start-opponent", where: "This shows on the start page when you have one or two teams." },
+    { name: "When one team is the Spy", body: "The computer players can't hear your student. You say if the topic was well hidden or too easy to spot, and that changes how they vote.", where: "This shows during the game when you play with one team against the computer players." },
     { name: "Caught spies get a chance", body: "If the class catches the Spy, the Spy can still score by guessing everyone else's topic." },
   ]),
   "game:zombie": game("Zombie Siege", [

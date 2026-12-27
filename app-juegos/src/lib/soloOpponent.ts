@@ -42,11 +42,12 @@ export const rivalsOf = (team: Team | undefined, s: Stored | null): Team[] => (t
 
 // Called when a game starts. A team back at 0 points starts level with them. In a new lesson they come back with the points
 // saved in the class (withRivals); a team without saved ones starts level.
-export function startRivals(team: Team): Team[] {
+// `played` false: only choose them (a start page shows them before the teacher decides who plays).
+export function startRivals(team: Team, played = true): Team[] {
   const known = stored && stored.team === teamKey(team) && stored.players.every(p => p.mascot !== team.mascot) ? stored : null;
   const saved = team.rivals?.length === 2 && team.rivals.every(p => p.mascot !== team.mascot) ? team.rivals : null;
   const players = known ? known.players : saved ?? pickRivals(team.mascot).map(r => ({ ...r, score: team.score }));
-  const next: Stored = { team: teamKey(team), at: Date.now(), played: true, players: team.score === 0 ? players.map(p => ({ ...p, score: 0 })) : players };
+  const next: Stored = { team: teamKey(team), at: Date.now(), played: played || !!known?.played, players: team.score === 0 ? players.map(p => ({ ...p, score: 0 })) : players };
   store(next);
   return toTeams(team, next);
 }
@@ -93,4 +94,13 @@ export function makeTeacherTeam(): Team {
 export function makeSpyCpuTeams(mascot?: string | null): Team[] {
   return RIVALS.filter(r => r.mascot !== mascot).slice(0, 3)
     .map((r, i) => ({ id: `cpu${i}`, ...r, color: TEAM_COLORS[[0, 2, 3][i]], score: 0 }));
+}
+// The computer players of the classroom Spy Among Us, so that there are always four players: the lesson's two and one more
+// for one team, two for two teams (`saved`: the ones a resumed game had).
+export function makeSpyRivals(teams: Team[], saved?: Rival[]): Team[] {
+  const lesson = teams.length === 1 ? startRivals(teams[0], false) : [];
+  const free = shuffled(RIVALS.filter(r => ![...teams, ...lesson].some(t => t.mascot === r.mascot)));
+  const colors = TEAM_COLORS.filter(c => ![...teams, ...lesson].some(t => t.color.bg === c.bg));
+  const more = teams.length === 2 && saved?.length === 2 ? saved : free.slice(0, 4 - teams.length - lesson.length);
+  return [...lesson, ...more.map((r, i) => ({ ...r, color: colors[i] }))].map(({ name, mascot, color }, i) => ({ id: `cpu${i}`, name, mascot, color, score: 0 }));
 }

@@ -1,4 +1,4 @@
-// What the computer players say in the solo Spy Among Us, for every round in topics.ts: three crewmates, then the spy.
+// What the computer players say in Spy Among Us (the solo game, and classes with one or two teams), for every round in topics.ts: three crewmates, then the spy.
 // Keyed by topic and the round's crewmateTopic. Both sides use the topic's grammar or words and never name their subject.
 // Run `npx tsx scripts/check-spy-talks.ts` after adding or changing a round.
 export const SPY_TALKS: Record<string, Record<string, string[]>> = {

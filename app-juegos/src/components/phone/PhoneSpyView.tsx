@@ -1,6 +1,7 @@
 import type { SpyStatePayload, SpyVoteActionPayload } from "../../lib/liveSession";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon } from "../shared/Icon";
+import { isSoloCpu } from "../../lib/soloOpponent";
 import { splitPromptExample } from "../../utils/promptExample";
 
 type Props = {
@@ -124,7 +125,9 @@ export function PhoneSpyView({ state, teamId, onAction }: Props) {
 // teacher counts the votes, same as tapping it in on the screen always could.
 function VotePanel({ state, teamId, onAction }: { state: SpyStatePayload; teamId: string | number; onAction: (payload: SpyVoteActionPayload) => void }) {
   const myVote = state.votes[String(teamId)];
-  const votedCount = state.roster.filter(t => state.votes[String(t.id)] !== undefined).length;
+  // Computer players vote when the votes are counted.
+  const voters = state.roster.filter(t => !isSoloCpu(t.id));
+  const votedCount = voters.filter(t => state.votes[String(t.id)] !== undefined).length;
   const suspects = state.roster.filter(t => t.id !== teamId);
 
   return (
@@ -133,7 +136,7 @@ function VotePanel({ state, teamId, onAction }: { state: SpyStatePayload; teamId
         Who's the spy?
       </div>
       <div style={{ textAlign: "center", fontSize: "12px", color: "#64748B", marginBottom: "14px" }}>
-        {votedCount} of {state.roster.length} teams have voted
+        {votedCount} of {voters.length} {voters.length === 1 ? "team has" : "teams have"} voted
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         {suspects.map(suspect => {

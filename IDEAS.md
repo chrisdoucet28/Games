@@ -6,11 +6,9 @@ Nothing on this list is approved to build: ask first.
 
 ## Games
 
-### Spy Among Us, classroom version with one team: play it like the student game
-*Added 26 Dec 2026. Owner: "this could be even better than the current version of the teacher version for one player (potentially the two team version too)."*
-- [ ] One team: three computer players that say their sentences, instead of the teacher as the second player.
-- [ ] Later, maybe: the same for two teams, once one team has been tried in a real class.
-- [ ] Make a new How to Play video. The current one shows the old way.
+### Spy Among Us: new How to Play video
+*Added 26 Dec 2026.* The classroom game has computer players for one and two teams now.
+- [ ] Make a new video. The current one doesn't show the computer players. Plan its beats with the owner first.
 
 ## Checks
 

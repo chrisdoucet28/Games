@@ -28,7 +28,8 @@ Rules for this file:
 - Their points are saved with the class (`rivals` on the team, never shown there), so they come back next lesson where they stopped.
 - **Both play** in Sentence Auction, Race Track, Rocket Fuel, Bounty Board, Hot Seat and Word Relay. The start page asks how good they are.
 - **One of them plays** in Battleship, Vault Heist, King of the Hill, Castle Defense, Hot Potato and Minefield.
-- No computer players in Word Whack, Order Up, Card Shuffle and Zombie Siege. In Spy Among Us the teacher is the second player.
+- No computer players in Word Whack, Order Up, Card Shuffle and Zombie Siege. 
+- **Spy Among Us:** the lesson's two and one more, so there are four players. The third one's points stay in that game.
 - **Race Track:** after the student's turn, each computer player answers and rolls. A wrong answer keeps you where you are, and they still go.
 - **Rocket Fuel:** their fuel is secret until the launch and follows how many sentences the student tried.
 - **Hot Seat:** they try about as many words as the student did that turn, and at least 4.
@@ -255,8 +256,14 @@ It never changes a score. Used by every solo game with a free sentence, not by t
   naming the topic). Everybody votes.
 - Voted for the spy: 60. Spy not caught: spy gets 100. Spy caught: the spy guesses the others' topic,
   right = 60 for the spy, wrong = 80 for every other team.
-- 2 teams: no vote. Each team has a different topic and guesses the other's (100 each), or the teacher
-  joins as a third team and the normal rules apply.
+- **1 or 2 teams:** computer players make it four (three or two of them), with the normal rules. They say prepared sentences
+  (`data/spyTalks.ts`) and vote. On Hard their sentences are not shown again at the vote. One team is the spy exactly once, never in
+  round 1; with two teams, a team is the spy about half of the rounds.
+- The computer players can't hear students. When one team is the spy, the teacher says if the topic was well hidden or too easy to
+  spot, and that decides how likely they are to vote for it. With two teams their votes for a team are chance, by level.
+- Other choices: one team against the teacher, or just two teams: no vote, each has a different topic and guesses the other's (100 each).
+  Two teams and the teacher as a third: the normal rules.
+- With one team on the big screen, its card stays on the screen.
 - On screen, the other teams look down while one team reads its card.
 
 ### Zombie Siege (`zombie`)
