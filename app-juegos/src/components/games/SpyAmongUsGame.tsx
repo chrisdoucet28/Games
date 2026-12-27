@@ -125,7 +125,7 @@ type SpySnapshot = {
   spyWinsByTeam: Record<string | number, number>;
   crewWinsByTeam: Record<string | number, number>;
   gameScoreByTeam: Record<string | number, number>;
-  // Only for two teams with the teacher as the third player.
+  // Only for one or two teams with the teacher as a player.
   teacherScore?: number;
   // Old saves have this instead of `mode`.
   teacherJoining?: boolean;
@@ -134,7 +134,7 @@ type SpySnapshot = {
   level?: Level;
   cpus?: Rival[];
 };
-// One or two teams play with computer players. Two teams can have the teacher as a third player instead.
+// One or two teams play with computer players only, or with the teacher in the place of one of them.
 type Mode = "cpu" | "teacher";
 type Level = keyof typeof SELF_RIVALS;
 
@@ -186,22 +186,22 @@ function TalkCard({ talk }: { talk: Talk }) {
 
 export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onEnd, selfPlay, forceFinalRef, serializeStateRef, initialGameState, presetPhoneSession, onRequestPhoneSession }: GameProps) {
   const DISCUSS_SECONDS = 120;
-  // The game always has a vote, so it needs at least three players. One or two teams get computer players, which make it
-  // four. Two teams can choose the teacher as the third player instead.
+  // The game always has a vote, so one or two teams get computer players, which make it four. The teacher can play in the
+  // place of one of them.
   const realCount = propTeams.length;
-  const smallClass = realCount <= 2 && !selfPlay;
-  const canChoose = realCount === 2 && !selfPlay;
+  const classCpus = realCount <= 2 && !selfPlay;
   const totalRounds = selfPlay ? Math.min(SELF_ROUNDS, questions.length) : questions.length;
   const [selfOrder] = useState(() => selfSpyOrder(totalRounds));
   // Read straight from a resumed game's own save: `teams` has to be built before validateSpySnapshot can check the rest.
   const saved = initialGameState as Partial<SpySnapshot> | null | undefined;
-  const [mode, setMode] = useState<Mode>(() => (canChoose && saved && (saved.mode ?? (saved.teacherJoining ? "teacher" : "cpu")) === "teacher" ? "teacher" : "cpu"));
-  const teacherJoining = canChoose && mode === "teacher";
-  const classCpus = smallClass && mode === "cpu";
+  const [mode, setMode] = useState<Mode>(() => (classCpus && saved && (saved.mode ?? (saved.teacherJoining ? "teacher" : "cpu")) === "teacher" ? "teacher" : "cpu"));
+  const teacherJoining = classCpus && mode === "teacher";
   const withCpus = !!selfPlay || classCpus;
   const [classLevel, setClassLevel] = useState<Level>(saved?.level ?? "medium");
   const level = selfPlay?.level ?? classLevel;
-  const [cpus] = useState(() => (selfPlay ? makeSpyCpuTeams(propTeams[0]?.mascot) : smallClass ? makeSpyRivals(propTeams, saved?.cpus) : []));
+  const [allCpus] = useState(() => (selfPlay ? makeSpyCpuTeams(propTeams[0]?.mascot) : classCpus ? makeSpyRivals(propTeams, saved?.cpus) : []));
+  // The teacher takes the last one's place (for one team, that is never one of the lesson's two).
+  const cpus = useMemo(() => (teacherJoining ? allCpus.slice(0, -1) : allCpus), [teacherJoining, allCpus]);
   const [selfTalk, setSelfTalk] = useState("");
   // What the computer players say. A solo game brings it along with its questions.
   const [talkLibrary, setTalkLibrary] = useState<Record<string, Record<string, string[]>> | "failed" | null>(null);
@@ -212,14 +212,14 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     return () => { on = false; };
   }, [classCpus]);
   const teacherTeamRef = useRef(makeTeacherTeam());
-  const effectiveTeamCount = realCount + (withCpus ? cpus.length : teacherJoining ? 1 : 0);
+  const effectiveTeamCount = realCount + cpus.length + (teacherJoining ? 1 : 0);
   const resumed = useRef(validateSpySnapshot(initialGameState, effectiveTeamCount, questions.length)).current;
   const [teacherScore, setTeacherScore] = useState(() => resumed?.teacherScore ?? 0);
   // Memoized so `teams` is referentially stable across renders when nothing has actually
   // changed — a fresh array literal every render would break any effect/callback that depends
   // on `teams` by reference.
   const teams = useMemo(
-    () => (withCpus ? [...propTeams, ...cpus] : teacherJoining ? [...propTeams, { ...teacherTeamRef.current, score: teacherScore }] : propTeams),
+    () => (withCpus ? [...propTeams, ...(teacherJoining ? [{ ...teacherTeamRef.current, score: teacherScore }] : []), ...cpus] : propTeams),
     [withCpus, cpus, teacherJoining, propTeams, teacherScore]
   );
   // Points earned in THIS game only — team.score is the cross-game running total, so the final
@@ -239,10 +239,10 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // of the time, and then the one that was the spy less often.
   const pickSpyIdx = (nextRi: number, times: Record<string | number, number>) => {
     if (!classCpus) return randomTeamIndex();
-    const cpu = realCount + Math.floor(Math.random() * cpus.length);
-    if (realCount === 1) return nextRi > 0 && !times[propTeams[0].id] && Math.random() < 1 / (totalRounds - nextRi) ? 0 : cpu;
+    const other = realCount + Math.floor(Math.random() * (teams.length - realCount));
+    if (realCount === 1) return nextRi > 0 && !times[propTeams[0].id] && Math.random() < 1 / (totalRounds - nextRi) ? 0 : other;
     const diff = (times[propTeams[0].id] ?? 0) - (times[propTeams[1].id] ?? 0);
-    return Math.random() < 0.5 ? cpu : diff ? (diff < 0 ? 0 : 1) : Math.floor(Math.random() * 2);
+    return Math.random() < 0.5 ? other : diff ? (diff < 0 ? 0 : 1) : Math.floor(Math.random() * 2);
   };
 
   const [ri, setRi] = useState(() => resumed?.ri ?? 0);
@@ -296,9 +296,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
 
   useEffect(() => {
     if (!serializeStateRef) return;
-    serializeStateRef.current = (): SpySnapshot => ({ ri, spyTeamIdx, timesWasSpy, spyWinsByTeam, crewWinsByTeam, gameScoreByTeam, teacherScore, teacherJoining, mode, level: classLevel, cpus: cpus.map(({ name, mascot }) => ({ name, mascot: mascot ?? "" })) });
+    serializeStateRef.current = (): SpySnapshot => ({ ri, spyTeamIdx, timesWasSpy, spyWinsByTeam, crewWinsByTeam, gameScoreByTeam, teacherScore, teacherJoining, mode, level: classLevel, cpus: allCpus.map(({ name, mascot }) => ({ name, mascot: mascot ?? "" })) });
     return () => { if (serializeStateRef) serializeStateRef.current = null; };
-  }, [serializeStateRef, ri, spyTeamIdx, timesWasSpy, spyWinsByTeam, crewWinsByTeam, gameScoreByTeam, teacherScore, teacherJoining, mode, classLevel, cpus]);
+  }, [serializeStateRef, ri, spyTeamIdx, timesWasSpy, spyWinsByTeam, crewWinsByTeam, gameScoreByTeam, teacherScore, teacherJoining, mode, classLevel, allCpus]);
   const [peekIdx, setPeekIdx] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [votes, setVotes] = useState<Record<string | number, string | number>>({});
@@ -496,8 +496,8 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // The very first round's "Start Mission" click. With one or two teams the spy, the order and the dice were set up before
   // the teacher chose who plays, so round 1 is drawn again for the players there really are.
   const startMission = () => {
-    if (smallClass) {
-      if (classCpus && realCount === 1) startRivals(propTeams[0]);
+    if (classCpus) {
+      if (realCount === 1) startRivals(propTeams[0]);
       const freshSpyIdx = pickSpyIdx(0, {});
       setSpyTeamIdx(freshSpyIdx);
       const freshSpyId = teams[freshSpyIdx]?.id;
@@ -735,10 +735,10 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // What the computer players say this round (and a student alone). The three crewmate talks go to the computer crewmates in order.
   const selfMe = propTeams[0]?.id;
   const talks = round.talks ?? (talkLibrary && talkLibrary !== "failed" ? talkLibrary[round.spySourceTopic ?? ""]?.[round.crewmateTopic ?? ""] : undefined);
-  // One team on the big screen: nobody has to look away, so its card stays there.
-  const cardStays = !!selfPlay || (classCpus && realCount === 1 && inputMode === "screen");
+  // One team on the big screen: nobody has to look away (unless the teacher plays), so its card stays there.
+  const cardStays = !!selfPlay || (classCpus && realCount === 1 && !teacherJoining && inputMode === "screen");
   // The players who read a card and vote themselves.
-  const people = withCpus ? propTeams : teams;
+  const people = teams.filter(t => !isSoloCpu(t.id));
   const talkOf = (team: Team): Talk | null => {
     const voice = cpus.findIndex(t => t.id === team.id);
     if (!withCpus || voice < 0) return selfTalk ? { team, text: selfTalk, voice } : null;
@@ -834,12 +834,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             ]}
           />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
-          {canChoose && (
+          {classCpus && (
             <GameChoice<Mode>
               question="Who else is playing?" colors={START_COLORS} helpId="start-opponent" value={mode} onChange={setMode}
               choices={[
-                { id: "cpu", icon: "robot", title: "Two computer players", body: "They say their sentences and vote. One of the four is the Spy." },
-                { id: "teacher", icon: "school", title: "The teacher", body: "You're the third player. One of the three is the Spy, and everyone votes." },
+                { id: "cpu", icon: "robot", title: realCount === 1 ? "Three computer players" : "Two computer players", body: "They say their sentences and vote. One of the four is the Spy." },
+                { id: "teacher", icon: "school", title: realCount === 1 ? "You and two computer players" : "You and one computer player", body: "You get a card, speak and vote too. Sometimes you're the Spy." },
               ]}
             />
           )}
@@ -920,7 +920,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
           >
             <Icon name="ufo" size={20} /> Start Mission!
           </button>
-          {classCpus && talkLibrary === "failed" && <p role="alert" style={{ color: "#FCA5A5", fontSize: 15, fontWeight: 700 }}>The computer players couldn't load. Check the internet and refresh the page{canChoose ? ", or play with the teacher" : ""}.</p>}
+          {classCpus && talkLibrary === "failed" && <p role="alert" style={{ color: "#FCA5A5", fontSize: 15, fontWeight: 700 }}>The computer players couldn't load. Check the internet and refresh the page.</p>}
         </div>
       </div>
     );

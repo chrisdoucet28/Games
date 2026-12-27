@@ -260,9 +260,9 @@ It never changes a score. Used by every solo game with a free sentence, not by t
   (`data/spyTalks.ts`) and vote. On Hard their sentences are not shown again at the vote. One team is the spy exactly once, never in
   round 1; with two teams, a team is the spy about half of the rounds.
 - The computer players can't hear students, so when a team is the spy, how often they vote for it depends only on their level.
-- Two teams can have the teacher as a third player instead of the computer players. Same rules, three players.
+- The teacher can play in the place of one computer player, with one team or two: reads a card, speaks, votes and can be the spy.
 - There is always a vote. The old way for two players (guess each other's topic) was removed on 27 Dec 2026.
-- With one team on the big screen, its card stays on the screen.
+- With one team on the big screen, its card stays on the screen, unless the teacher plays too.
 - On screen, the other teams look down while one team reads its card.
 
 ### Zombie Siege (`zombie`)
