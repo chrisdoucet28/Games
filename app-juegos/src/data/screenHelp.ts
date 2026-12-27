@@ -233,7 +233,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ]),
   "game:spy": game("Spy Among Us", [
     phones("On phones, each team reads its secret topic in private."),
-    { name: "Who else is playing?", body: "With one or two teams, computer players make it four. They say their sentences and vote. You can also play yourself, in the place of one of them.", target: "start-opponent", where: "This shows on the start page when you have one or two teams." },
+    { name: "Who else is playing?", body: "With one or two teams, computer players make it four. They say their sentences and vote. The teacher can also play, in the place of one of them.", target: "start-opponent", where: "This shows on the start page when you have one or two teams." },
     { name: "Caught spies get a chance", body: "If the class catches the Spy, the Spy can still score by guessing everyone else's topic." },
   ]),
   "game:zombie": game("Zombie Siege", [

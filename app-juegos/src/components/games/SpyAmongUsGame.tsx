@@ -839,7 +839,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               question="Who else is playing?" colors={START_COLORS} helpId="start-opponent" value={mode} onChange={setMode}
               choices={[
                 { id: "cpu", icon: "robot", title: realCount === 1 ? "Three computer players" : "Two computer players", body: "They say their sentences and vote. One of the four is the Spy." },
-                { id: "teacher", icon: "school", title: realCount === 1 ? "You and two computer players" : "You and one computer player", body: "You get a card, speak and vote too. Sometimes you're the Spy." },
+                { id: "teacher", icon: "school", title: realCount === 1 ? "The teacher and two computer players" : "The teacher and one computer player", body: "The teacher gets a card, speaks and votes too. Sometimes the teacher is the Spy." },
               ]}
             />
           )}
@@ -849,7 +849,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               choices={[
                 { id: "easy", title: "Easy", body: "They often vote for the wrong player." },
                 { id: "medium", title: "Medium", body: "In between." },
-                { id: "hard", title: "Hard", body: "They vote well, and you can't read their sentences again." },
+                { id: "hard", title: "Hard", body: "They vote well, and their sentences are hidden during the vote." },
               ]}
             />
           )}
@@ -893,7 +893,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 footer={
                     teacherJoining && (
                       <div style={{ fontSize: "12px", color: "#FCD34D", fontWeight: "700", marginBottom: "10px", lineHeight: 1.5 }}>
-                        <Icon name="phone" size={12} /> Teacher playing too? Scan this with your own phone too and join as "Teacher" — that way your role stays hidden from the class, same as theirs.
+                        <Icon name="phone" size={12} /> The teacher scans this with their own phone too and joins as "Teacher", so the class can't see the teacher's card.
                       </div>
                     )
                 }
