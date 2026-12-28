@@ -6,13 +6,9 @@ Nothing on this list is approved to build: ask first.
 
 ## Games
 
-### Word Relay: clear rules for guessing, and clearer buttons
-*Added 28 Dec 2026, after a real class. Suggested to the owner, not approved yet.*
-- [ ] Every turn is one yes/no question, then one guess if they want (the solo game already works like this). Naming a word is a guess.
-- [ ] Two buttons: "Right guess!" and "Wrong or no guess". They replace "Question asked".
-- [ ] The teacher has the same two buttons on the big screen when the class plays on phones.
-- [ ] Without phones, every turn starts with the word hidden until the teacher taps.
-- [ ] Then check if the How to Play video still fits.
+### Word Relay: new How to Play video
+*Added 28 Dec 2026.*
+- [ ] The video still shows the old "Question asked" button and doesn't say "one question, then one guess". Plan it with the owner first.
 
 ## Checks
 

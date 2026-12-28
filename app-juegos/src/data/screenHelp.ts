@@ -224,6 +224,7 @@ export const SCREEN_HELP: Record<string, ScreenHelp> = {
   ]),
   "game:relay": game("Word Relay", [
     { name: "Three ways to play", body: "On your screen, on phones with every team at once, or on phones taking turns. If every team is one student, choose taking turns: the other teams answer the questions. Students scan a game code. No account needed.", target: "start-where", where: START },
+    { name: "Questions and guesses", body: "Every turn is one yes/no question, then one guess if the student wants. Naming a word is a guess. A wrong guess costs no points, but the turn is over. With phones, the teacher can press the same two buttons on the big screen.", where: "During the game." },
     { name: "Need a question?", body: "A student who is stuck can open three ideas and say one out loud. Whoever answers sees the right answer, and the words that don't fit are crossed out.", where: "This button shows during the game." },
     { name: "Rounds", body: "More rounds means more words for every student.", target: "start-length", where: START },
     { name: "Use your own words", body: "Type your own list, like famous people or this week's vocabulary.", target: "start-words", where: START },

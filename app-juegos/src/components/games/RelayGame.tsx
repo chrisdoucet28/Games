@@ -24,6 +24,7 @@ import {
   type RelayHelpBook, type RelayNotes,
 } from "../../lib/relay";
 import { RelayAnswer, RelayIdeas, RelayWordBank } from "../shared/RelayHelp";
+import { RelayJudge } from "../shared/RelayJudge";
 import {
   generateSessionCode, openRelayChannel, closeChannel,
   type RelayPhase, type RelayStatePayload, type RelayActionPayload, type RelayHelpState, type RelayTeamState,
@@ -148,19 +149,9 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
   const resumed = useRef(validateRelaySnapshot(initialGameState, teams.length)).current;
 
   const [phase, setPhase] = useState<Phase>(resumed ? "ready" : "welcome");
-  // Screen mode only — a teacher-controlled toggle for the live-word card (screenShowsWord): swaps
-  // it for the word pool instead, so the teacher can safely leave the screen up between questions
-  // without the live word sitting there if anyone glances over, then swap back to actually answer
-  // the next question. Kept PER TEAM (not one shared flag) and reset to false (showing the live
-  // word) below only when THAT team's own word actually changes — never when the turn simply hands
-  // off to a different team, so flipping to the word bank for Team A and then back to Team B (whose
-  // own word hasn't changed) doesn't silently reveal Team A's hidden word, and so a team the teacher
-  // left on the word bank keeps showing it the next time play comes back around to that same team,
-  // instead of resetting on every single hand-off. Caught live (teacher report, 2026-12): a single
-  // shared boolean + a reset keyed on `teamWords[currentKey]` fires on every team switch too, since
-  // switching teams almost always changes which STRING is being read even though neither team's own
-  // word actually changed.
-  const [wordBankShownByTeam, setWordBankShownByTeam] = useState<Record<string, boolean>>({});
+  // The word on the big screen is hidden at the start of EVERY turn, until the teacher taps: the next student may still be
+  // looking. Holds the turn (turnSeq) it was opened for, so the next turn is hidden again by itself.
+  const [wordOpenFor, setWordOpenFor] = useState<number | null>(null);
 
   // "Play on Phones" — available whenever there's more than one team. Each phone is one PERSON:
   // several phones can join the same team, and the screen rotates which one is the asker.
@@ -348,19 +339,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
 
   const currentTeam = teams[teamIndex];
   const currentKey = String(currentTeam?.id);
-  const wordBankShown = wordBankShownByTeam[currentKey] ?? false;
-  // See wordBankShownByTeam's own declaration — reset a team's own flag only when ITS OWN word
-  // actually changes, tracked per key here so a hand-off to a different team (whose word hasn't
-  // changed) never resets it. lastWordSeenByTeamRef is the per-key memory this compares against;
-  // a plain `[teamWords[currentKey]]` dependency can't tell "this team's word changed" apart from
-  // "we're now looking at a different team's (different) word."
-  const lastWordSeenByTeamRef = useRef<Record<string, string>>({});
-  useEffect(() => {
-    const word = teamWords[currentKey];
-    if (lastWordSeenByTeamRef.current[currentKey] === word) return;
-    lastWordSeenByTeamRef.current[currentKey] = word;
-    setWordBankShownByTeam(prev => ({ ...prev, [currentKey]: false }));
-  }, [currentKey, teamWords[currentKey]]);
+  const wordHidden = wordOpenFor !== turnSeq;
   const isCpuTurn = !!currentTeam && isRival(currentTeam.id);
   const isTeamFinished = (teamKey: string) => (slotIndexByTeam[teamKey] ?? 0) >= totalTurnsForTeam(teamKey);
   const allTeamsFinished = teams.every(t => isTeamFinished(String(t.id)));
@@ -408,8 +387,6 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
   const noAnswerPhone = inputMode === "phone" && answererDeviceIds.length === 0;
   const wordOnScreen = useWordOnScreen(noAnswerPhone, `${currentKey}|${slotIndexByTeam[currentKey] ?? 0}|${teamWords[currentKey] ?? ""}`);
   const screenShowsWord = inputMode !== "phone" || wordOnScreen.shown;
-  // The finished word is no secret any more, so the reveal needs no tap.
-  const screenHasReveal = inputMode !== "phone" || noAnswerPhone;
   const phoneFlow = inputMode === "phone" && allDevices.length > 0;
 
   // How many of the CURRENT slot's own questions a team has left — 0 once that team is finished.
@@ -921,9 +898,9 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                 : inputMode === "phone" ? { title: "Get a word", body: "One person guesses. Teammates see the secret word on their phones." }
                 : { title: "Come up", body: "One person from each team comes to the front. Each has a secret word to find." },
               { title: "Ask", body: together
-                ? `Ask yes/no questions about your word. You get up to ${QUESTIONS_PER_PERSON}.`
-                : `Ask one yes/no question. Then ${isSolo ? "the computer players go" : "the next team goes"}. You get up to ${QUESTIONS_PER_PERSON}.` },
-              { title: "Guess", body: `Fewer questions, more points: from ${MAX_POINTS} down to ${MIN_POINTS}.` },
+                ? `Ask one yes/no question at a time. You get up to ${QUESTIONS_PER_PERSON}.`
+                : `Ask one yes/no question. You get up to ${QUESTIONS_PER_PERSON}, one each turn.` },
+              { title: "Guess once", body: `One guess after each question. Naming a word is a guess. Fewer questions, more points: ${MAX_POINTS} down to ${MIN_POINTS}.` },
             ]}
           />
           <HowToPlayBar gameId={GM.id} gameName={GM.name} gameIcon={GAME_ICONS[GM.id]} accentColor={GM.color} />
@@ -1181,6 +1158,15 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                       </>
                     )}
                   </div>
+                  {/* The teacher can press too: the team's phones do the same (whoever is first). */}
+                  {tPhase === "asking" && phase === "asking" && (
+                    <div style={{ marginTop: "10px" }}>
+                      <RelayJudge key={`${slot}|${qNum}`} small points={guessPoints(qNum, budget)} onRight={() => resolveTogether(key, true)} onWrong={() => resolveTogether(key, false)} />
+                    </div>
+                  )}
+                  {tPhase === "reveal" && reveal && (
+                    <button onClick={() => continueTogether(key)} className="rl-btn" style={{ marginTop: "10px", width: "100%", minHeight: "48px", background: "#0D9488", color: "white", border: "3px solid #1A1A2E", borderRadius: "12px", fontSize: "15px", fontWeight: "900", cursor: "pointer", boxShadow: "3px 3px 0 #1A1A2E" }}>{reveal.teamFinished ? "Finish" : "Next word →"}</button>
+                  )}
                   {tPhase !== "done" && answerPhones === 0 && (
                     <div style={{ fontSize: "11px", color: "#FDE68A", fontWeight: "800", marginTop: "8px" }}>⚠️ No teammate phone connected — wake a phone up or rejoin</div>
                   )}
@@ -1255,6 +1241,11 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
   const currentQuestionNumber = Math.min((questionsUsedByTeam[currentKey] ?? 0) + 1, Math.max(currentBudget, 1));
   // What a correct guess would earn right now — shown live on the button so the stakes are visible.
   const pointsIfGuessedNow = currentBudget > 0 ? guessPoints(currentQuestionNumber, currentBudget) : MIN_POINTS;
+  const judge = (
+    <RelayJudge
+      key={turnSeq} points={pointsIfGuessedNow} onRight={markGuessed} onWrong={markMissed}
+    />
+  );
 
   return (
     <div style={arenaStyle}>
@@ -1289,7 +1280,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                 ? <>Don't peek at the word — <strong>look away from the screen</strong> (or just don't look) while you get ready to ask. When you're ready, reveal it.</>
                 : <>Whoever is asking steps to the front and <strong>faces away from the screen</strong>. When they're ready, show the word to the teacher and the class.</>}
             </div>
-            <button onClick={() => { if (noAnswerPhone) wordOnScreen.show(); setPhase("asking"); }} className="rl-btn" style={bigBtn("#0D9488")}>Show the word</button>
+            <button onClick={() => { if (noAnswerPhone) wordOnScreen.show(); setWordOpenFor(turnSeq); setPhase("asking"); }} className="rl-btn" style={bigBtn("#0D9488")}>Show the word</button>
           </div>
         )}
 
@@ -1307,31 +1298,28 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
           <>
             <div style={{ position: "relative", background: "#022C22", border: "4px solid #1A1A2E", borderRadius: "22px", padding: "26px 18px", textAlign: "center", marginBottom: "16px", boxShadow: "6px 6px 0 #1A1A2E" }}>
               <div style={{ position: "absolute", top: "10px", right: "10px", display: "flex", alignItems: "center", gap: "6px" }}>
-                {/* Teacher-only toggle — see wordBankShownByTeam's own declaration. Swaps this
-                    card for the word pool so the live word isn't sitting on screen between
-                    questions; resets back to the live word automatically once THIS team's own
-                    word actually changes (not merely because the turn moved to another team). */}
-                <button
-                  onClick={() => setWordBankShownByTeam(prev => ({ ...prev, [currentKey]: !wordBankShown }))}
-                  style={{
-                    background: wordBankShown ? "#14B8A6" : "rgba(255,255,255,0.08)", color: wordBankShown ? "#022C22" : "#5EEAD4",
-                    border: "1.5px solid #14B8A666", borderRadius: "8px", padding: "5px 9px", fontSize: "11px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap",
-                  }}
-                >
-                  {wordBankShown ? "👁️ Show word" : "📋 Word bank"}
-                </button>
+                {!wordHidden && (
+                  <button
+                    onClick={() => setWordOpenFor(null)}
+                    style={{ background: "rgba(255,255,255,0.08)", color: "#5EEAD4", border: "1.5px solid #14B8A666", borderRadius: "8px", padding: "5px 9px", fontSize: "13px", fontWeight: "800", cursor: "pointer", whiteSpace: "nowrap" }}
+                  >
+                    Hide the word
+                  </button>
+                )}
                 <FlagPromptButton gameId="relay" questionData={{ raw: teamWords[currentKey] }} />
               </div>
-              {wordBankShown ? (
+              {wordHidden ? (
                 <>
-                  <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", marginBottom: "10px" }}>Possible words — the live word is hidden</div>
+                  <div style={{ color: "#CCFBF1", fontWeight: "800", fontSize: "16px", margin: "14px 0 10px" }}>{isSolo ? "Look away from the screen." : `${currentTeam.name}'s student looks away.`}</div>
+                  <button onClick={() => setWordOpenFor(turnSeq)} className="rl-btn" style={{ ...bigBtn("#0D9488"), padding: "12px 28px", marginBottom: "16px" }}>Show the word</button>
+                  <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "14px" }}>Possible words</div>
                   <div style={{ minHeight: "120px", padding: "8px 0" }}>
                     <RelayWordBank words={words} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
                   </div>
                 </>
               ) : (
                 <>
-                  <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", marginBottom: "10px" }}>The hidden word — asker faces away!</div>
+                  <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", marginBottom: "10px" }}>The secret word</div>
                   <div key={teamWords[currentKey]} style={{ background: "rgba(0,0,0,0.35)", borderRadius: "18px", border: "3px solid #14B8A655", padding: "24px 12px", color: "#F0FDFA", fontWeight: "900", fontSize: "clamp(36px,9vw,72px)", lineHeight: 1.05, minHeight: "120px", display: "flex", alignItems: "center", justifyContent: "center", overflowWrap: "anywhere", textShadow: "0 0 18px rgba(45,212,191,0.6)", animation: "rlWordPop 0.25s ease-out" }}>
                     {teamWords[currentKey]}
                   </div>
@@ -1339,25 +1327,20 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
               )}
             </div>
             {/* The right answer stays hidden with the word: the asker may be looking. */}
-            {!wordBankShown && <RelayAnswer help={help} />}
+            {!wordHidden && <RelayAnswer help={help} />}
             <div style={{ maxWidth: "520px", margin: "0 auto 14px" }}>
-              <RelayIdeas key={notesFor(currentKey).of} help={help} short={!wordBankShown} onPick={q => pickIdea(currentKey, q)} />
-              {wordBankShown && help?.picked && <div style={{ color: "#CCFBF1", fontSize: "14px", fontWeight: "700", textAlign: "center", marginTop: "8px" }}>Press "Show word" to see the right answer.</div>}
+              <RelayIdeas key={notesFor(currentKey).of} help={help} short={!wordHidden} onPick={q => pickIdea(currentKey, q)} />
+              {wordHidden && help?.picked && <div style={{ color: "#CCFBF1", fontSize: "14px", fontWeight: "700", textAlign: "center", marginTop: "8px" }}>Press "Show word" to see the right answer.</div>}
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: "12px" }}>
-              <button onClick={markGuessed} className="rl-btn" style={bigBtn("#22C55E")}>Guessed it! +{pointsIfGuessedNow}</button>
-              <button onClick={markMissed} className="rl-btn" style={bigBtn("rgba(0,0,0,0.3)", "#5EEAD4")}>Question asked → next team</button>
-            </div>
-            <div style={{ textAlign: "center", marginTop: "10px", color: "#99F6E4", fontSize: "12px", fontWeight: "700", lineHeight: 1.5 }}>
-              Not guessed yet? Tap "Question asked" — it uses up one of their questions and passes the turn. The sooner they guess, the more points.
-            </div>
+            {/* One thing at a time: first show the word, then these. */}
+            {!wordHidden && judge}
             <div style={{ textAlign: "center", marginTop: "10px" }}>
               <button onClick={changeWord} style={{ background: "none", border: "none", color: "#99F6E499", fontSize: "12px", fontWeight: "700", cursor: "pointer", textDecoration: "underline" }}>Change this word</button>
             </div>
           </>
         ) : (
           <div style={{ background: "#022C22", border: "3px dashed #0D9488", borderRadius: "22px", padding: "24px 18px", textAlign: "center" }}>
-            {noAnswerPhone && <NoAnswerPhone who="the student who is asking" onShow={wordOnScreen.show} />}
+            {noAnswerPhone && <NoAnswerPhone who="the student who is asking" onShow={() => { wordOnScreen.show(); setWordOpenFor(turnSeq); }} />}
             <div style={{ fontWeight: "900", fontSize: "16px", color: "#5EEAD4", marginBottom: "2px" }}>Asking time!</div>
             <div style={{ color: "#99F6E499", fontSize: "11px", fontWeight: "600", marginBottom: "14px" }}>The exact word stays off this screen so the asker can't see it.</div>
             {/* Fills the space the word card would otherwise leave empty — the full pool, not the
@@ -1381,6 +1364,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                 <RelayIdeas key={notesFor(currentKey).of} help={help} onPick={q => pickIdea(currentKey, q)} />
               </div>
             </div>
+            {/* The phones that answer have the same two buttons: whoever is first. */}
+            <div style={{ marginTop: "18px" }}>{judge}</div>
           </div>
         ))}
 
@@ -1399,9 +1384,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
             <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "13px", textTransform: "uppercase", marginBottom: "8px" }}>
               {guessedIt ? `${currentTeam.name} guessed it! +${revealInfo.points}` : `${currentTeam.name} ran out of questions — the word was:`}
             </div>
-            {screenHasReveal && (
-              <div style={{ fontWeight: "900", fontSize: "clamp(32px,8vw,60px)", color: "#F0FDFA", lineHeight: 1.1, marginBottom: "10px", overflowWrap: "anywhere" }}>{revealWord}</div>
-            )}
+            <div style={{ fontWeight: "900", fontSize: "clamp(32px,8vw,60px)", color: "#F0FDFA", lineHeight: 1.1, marginBottom: "10px", overflowWrap: "anywhere" }}>{revealWord}</div>
             {/* A team's last person just finished: nobody is left to swap in, so the team is DONE —
                 tell them to sit down instead of promising "someone new takes over". */}
             <div style={{ color: "#CCFBF1", fontSize: "16px", fontWeight: "800", marginBottom: "18px" }}>
@@ -1415,11 +1398,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                     ? "Time to swap — the next phone in line takes over next turn!"
                     : `Time to swap — someone new from ${currentTeam.name} takes over next turn!`}
             </div>
-            {screenHasReveal ? (
-              <button onClick={continueFromReveal} className="rl-btn" style={bigBtn("#0D9488")}>{allTeamsFinished ? "See final results" : "Next team →"}</button>
-            ) : (
-              <div style={{ color: "#99F6E4", fontSize: "13px", fontWeight: "600" }}>A teammate taps "Next team" on their phone to keep going.</div>
-            )}
+            <button onClick={continueFromReveal} className="rl-btn" style={bigBtn("#0D9488")}>{allTeamsFinished ? "See final results" : "Next team →"}</button>
           </div>
           );
         })()}

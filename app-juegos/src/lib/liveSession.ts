@@ -338,7 +338,7 @@ export function openHotSeatChannel(code: string): RealtimeChannel {
 // getDeviceId), and the screen rotates the asker through them. The word is shown to every
 // connected phone except the asker's (wordVisibleDeviceIds — other teams get to watch along while
 // they wait their own turn, teacher feedback), but only the narrower answererDeviceIds also holds
-// the controls (Guessed it!/Question asked/Change word) — a rival team can watch without being the
+// the controls (Right guess/Wrong or no guess/Change word) — a rival team can watch without being the
 // one who decides whether THIS team's guess counts. Never shown on the main screen while any
 // phone (asker's team or not) is connected to see it. See RelayGame.tsx for exactly where.
 export type RelayRosterEntry = { id: string | number; name: string; color: TeamColor; mascot?: string | null };
@@ -423,7 +423,7 @@ export type RelayTeamState = {
   askerDeviceId: string | null;
   word: string;
   // 1-based question the asker is on, and that person's own budget — for "Question 2 of 5" and the
-  // live "Guessed it! +230" value.
+  // live "Right guess! +230" value.
   questionNumber: number;
   questionBudget: number;
   pointsIfGuessedNow: number;
