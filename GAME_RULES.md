@@ -239,6 +239,8 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - 5 questions per student. Guess on question 1, 2, 3, 4 or 5: 300 / 230 / 160 / 80 / 10. Then a
   teammate comes up with a new word. A round = everyone has had a turn. The teacher chooses the rounds.
 - **Every turn: one question, then one guess** (or none). Naming a word is a guess. A wrong guess costs no points, but the turn is over.
+- With two or more topics, every word belongs to one topic. Its name is shown, and only that topic's words are the possible words. The
+  topics take turns from word to word, so two teams often have different ones.
 - Two buttons end a turn: "Right guess" and "Wrong guess" (or no guess). Whoever answers has them on the phone, and the teacher always has
   them on the big screen. They sleep for a moment when a turn starts, so a double tap can't end two turns.
 - Without phones, the word is hidden at the start of every turn until the teacher taps "Show the word".

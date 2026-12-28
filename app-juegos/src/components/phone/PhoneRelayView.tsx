@@ -1,5 +1,5 @@
 import type { RelayStatePayload, RelayActionPayload } from "../../lib/liveSession";
-import { RelayAnswer, RelayIdeas, RelayWordBank } from "../shared/RelayHelp";
+import { RelayAnswer, RelayIdeas, RelayTopic, RelayWordBank } from "../shared/RelayHelp";
 import { RelayJudge } from "../shared/RelayJudge";
 import { guessPoints, QUESTIONS_PER_PERSON } from "../../lib/relay";
 import { TeamIcon } from "../shared/TeamIcon";
@@ -173,6 +173,7 @@ export function PhoneRelayView({ state, teamId, deviceId, onAction }: Props) {
           {state.isSolo ? "The teacher knows the word, answers yes or no, and presses the buttons." : "Someone who knows the word answers yes or no and presses the buttons."}
         </div>
         <div style={{ marginBottom: "18px" }}>
+          <RelayTopic name={state.topic} />
           <RelayIdeas help={state.help} onPick={q => send("idea", q ?? "")} />
         </div>
         {state.wordPool.length > 0 && (
@@ -210,6 +211,7 @@ export function PhoneRelayView({ state, teamId, deviceId, onAction }: Props) {
             {state.currentWord}
           </div>
         </div>
+        <RelayTopic name={state.topic} />
         <RelayAnswer help={state.help} />
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
           <RelayJudge
@@ -344,13 +346,14 @@ function TogetherView({ state, teamId, deviceId, onAction }: Props) {
           </div>
         </div>
         <div style={{ marginBottom: "18px" }}>
+          <RelayTopic name={mine.topic} />
           <RelayIdeas help={mine.help} onPick={q => send("idea", q ?? "")} />
         </div>
         {state.wordPool.length > 0 && (
           <div style={{ textAlign: "left" }}>
             <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Possible words</div>
             <div style={{ marginBottom: "18px" }}>
-              <RelayWordBank words={state.wordPool} crossed={mine.help?.crossed} onToggle={mine.help ? w => send("cross", w) : undefined} />
+              <RelayWordBank words={mine.wordPool ?? state.wordPool} crossed={mine.help?.crossed} onToggle={mine.help ? w => send("cross", w) : undefined} />
             </div>
             <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Question starters</div>
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -375,6 +378,7 @@ function TogetherView({ state, teamId, deviceId, onAction }: Props) {
         <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "12px", textTransform: "uppercase", marginBottom: "10px" }}>Your team's word</div>
         <div style={{ background: "rgba(0,0,0,0.4)", borderRadius: "16px", border: "3px solid #14B8A655", padding: "20px 10px", color: "#F0FDFA", fontWeight: "900", fontSize: "clamp(28px,9vw,44px)", lineHeight: 1.1, minHeight: "80px", display: "flex", alignItems: "center", justifyContent: "center", overflowWrap: "anywhere" }}>{mine.word}</div>
       </div>
+      <RelayTopic name={mine.topic} />
       <RelayAnswer help={mine.help} />
       <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
         <RelayJudge

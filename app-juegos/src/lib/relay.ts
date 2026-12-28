@@ -59,6 +59,30 @@ export function shortAnswer(question: string, yes: boolean): string {
   return yes ? `Yes, ${who} ${does}.` : `No, ${who} ${does === "can" ? "can't" : `${does}n't`}.`;
 }
 
+// ---- The classroom game: one topic for each word ----
+
+// With more than one topic, every secret word belongs to one of them, and only that topic's words are possible words.
+// All of them together (60 for three topics) can't be guessed in five questions: a real class, Dec 2026.
+export type RelayTopics = { ids: string[]; topicOf: Map<string, string>; wordsOf: Map<string, string[]> };
+export function relayTopics(questions: QuestionData[]): RelayTopics {
+  const topicOf = new Map<string, string>(), seen = new Map<string, Map<string, string>>();
+  for (const { word, sourceTopic } of questions) {
+    const shown = word?.trim(), key = shown?.toLowerCase();
+    if (!shown || !key || !sourceTopic) continue;
+    if (!topicOf.has(key)) topicOf.set(key, sourceTopic); // a word of two topics is always a word of the first one
+    seen.set(sourceTopic, (seen.get(sourceTopic) ?? new Map<string, string>()).set(key, shown));
+  }
+  return { ids: [...seen.keys()], topicOf, wordsOf: new Map([...seen].map(([id, w]) => [id, [...w.values()]])) };
+}
+
+// One word of every topic (in a new order each time), then one more of every topic...
+export function mixTopics(words: string[], { ids, topicOf }: RelayTopics): string[] {
+  const piles = ids.map(id => mix(words.filter(w => topicOf.get(w.toLowerCase()) === id)));
+  const out = mix(words.filter(w => !topicOf.has(w.toLowerCase())));
+  while (piles.some(p => p.length > 0)) for (const pile of mix(piles)) { const w = pile.pop(); if (w !== undefined) out.push(w); }
+  return out;
+}
+
 // ---- The classroom game: question ideas and the crossed-out words ----
 
 // For each word (in small letters) with checked answers: the questions of its topic, and that topic's other such words.
@@ -74,10 +98,10 @@ export async function loadRelayHelp(questions: QuestionData[]): Promise<RelayHel
     if (!key || !sourceTopic || !RELAY_QUESTIONS[sourceTopic] || !HOT_SEAT_CLUES[key]) continue;
     topics.set(sourceTopic, (topics.get(sourceTopic) ?? new Set()).add(key));
   }
-  const book: RelayHelpBook = new Map();
+  const book: RelayHelpBook = new Map(), { topicOf } = relayTopics(questions);
   for (const [id, words] of topics) {
     const list = RELAY_QUESTIONS[id].map(([text, yes]) => ({ text, yes: new Set(yes.toLowerCase().split(";")) }));
-    for (const w of words) if (!book.has(w)) book.set(w, { questions: list, words });
+    for (const w of words) if (topicOf.get(w) === id) book.set(w, { questions: list, words });
   }
   return book;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TeamIcon } from "../shared/TeamIcon";
 import { Icon } from "../shared/Icon";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -21,9 +21,10 @@ import { useWordOnScreen } from "../../hooks/useWordOnScreen";
 import { NoAnswerPhone } from "../shared/NoAnswerPhone";
 import {
   crossedOut, guessPoints, loadRelayHelp, MAX_POINTS, MIN_POINTS, noNotes, pickedAnswer, questionIdeas, QUESTIONS_PER_PERSON,
-  type RelayHelpBook, type RelayNotes,
+  mixTopics, relayTopics, type RelayHelpBook, type RelayNotes,
 } from "../../lib/relay";
-import { RelayAnswer, RelayIdeas, RelayWordBank } from "../shared/RelayHelp";
+import { TOPIC_OPTIONS } from "../../data/topicOptions";
+import { RelayAnswer, RelayIdeas, RelayTopic, RelayWordBank } from "../shared/RelayHelp";
 import { RelayJudge } from "../shared/RelayJudge";
 import {
   generateSessionCode, openRelayChannel, closeChannel,
@@ -271,7 +272,14 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
   // The word pool and its shuffled deck (every word once per lap, reshuffled when exhausted, no repeat
   // across a lap boundary) live in the shared hook, along with the teacher's own-words mode — see
   // hooks/useWordDeck.ts.
-  const { words, customWords, drawWord, applyCustomWords, resetToTopicWords } = useWordDeck(questions, resumed?.customWords);
+  const topics = useMemo(() => relayTopics(questions), [questions]);
+  const { words, customWords, drawWord, applyCustomWords, resetToTopicWords } = useWordDeck(questions, resumed?.customWords, list => mixTopics(list, topics));
+  // More than one topic: a word's own topic, and only that topic's words, are shown (lib/relay.ts).
+  const manyTopics = !customWords && topics.ids.length > 1;
+  const topicName = (id: string) => TOPIC_OPTIONS.find(o => o.value === id)?.label ?? id;
+  const topicFor = (word: string) => (manyTopics ? topics.topicOf.get(word.toLowerCase()) : undefined);
+  const possibleWords = (word: string) => topics.wordsOf.get(topicFor(word) ?? "") ?? words;
+  const topicLabel = (word: string) => { const id = topicFor(word); return id ? topicName(id) : undefined; };
 
   useEffect(() => {
     if (!serializeStateRef) return;
@@ -325,7 +333,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
     const word = teamWords[key] ?? "", notes = notesFor(key), answer = customWords ? null : pickedAnswer(word, notes, helpBook);
     return {
       ideas: customWords ? [] : questionIdeas(word, notes, helpBook), picked: answer?.question ?? null, answer: answer?.answer ?? null,
-      crossed: crossedOut(word, notes, words, customWords ? new Map() : helpBook),
+      crossed: crossedOut(word, notes, possibleWords(word), customWords ? new Map() : helpBook),
     };
   };
   const pickIdea = (key: string, text: string | null) => { if (!text || helpFor(key).ideas.includes(text)) updateNotes(key, n => ({ ...n, picked: text })); };
@@ -649,7 +657,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
       answererDeviceIds: inPlay && !together ? answererDeviceIds : [],
       // Always sent, not phase-gated — safe for anyone including the asker (see liveSession.ts),
       // and the pool itself doesn't change mid-game.
-      wordPool: words,
+      wordPool: together ? words : possibleWords(teamWords[currentKey] ?? ""),
+      topic: together ? undefined : topicLabel(teamWords[currentKey] ?? ""),
       currentWord: together ? "" : wordForPayload,
       screenShowsWord: together ? false : screenShowsWord,
       phoneCountByTeam: countOut,
@@ -693,6 +702,8 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
         revealTeamFinished: tPhase === "reveal" ? reveal?.teamFinished : undefined,
         revealStartsNewRound: tPhase === "reveal" ? reveal?.startsNewRound : undefined,
         help: inPlay && tPhase === "asking" ? helpFor(key) : undefined,
+        wordPool: manyTopics && inPlay ? possibleWords(teamWords[key] ?? "") : undefined,
+        topic: inPlay ? topicLabel(teamWords[key] ?? "") : undefined,
         seq: phoneActionSeqByTeamRef.current[key] ?? 0,
       };
     });
@@ -861,9 +872,11 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
       </button>
       {showWordList && (
         <div style={{ background: "rgba(0,0,0,0.3)", border: "2px solid #14B8A655", borderRadius: "14px", padding: "16px", marginTop: "12px", textAlign: "left", display: "flex", flexWrap: "wrap", gap: "6px" }}>
-          {[...words].sort().map((word, index) => (
-            <span key={`${word}-${index}`} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", fontWeight: "700" }}>{word}</span>
-          ))}
+          {(manyTopics ? topics.ids.map(id => ({ name: topicName(id), list: words.filter(w => topicFor(w) === id) })) : [{ name: "", list: words }]).flatMap(({ name, list }) => [
+            name && <div key={name} style={{ flexBasis: "100%", color: "#FDE68A", fontWeight: "800", fontSize: "15px", marginTop: "4px" }}>{name}</div>,
+            ...[...list].sort().map(word => (
+            <span key={name + word} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", fontWeight: "700" }}>{word}</span>
+          ))])}
         </div>
       )}
     </div>
@@ -890,7 +903,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
           <GameTitle icon="megaphone" name="Word Relay" colors={START_COLORS} />
           <GameSteps
             colors={START_COLORS}
-            note={<>After each word, {isSolo ? "you get a new one" : "the next teammate takes a turn"}.</>}
+            note={<>After each word, {isSolo ? "you get a new one" : "the next teammate takes a turn"}.{manyTopics && " Every word comes from one topic. Only that topic's words are shown."}</>}
             steps={[
               together
                 ? { title: "Split up", body: "Every team plays at once. One person guesses. Teammates see the word on their phones." }
@@ -1149,6 +1162,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                       : <>⏱️ Out of questions — it was “{reveal.word}”</>)}
                     {tPhase === "asking" && (
                       <>
+                        {topicLabel(teamWords[key] ?? "") && <div style={{ color: "#FDE68A", fontSize: "15px", marginBottom: "3px" }}>Topic: {topicLabel(teamWords[key] ?? "")}</div>}
                         <div>🙋 Asking… question {qNum} of {budget}</div>
                         {(roundsCount > 1 || ppt > 1) && (
                           <div style={{ fontSize: "11px", opacity: 0.8, marginTop: "2px" }}>
@@ -1175,17 +1189,17 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
             })}
           </div>
 
-          {/* Same filler the turn-based screen shows while phones hold the word: the full pool
-              (never narrows down any team's live word) and the question starters. */}
+          {/* Same filler the turn-based screen shows while phones hold the word: the possible words (with more than one
+              topic every team has its own list, on its phones) and the question starters. */}
           <div style={{ background: "#022C22", border: "3px dashed #0D9488", borderRadius: "22px", padding: "18px", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "18px" }}>
-            <div>
+            {!manyTopics && <div>
               <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Possible words</div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: "6px", justifyContent: "center", maxHeight: "220px", overflowY: "auto" }}>
                 {[...words].sort().map((word, i) => (
                   <span key={`${word}-${i}`} style={{ background: "rgba(20,184,166,0.18)", color: "#99F6E4", border: "1px solid #14B8A655", borderRadius: "6px", padding: "4px 10px", fontSize: "13px", fontWeight: "700" }}>{word}</span>
                 ))}
               </div>
-            </div>
+            </div>}
             <div>
               <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Question starters</div>
               <div style={{ display: "flex", flexDirection: "column", gap: "6px", maxHeight: "220px", overflowY: "auto" }}>
@@ -1312,9 +1326,10 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
                 <>
                   <div style={{ color: "#CCFBF1", fontWeight: "800", fontSize: "16px", margin: "14px 0 10px" }}>{isSolo ? "Look away from the screen." : `${currentTeam.name}'s student looks away.`}</div>
                   <button onClick={() => setWordOpenFor(turnSeq)} className="rl-btn" style={{ ...bigBtn("#0D9488"), padding: "12px 28px", marginBottom: "16px" }}>Show the word</button>
+                  <RelayTopic name={topicLabel(teamWords[currentKey])} />
                   <div style={{ color: "#5EEAD4", fontWeight: "800", fontSize: "14px" }}>Possible words</div>
                   <div style={{ minHeight: "120px", padding: "8px 0" }}>
-                    <RelayWordBank words={words} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
+                    <RelayWordBank words={possibleWords(teamWords[currentKey])} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
                   </div>
                 </>
               ) : (
@@ -1340,6 +1355,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
           </>
         ) : (
           <div style={{ background: "#022C22", border: "3px dashed #0D9488", borderRadius: "22px", padding: "24px 18px", textAlign: "center" }}>
+            <RelayTopic name={topicLabel(teamWords[currentKey] ?? "")} />
             {noAnswerPhone && <NoAnswerPhone who="the student who is asking" onShow={() => { wordOnScreen.show(); setWordOpenFor(turnSeq); }} />}
             <div style={{ fontWeight: "900", fontSize: "16px", color: "#5EEAD4", marginBottom: "2px" }}>Asking time!</div>
             <div style={{ color: "#99F6E499", fontSize: "11px", fontWeight: "600", marginBottom: "14px" }}>The exact word stays off this screen so the asker can't see it.</div>
@@ -1351,7 +1367,7 @@ export function RelayGame({ questions, teams: propTeams, onUpdateScore: onRealSc
               <div>
                 <div style={{ fontSize: "11px", fontWeight: "800", color: "#5EEAD499", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: "8px", textAlign: "center" }}>Possible words this round</div>
                 <div style={{ maxHeight: "300px", overflowY: "auto" }}>
-                  <RelayWordBank words={words} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
+                  <RelayWordBank words={possibleWords(teamWords[currentKey])} crossed={help?.crossed} onToggle={w => toggleCross(currentKey, w)} />
                 </div>
               </div>
               <div>

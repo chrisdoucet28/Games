@@ -42,7 +42,8 @@ export type WordDeck = {
   resetToTopicWords: () => void;
 };
 
-export function useWordDeck(questions: QuestionData[], resumedCustomWords?: string[] | null): WordDeck {
+// `arrange`: another way to put a lap of words in order than a plain shuffle (Word Relay takes turns between topics).
+export function useWordDeck(questions: QuestionData[], resumedCustomWords?: string[] | null, arrange: (words: string[]) => string[] = shuffle): WordDeck {
   const [customWords, setCustomWords] = useState<string[] | null>(
     () => (resumedCustomWords && resumedCustomWords.length > 0 ? resumedCustomWords : null)
   );
@@ -52,6 +53,8 @@ export function useWordDeck(questions: QuestionData[], resumedCustomWords?: stri
   // The pool and deck live in refs so applyCustomWords can reset them and the very next drawWord()
   // sees the new list, without waiting for a re-render. poolRef follows `words` every render, so a
   // later change of `questions` reaches the next reshuffle exactly as before.
+  const arrangeRef = useRef(arrange);
+  arrangeRef.current = arrange;
   const topicWordsRef = useRef(topicWords);
   topicWordsRef.current = topicWords;
   const poolRef = useRef(words);
@@ -59,14 +62,14 @@ export function useWordDeck(questions: QuestionData[], resumedCustomWords?: stri
   // Shuffled once, on the first render (a plain `useRef(shuffle(words))` would re-shuffle the whole
   // list on every render and throw the result away).
   const deckRef = useRef<string[] | null>(null);
-  if (deckRef.current === null) deckRef.current = shuffle(words);
+  if (deckRef.current === null) deckRef.current = arrange(words);
   const deckPosRef = useRef(0);
   const lastWordRef = useRef<string | undefined>(undefined);
 
   const drawWord = useCallback(() => {
     let deck = deckRef.current ?? [];
     if (deckPosRef.current >= deck.length) {
-      const next = shuffle(poolRef.current);
+      const next = arrangeRef.current(poolRef.current);
       if (next.length > 1 && next[0] === lastWordRef.current) {
         [next[0], next[1]] = [next[1], next[0]];
       }
@@ -85,7 +88,7 @@ export function useWordDeck(questions: QuestionData[], resumedCustomWords?: stri
     setCustomWords(next);
     const pool = next ?? topicWordsRef.current;
     poolRef.current = pool;
-    deckRef.current = shuffle(pool);
+    deckRef.current = arrangeRef.current(pool);
     deckPosRef.current = 0;
     lastWordRef.current = undefined;
   }, []);

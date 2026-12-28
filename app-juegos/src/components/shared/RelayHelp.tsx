@@ -4,6 +4,12 @@ import { Icon } from "./Icon";
 
 const SOFT = "#CCFBF1", ACCENT = "#5EEAD4";
 
+// The topic of the secret word, when the game has more than one.
+export function RelayTopic({ name }: { name?: string }) {
+  if (!name) return null;
+  return <div style={{ textAlign: "center", color: "#FDE68A", fontWeight: 900, fontSize: 20, lineHeight: 1.25, marginBottom: 12 }}>Topic: {name}</div>;
+}
+
 // The possible words. Tap one to cross it out, or to bring it back. Without `onToggle` it is only a list.
 export function RelayWordBank({ words, crossed = [], onToggle }: { words: string[]; crossed?: string[]; onToggle?: (word: string) => void }) {
   return (
