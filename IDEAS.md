@@ -6,9 +6,8 @@ Nothing on this list is approved to build: ask first.
 
 ## Games
 
-### Word Relay: new How to Play video
-*Added 28 Dec 2026.*
-- [ ] The video still shows the old "Question asked" button and doesn't say "one question, then one guess". Plan it with the owner first.
+### Word Relay: new short promo video
+The short promo (classcade-videos, renders/word-relay-promo-short.mp4) still shows the old "Guessed it" and "Question asked" buttons. It is not used on the site. Make it again before it is posted anywhere. (The How to Play video was made again on 28 Dec 2026.)
 
 ## Checks
 
