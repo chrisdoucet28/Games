@@ -244,6 +244,7 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - Three ways to play: screen (one question, then the next team); phones all at once (needs 2 or more
   phones per team); phones taking turns (the one for teams of one student: other teams answer).
 - Screen and phones-taking-turns are the same game.
+- With phones, the word is never on the big screen by itself. If no phone can answer, the teacher can tap "Show the word here" (Hot Seat too).
 
 ### Card Shuffle (`cards`)
 - 4 cards, one has a star. See the star, watch the cards move, every team picks a card (25 seconds;

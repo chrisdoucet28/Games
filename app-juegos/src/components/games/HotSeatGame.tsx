@@ -16,6 +16,8 @@ import { PhoneReconnectBadge } from "../shared/PhoneReconnectBadge";
 import { CustomWordsPanel } from "../shared/CustomWordsPanel";
 import { useWordDeck } from "../../hooks/useWordDeck";
 import { useRivals } from "../../hooks/useRivals";
+import { useWordOnScreen } from "../../hooks/useWordOnScreen";
+import { NoAnswerPhone } from "../shared/NoAnswerPhone";
 import type { SoloLevel } from "../../lib/soloGames";
 import { RivalChoice } from "../shared/RivalChoice";
 import { playSound } from "../../lib/sounds";
@@ -215,11 +217,14 @@ export function HotSeatGame({ questions, teams, onUpdateScore: onRealScore, onEn
   const timerColor = timeLeft > 45 ? "#22C55E" : timeLeft > 20 ? "#F59E0B" : "#EF4444";
 
   // Whether anyone is actually covering the describing role on a phone this turn — empty means
-  // falling back to the shared screen instead (nobody connected to describe, or the guesser was
-  // the only phone in the relevant pool), same as a one-phone team already does in Word Relay.
+  // the teacher can show the word on the shared screen instead (nobody connected to describe, or the
+  // guesser was the only phone in the relevant pool). Never by itself: see useWordOnScreen.
   const describerDeviceIds = inputMode !== "phone" || !currentTeam ? []
     : describerDevicesFor(connectedByTeam, teamStructure, String(currentTeam.id), guesserDeviceId);
-  const describersOnPhone = describerDeviceIds.length > 0;
+  const noDescriberPhone = inputMode === "phone" && describerDeviceIds.length === 0;
+  // One tap lasts for the whole turn: the clock is running.
+  const wordOnScreen = useWordOnScreen(noDescriberPhone, `${roundIndex}|${teamIndex}`);
+  const screenShowsWord = inputMode !== "phone" || wordOnScreen.shown;
 
   const endTurn = () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -264,7 +269,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore: onRealScore, onEn
     setTurnCorrect(0);
     setTimeLeft(TURN_SECONDS);
     // Freshly random every turn, not a rotation — null (no connected phone on this team to pick)
-    // is exactly what makes describersOnPhone fall back to the shared screen below.
+    // leaves the describing to every other phone (see describerDevicesFor).
     setGuesserDeviceId(inputMode === "phone" && currentTeam ? pickGuesserDevice(connectedByTeam, String(currentTeam.id)) : null);
     setPhase("play");
     // Whatever word was on screen when the previous team's turn ended (timed out or "End Turn")
@@ -712,13 +717,13 @@ export function HotSeatGame({ questions, teams, onUpdateScore: onRealScore, onEn
           </div>
         </div>
 
-        {phase === "play" && describersOnPhone && (
+        {phase === "play" && !screenShowsWord && (
           <div style={{ background: "#1C0701", border: "3px dashed #F97316", borderRadius: "22px", padding: "24px 18px", textAlign: "center" }}>
-            <div style={{ fontWeight: "900", fontSize: "15px", color: "#FDBA74", marginBottom: "2px" }}>
+            {noDescriberPhone ? <NoAnswerPhone who="the student who is guessing" onShow={wordOnScreen.show} /> : <div style={{ fontWeight: "900", fontSize: "15px", color: "#FDBA74", marginBottom: "2px" }}>
               {teamStructure === "groups"
                 ? `${currentTeam.name}'s describers are on their phones!`
                 : "Everyone else is describing on their phones!"}
-            </div>
+            </div>}
             <div style={{ color: "#FED7AA99", fontSize: "11px", fontWeight: "600", marginBottom: "14px" }}>The exact word stays off this screen so whoever's guessing can't see it.</div>
             {/* Fills the space the word card would otherwise leave empty — the full pool, not the
                 one live word, so this is never a spoiler even if the guesser glances up. */}
@@ -731,7 +736,7 @@ export function HotSeatGame({ questions, teams, onUpdateScore: onRealScore, onEn
           </div>
         )}
 
-        {phase === "play" && !describersOnPhone && (
+        {phase === "play" && screenShowsWord && (
           <>
             <div style={{ position: "relative", background: "#1C0701", border: "4px solid #1A1A2E", borderRadius: "22px", padding: "26px 18px", textAlign: "center", marginBottom: "16px", boxShadow: "6px 6px 0 #1A1A2E" }}>
               <div style={{ position: "absolute", top: "10px", right: "10px" }}>

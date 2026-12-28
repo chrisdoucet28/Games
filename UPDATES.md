@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 28) The secret word stays secret.** In Word Relay and Hot Seat with phones, the word could show on the big screen for a moment when a student's phone went to sleep. Now it only shows there if the teacher taps "Show the word here".
 - **(Dec 27) New Spy Among Us How to Play video.** It now shows how small classes play: computer players join so there are always four players, and the teacher can play too.
 - **(Dec 26) Spy Among Us for small classes.** With one or two teams, computer players now join so there are always four players and a real vote. They say their own sentences, vote, and can be the Spy. You choose how good they are. The teacher can also play, in the place of one of them. The old version where two players guess each other's topic is gone.
 - **(Dec 26) Help for stuck students in Word Relay.** In class, "Need a question?" gives three yes/no questions to choose from. Whoever answers sees the right answer, and the words that don't fit are crossed out. Students can also tap words to cross them out themselves. It works on the big screen and on phones. A teacher's own word list has the crossing out, but no question ideas.
