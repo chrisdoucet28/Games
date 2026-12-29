@@ -890,12 +890,15 @@ export type RocketFuelStatePayload = {
 };
 
 // Broadcast phone -> screen. "ready" ends this device's thinking time early and starts its clock.
+// "skip" swaps this device's word for a new one, free, as on the screen. It names the word it is
+// skipping, so a double tap can't skip two.
 // Otherwise there's no live judging to react to from a phone, just "submit" — "here's my sentence
 // for this prompt," validated against promptByDevice so a stray/duplicate
 // send can't double-submit or submit for a prompt that's already moved on.
 export type RocketFuelActionPayload =
   | { teamId: string | number; deviceId: string; action: "submit"; text: string }
-  | { teamId: string | number; deviceId: string; action: "ready" };
+  | { teamId: string | number; deviceId: string; action: "ready" }
+  | { teamId: string | number; deviceId: string; action: "skip"; question: string };
 
 function rocketChannelName(code: string): string {
   return `rocket-${code}`;

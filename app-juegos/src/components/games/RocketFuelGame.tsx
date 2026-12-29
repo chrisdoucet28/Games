@@ -761,6 +761,12 @@ export function RocketFuelGame({ questions, teams: propTeams, onUpdateScore: onR
         sendStateRef.current?.();
         return;
       }
+      if (action.action === "skip") {
+        if ((promptsByDeviceRef.current[action.deviceId].question ?? "") !== action.question) return;
+        dealPromptTo(action.deviceId);
+        sendStateRef.current?.();
+        return;
+      }
       const text = action.text.trim();
       if (!text) return;
       const prompt = promptsByDeviceRef.current[action.deviceId];

@@ -205,7 +205,7 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 ### Rocket Fuel (`rocket`)
 - Each team gets 2 turns of 120 seconds. A word appears, with 10 seconds to think (the clock waits),
   then make a sentence with it.
-- Right: fuel, worth 20 points, and sometimes 5-15 extra seconds. On screen a word can be skipped for free.
+- Right: fuel, worth 20 points, and sometimes 5-15 extra seconds. A word can be skipped for free, on screen and on phones.
 - Fuel is secret until the launch. Rockets fall one at a time, lowest first. Launch bonus 50 / 30 / 15 / 5.
 - Phones: every student on the team gets their own word and **types** a sentence, also with 10 seconds
   to think and an "I'm ready" button. The teacher marks them after the turn.

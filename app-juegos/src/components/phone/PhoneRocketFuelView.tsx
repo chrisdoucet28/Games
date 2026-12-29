@@ -113,6 +113,14 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
       setSubmitted({ bonus: null });
       setReadyTapped(false);
     };
+    const skipButton = (
+      <button
+        onClick={() => { setReadyTapped(false); onAction({ teamId, deviceId, action: "skip", question: myPrompt.question }); }}
+        style={{ width: "100%", background: "rgba(255,255,255,0.1)", color: "#C7D2FE", border: "2px solid #A5B4FC55", borderRadius: "14px", padding: "14px", marginTop: "14px", fontSize: "16px", fontWeight: "700", fontFamily: "inherit", cursor: "pointer" }}
+      >
+        Skip this word
+      </button>
+    );
     return (
       <div style={wrapStyle}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
@@ -145,6 +153,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
             >
               I'm ready ✏️
             </button>
+            {skipButton}
           </div>
         ) : (<>
         <textarea
@@ -166,6 +175,7 @@ export function PhoneRocketFuelView({ state, teamId, deviceId, onAction }: Props
         >
           Submit ⛽
         </button>
+        {skipButton}
         <div style={{ textAlign: "center", color: "#C7D2FE99", fontSize: "13px", fontWeight: "600", marginTop: "12px" }}>
           Your teacher checks these after the turn — no rush, just do your best.
         </div>
