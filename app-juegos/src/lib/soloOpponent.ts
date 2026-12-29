@@ -69,6 +69,11 @@ export function forgetRivals() {
   listeners.forEach(l => l());
 }
 
+// "Back to games" undoes the points of the game that was left: the computer players go back to how they were before it.
+export function restoreRivals(before: ReturnType<typeof storedRivals>) {
+  if (before) store(before); else forgetRivals();
+}
+
 // The opponent in games with one computer player: one of the lesson's two, or in a solo game (`student`) a fresh one.
 // Its own points in the game are kept by the game itself. Callers must never pass this team's id to the
 // onUpdateScore prop from the parent; scoreSoloCpu adds them to the lesson's total.

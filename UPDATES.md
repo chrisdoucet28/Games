@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 29) Changed your mind about a game?** Every game now has a "Back to games" button at the top. On the start page it goes straight back to the list. In the middle of a game it asks first, and the points from that game don't count. "Surprise Me!" won't pick the same game again right away.
 - **(Dec 28) Word Relay is clearer.** Every turn is one yes/no question, then one guess. Naming a word is a guess. There are two buttons now: "Right guess" and "Wrong guess". With phones, the teacher can press them on the big screen too. Without phones, the word stays hidden at the start of every turn until the teacher shows it.
 - **(Dec 28) New Word Relay video.** How to Play now shows the one-guess rule, the two buttons and games with several topics.
 - **(Dec 28) Word Relay with several topics.** Every secret word now comes from one topic. The game shows which one, and only that topic's words, so it can be guessed in five questions.

@@ -9,6 +9,7 @@ export type HelpItem = { name: string; body: string; target?: string; where?: st
 export type ScreenHelp = { title: string; items: HelpItem[] };
 
 const TOP_BAR: HelpItem[] = [
+  { name: "Back to games", body: "Not the right game for this class? Go back and choose another one. Points won in this game don't count.", target: "back-to-games" },
   { name: "Save & Exit", body: "Stop in the middle of a game and carry on from the same place next class. You pick or create a class to save it to.", target: "save-exit" },
   { name: "End Game", body: "Finish early. You still see the results, and the points are kept.", target: "end-game" },
   { name: "Music and Sound", body: "Turn the background music or the sound effects on and off separately.", target: "music-sound" },

@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/react";
 import { TeamIcon, MASCOT_ICON_BY_EMOJI } from "./components/shared/TeamIcon";
 import type { Team, GameMode, QuestionData, SavedClass, Subscription, TeamRosterEntry } from "./types";
 import { TEAM_COLORS, GAME_MODES, GAME_ICONS, MASCOT_OPTIONS, LEVELS_META, FREE_PLAN_LIMITS, FREE_LAUNCH_ALL_PREMIUM, STUDENT_ACCOUNTS_PAUSED } from "./data/constants";
-import { forgetRivals, onRivalsChange, rivalsOf, storedRivals } from "./lib/soloOpponent";
+import { forgetRivals, onRivalsChange, rivalsOf, storedRivals, restoreRivals } from "./lib/soloOpponent";
 import { filteredGameModes } from "./data/gameCategories";
 import { GameSelectPanel } from "./components/shared/GameSelectPanel";
 import { GameFilterBar } from "./components/shared/GameFilterBar";
@@ -812,6 +812,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
   // Index of the game card currently lit up mid-spin, or null when no spin is running.
   const [randomSpinIndex, setRandomSpinIndex] = useState<number | null>(null);
   const randomSpinTimeoutRef = useRef<number | null>(null);
+  // Games left with "Back to games" since the last finished one; "Surprise Me!" skips them.
+  const turnedDownRef = useRef<Set<string>>(new Set());
+  // The "Leave this game?" question.
+  const [leaveGameOpen, setLeaveGameOpen] = useState<false | "new" | "resumed">(false);
 
   useEffect(() => {
     return () => {
@@ -831,7 +835,10 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     // empty list.
     const games = filteredGameModes(categoryFilter);
     if (games.length === 0) return;
-    const targetIndex = Math.floor(Math.random() * games.length);
+    // Never the game the class has just turned down with "Back to games" (unless nothing else is left).
+    const fresh = games.filter(g => !turnedDownRef.current.has(g.id));
+    const choices = fresh.length > 0 ? fresh : games;
+    const targetIndex = games.indexOf(choices[Math.floor(Math.random() * choices.length)]);
     const totalSteps = games.length * 3 + targetIndex;
 
     const runStep = (step: number) => {
@@ -937,6 +944,15 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     setScreen("topic-select");
   };
 
+  // Every way into a game goes through here, so "Back to games" can put the points back to what they
+  // were before it. `resumed`: a saved game that was opened again.
+  const beforeGameRef = useRef<{ teams: Team[]; rivals: ReturnType<typeof storedRivals>; resumed: boolean } | null>(null);
+  const enterGame = (teamsBefore: Team[], resumed: boolean) => {
+    beforeGameRef.current = { teams: teamsBefore, rivals: resumed ? null : storedRivals(), resumed };
+    setLeaveGameOpen(false);
+    setScreen("game");
+  };
+
   // "Resume" from My Classes — skips setup/game-select entirely and drops straight back into
   // the exact game, teams, topics, and question pool that were in play when it was saved.
   const resumeClass = (cls: SavedClass) => {
@@ -973,7 +989,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     // usually no code yet to broadcast on — but if the teacher is already mid check-in for THIS
     // same class and resumes a different saved game for it, a checked-in phone should still follow.
     if (classSessionCode && cls.id === activeClassId) broadcastClassActiveGame(cls.selected_game ?? null);
-    setScreen("game");
+    enterGame(activeTeams.length > 0 ? activeTeams : cls.teams.slice(0, isPaid ? 5 : FREE_PLAN_LIMITS.maxTeams), true);
   };
 
   // Same idea as resumeClass above, but for the local-only unlinked-session snapshot (see
@@ -1001,7 +1017,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
       return;
     }
     setLoadError("");
-    setScreen("game");
+    enterGame(snap.teams, true);
   };
 
   // One button for the "sorry class, that's all the time we have today" moment — saves the exact
@@ -1516,7 +1532,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         setMinefieldGridData(minefieldGrids.length === 1 ? minefieldGrids[0] : minefieldGrids);
         setQuestions([]);
         if (classSessionCode) broadcastClassActiveGame(mode.id);
-        setScreen("game");
+        enterGame(teams, false);
         setLoadingGame(false);
         return;
       }
@@ -1654,7 +1670,7 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
 
       setQuestions(isMixedSelection ? qs : shuffle(qs));
       if (classSessionCode) broadcastClassActiveGame(mode.id);
-      setScreen("game");
+      enterGame(teams, false);
     } catch {
       setLoadError("An error occurred loading the game.");
     } finally {
@@ -1761,7 +1777,34 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teams, screen, activeClassId, selectedGame, selectedTopics, level, focus, questions, minefieldGridData]);
 
+  // "Back to games": the class saw the game and wants another one. On the start page nothing has happened
+  // yet, so it goes straight back; later it asks first. The points of the game that was left don't count
+  // (End Game keeps them).
+  const pausedBeforeLeaveRef = useRef(false);
+  const leaveGame = () => {
+    const before = beforeGameRef.current;
+    const teamsBefore = before?.teams ?? teams;
+    setLeaveGameOpen(false);
+    setTeams(teamsBefore);
+    if (before) restoreRivals(before.rivals);
+    if (activeClassId) clearProgress(activeClassId, teamsBefore).catch(() => {});
+    clearUnsavedSession();
+    if (selectedGame) turnedDownRef.current.add(selectedGame.id);
+    if (classSessionCode) broadcastClassActiveGame(null);
+    setScreen("game-select");
+  };
+  const handleBackToGames = () => {
+    if (!beforeGameRef.current?.resumed && document.querySelector("[data-game-start]")) { leaveGame(); return; }
+    // The games with a clock that never stops wait while the question is open.
+    pausedBeforeLeaveRef.current = paused;
+    setPaused(true);
+    setLeaveGameOpen(beforeGameRef.current?.resumed ? "resumed" : "new");
+  };
+  const cancelLeaveGame = () => { setLeaveGameOpen(false); setPaused(pausedBeforeLeaveRef.current); };
+
   const handleGameEnd = () => {
+    turnedDownRef.current.clear();
+    setLeaveGameOpen(false);
     // The class's running scores persist either way; a naturally-finished game just has nothing
     // left to resume, so the in-progress snapshot gets cleared rather than left stale.
     if (activeClassId) clearProgress(activeClassId, teams).catch(() => {});
@@ -2724,8 +2767,32 @@ export default function LessonGamesGenerator({ theme, onThemeChange, subscriptio
         {renderSavePicker()}
         {renderClassCheckInBadge()}
         <HelpButton screenId={`game:${selectedGame.id}`} />
+        {leaveGameOpen && (
+          <div
+            role="dialog" aria-modal="true" aria-labelledby="cc-leave-game"
+            onClick={cancelLeaveGame} onKeyDown={e => { if (e.key === "Escape") cancelLeaveGame(); }}
+            style={{ position: "fixed", inset: 0, zIndex: 2050, background: "rgba(8,15,35,0.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}
+          >
+            <div onClick={e => e.stopPropagation()} style={{ background: "white", borderRadius: "18px", padding: "22px", width: "min(420px, 100%)", boxSizing: "border-box", textAlign: "center" }}>
+              <h3 id="cc-leave-game" style={{ margin: "0 0 8px", fontSize: "21px", fontWeight: 900, color: theme.heroBg[0], fontFamily: theme.headingFont }}>Leave this game?</h3>
+              <p style={{ margin: "0 0 18px", fontSize: "15px", lineHeight: 1.5, color: "#374151" }}>
+                {leaveGameOpen === "resumed" ? "The saved game will be deleted, and points won since it was opened won't count." : "The points from this game won't count."} To keep the points, use End Game.
+              </p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center" }}>
+                <button autoFocus onClick={cancelLeaveGame} style={{ background: "white", color: theme.heroBg[0], border: `2px solid ${theme.heroBg[0]}`, borderRadius: "12px", padding: "11px 18px", fontSize: "15px", fontWeight: 800, cursor: "pointer", fontFamily: theme.headingFont }}>Keep playing</button>
+                <button onClick={leaveGame} style={{ background: `linear-gradient(135deg,${theme.cta[0]},${theme.cta[1]})`, color: "white", border: "2px solid transparent", borderRadius: "12px", padding: "11px 18px", fontSize: "15px", fontWeight: 800, cursor: "pointer", fontFamily: theme.headingFont }}>Choose another game</button>
+              </div>
+            </div>
+          </div>
+        )}
         <div style={{ background: `linear-gradient(90deg,${theme.accent[0]},${theme.accent[1]})`, padding: "12px 20px", display: "flex", flexWrap: "wrap", gap: "8px 14px", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ color: "white", margin: 0, fontSize: "20px", fontFamily: theme.headingFont, display: "flex", alignItems: "center", gap: "8px" }}><Icon name={GAME_ICONS[selectedGame.id]} size={20} color="white" /> {selectedGame.name}</h2>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px" }}>
+            <button
+              data-help="back-to-games" onClick={handleBackToGames} disabled={saveStatus === "saving"}
+              style={{ background: "white", color: theme.heroBg[0], border: "none", borderRadius: "8px", padding: "7px 14px 7px 10px", cursor: "pointer", fontWeight: "800", fontFamily: theme.headingFont, display: "inline-flex", alignItems: "center", gap: "6px" }}
+            ><Icon name="back" size={13} /> Back to games</button>
+            <h2 style={{ color: "white", margin: 0, fontSize: "20px", fontFamily: theme.headingFont, display: "flex", alignItems: "center", gap: "8px" }}><Icon name={GAME_ICONS[selectedGame.id]} size={20} color="white" /> {selectedGame.name}</h2>
+          </div>
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px" }}>
             <button
               data-help="save-exit"

@@ -112,7 +112,9 @@ export function HowToPlayBar({ gameId, gameName, gameIcon, accentColor }: Omit<H
   const [open, setOpen] = useState(false);
   return (
     <>
+      {/* data-game-start: only start pages show this button, so "Back to games" knows nothing has begun yet. */}
       <button
+        data-game-start
         onClick={() => setOpen(true)}
         style={{
           display: "flex", alignItems: "center", justifyContent: "center", gap: "10px", width: "100%", maxWidth: "540px",
