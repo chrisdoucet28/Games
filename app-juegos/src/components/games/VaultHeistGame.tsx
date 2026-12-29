@@ -18,6 +18,7 @@ import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { playSound } from "../../lib/sounds";
 import { setMusicGame, stopMusic } from "../../lib/music";
 import { GameAwards } from "../shared/GameAwards";
+import { createVaultDraw } from "../../lib/vaultDraw";
 import { pickAwardWinners, readSavedStats, secondsLabel, type GameAward } from "../../lib/gameAwards";
 
 const GM = GAME_MODES.find(g => g.id === "vault")!;
@@ -79,6 +80,7 @@ const DIFFICULTY_BY_LOCK_INDEX = ["easy", "easy", "medium", "medium", "hard"];
 // starts at lock 3, guaranteed from there through lock 5. Positive/negative/question never combine
 // with each other (no negative questions) — that's enforced by content authoring (each item has
 // at most one form), not by this preference list.
+// Past simple doesn't follow this list: it is a fixed mix (lib/vaultDraw.ts).
 const FORM_PREFERENCE_BY_LOCK_INDEX: (QuestionData["form"] | undefined)[][] = [
   [undefined],
   [undefined],
@@ -366,48 +368,8 @@ export function VaultHeistGame({ questions, teams: propTeams, onUpdateScore, onE
     return picked;
   }, [categories]);
 
-  // Picks one question at random from a category's pool, preferring the lock's target difficulty
-  // and never repeating a sentence ANY team in this game has already seen in that category until
-  // every question in the pool has come up at least once — same "deck reshuffles only once
-  // exhausted" rule Hot Seat's word list uses, rather than the old "just not the literal last
-  // one" check, which let the same handful of difficulty/form-matched items resurface within a
-  // few turns even with a large topic selection, since the whole pool was rarely small enough to
-  // hit that narrow a repeat window on its own. Freshness is tracked per CATEGORY, shared across
-  // every team, not per (team × category) — a teacher running a 3-4 team game reported "all teams
-  // got the same sentences," and per-team-only tracking couldn't prevent that: it stops one team
-  // from repeating a sentence to itself, but has no way to know what a different team already saw.
-  const seenRef = useRef<Record<string, Set<string>>>({});
-  // Six-tier fallback: the first two tiers additionally prefer the lock's desired form (per
-  // FORM_PREFERENCE_BY_LOCK_INDEX) on top of the existing difficulty preference; tiers 3-6 are
-  // exactly the original four tiers, unchanged, so a topic with no form-tagged content anywhere
-  // (i.e. every item's form is undefined) falls straight through to tier 3 and plays exactly as it
-  // did before this feature existed — content can migrate topic-by-topic with nothing breaking.
-  const pickQuestion = useCallback((category: string, desiredDifficulty: string, desiredForms: (QuestionData["form"] | undefined)[]) => {
-    const categoryPool = pools[category] ?? [];
-    if (!categoryPool.length) return null;
-    const seen = seenRef.current[category] ?? (seenRef.current[category] = new Set());
-    // A full lap: every question in this category has already been shown once (to any team)
-    // since the last reset. Clearing here (rather than never clearing) is what lets a category
-    // keep being playable turn after turn instead of running dry and falling back to the
-    // whole-pool "ignore freshness" tier for the rest of the game.
-    if (seen.size >= categoryPool.length) seen.clear();
-    const isFresh = (q: QuestionData) => !seen.has(q.question ?? "");
-    const matchesForm = (q: QuestionData) => desiredForms.includes(q.form);
-    const byDifficultyFormFresh = categoryPool.filter(q => q.difficulty === desiredDifficulty && matchesForm(q) && isFresh(q));
-    const anyDifficultyFormFresh = categoryPool.filter(q => matchesForm(q) && isFresh(q));
-    const byDifficultyFresh = categoryPool.filter(q => q.difficulty === desiredDifficulty && isFresh(q));
-    const anyFresh = categoryPool.filter(q => isFresh(q));
-    const byDifficultyAny = categoryPool.filter(q => q.difficulty === desiredDifficulty);
-    const source = byDifficultyFormFresh.length ? byDifficultyFormFresh
-      : anyDifficultyFormFresh.length ? anyDifficultyFormFresh
-      : byDifficultyFresh.length ? byDifficultyFresh
-      : anyFresh.length ? anyFresh
-      : byDifficultyAny.length ? byDifficultyAny
-      : categoryPool;
-    const chosen = source[Math.floor(Math.random() * source.length)];
-    seen.add(chosen.question ?? "");
-    return chosen;
-  }, [pools]);
+  // Which prompt each lock gets, with no repeats across teams (lib/vaultDraw.ts).
+  const [pickQuestion] = useState(() => createVaultDraw(pools));
 
   const beginReveal = useCallback((pos: number) => {
     const teamId = teams[turnOrder[pos]].id;

@@ -300,7 +300,10 @@ function orderQuestion(ticket: Pick<Ticket, "items">, questions: QuestionData[])
   const parts = ticket.items.map(i => (i.kind === "vocab" ? `“${i.word}”` : i.label));
   const grammar = ticket.items.find(i => i.kind === "grammar");
   const word = ticket.items.find(i => i.kind === "vocab");
-  const from = grammar?.kind === "grammar" ? questions.find(q => q.transform === grammar.transform) : undefined;
+  // A normal sentence for a tense, and a negative or a question only when the order asks for one.
+  const from = grammar?.kind === "grammar"
+    ? questions.find(q => q.transform === grammar.transform && !q.form) ?? questions.find(q => q.transform === grammar.transform || q.form === grammar.transform)
+    : undefined;
   const source = from ?? questions.find(q => word?.kind === "vocab" && q.word === word.word) ?? questions[0];
   return { type: "order", question: `One sentence with: ${parts.join(" + ")}`, answer: from?.answer && grammar?.kind === "grammar" ? `Example of “${grammar.label}”: ${from.answer.split(/ \/ | \(/)[0]}` : "", sourceTopic: source?.sourceTopic };
 }

@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 29) Vault Heist: a better mix for past simple.** Half of the prompts are now normal past simple sentences (regular and irregular verbs), a quarter are negatives and a quarter are questions. Before, about two thirds were negatives or questions.
 - **(Dec 29) Changed your mind about a game?** Every game now has a "Back to games" button at the top. On the start page it goes straight back to the list. In the middle of a game it asks first, and the points from that game don't count. "Surprise Me!" won't pick the same game again right away.
 - **(Dec 28) Word Relay is clearer.** Every turn is one yes/no question, then one guess. Naming a word is a guess. There are two buttons now: "Right guess" and "Wrong guess". With phones, the teacher can press them on the big screen too. Without phones, the word stays hidden at the start of every turn until the teacher shows it.
 - **(Dec 28) New Word Relay video.** How to Play now shows the one-guess rule, the two buttons and games with several topics.
