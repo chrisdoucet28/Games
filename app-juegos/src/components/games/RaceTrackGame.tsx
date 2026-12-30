@@ -10,7 +10,7 @@ import { useTurnTimer } from "../../hooks/useTurnTimer";
 import { TurnTimerBar } from "../shared/TurnTimerBar";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
 import { DiceFace, RaceBoard, RaceTrackStyles } from "../shared/RaceBoard";
-import { buildTrack, getZone, POWERUPS, TOTAL, TRACK_BOTTOM_MARGIN, TRACK_TOP, ZONES, type FxRing, type TrackSpace } from "../../lib/raceTrack";
+import { buildTrack, getZone, POWERUPS, teleportFrom, TOTAL, TRACK_BOTTOM_MARGIN, TRACK_TOP, ZONES, type FxRing, type TrackSpace } from "../../lib/raceTrack";
 import { darkStart } from "../shared/startColors";
 import { HowToPlayBar } from "../shared/HowToPlayModal";
 import { PhoneJoinPanel } from "../shared/PhoneJoinPanel";
@@ -354,7 +354,7 @@ export function RaceTrackGame({ questions, teams: propTeams, onUpdateScore: onRe
         return;
       case "teleport": {
         if (team.shields > 0) { finish(landedIdx, `Shield blocks the teleport! ${name} stays put.`, "#3B82F6", "shield", { shields: team.shields - 1 }, "rtShield"); return; }
-        const tp = Math.floor(Math.random() * (TOTAL - 1)) + 1;
+        const tp = teleportFrom(landedIdx);
         finish(tp, `Teleport! ${name} warps to space ${tp}!`, "#06B6D4", "vortex", {}, "rtTeleport");
         return;
       }

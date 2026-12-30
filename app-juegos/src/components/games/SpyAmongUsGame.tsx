@@ -334,6 +334,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // sendState's "votes"/"reveal" fields (below) need the latest of each — mirrored the same way.
   const votesRef = useRef(votes);
   const spyGuessRef = useRef(spyGuess);
+  const guessOptionsRef = useRef<string[]>([]);
   const connectedTeamIdsRef = useRef<Set<string | number>>(new Set());
   const sendStateRef = useRef<(() => void) | null>(null);
   useEffect(() => {
@@ -386,6 +387,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             spyGuess: spyGuessRef.current,
           }
         : null;
+      const guessing: SpyStatePayload["guessing"] = mappedPhase === "spy-guess" && spyId !== undefined
+        ? { spyTeamId: spyId, options: guessOptionsRef.current, guess: spyGuessRef.current }
+        : null;
       const payload: SpyStatePayload = {
         phase: mappedPhase,
         ri: riRef.current,
@@ -396,6 +400,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
         connectedTeamIds: Array.from(connectedTeamIdsRef.current),
         votes: votesRef.current as Record<string, string | number>,
         reveal,
+        guessing,
         ts: Date.now(),
       };
       channel.send({ type: "broadcast", event: "state", payload });
@@ -518,14 +523,14 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     };
   });
   useEffect(() => stopReading, []);
-  // A computer spy that was caught guesses the topic by itself, after a moment.
+  // A computer spy that was caught looks at the topics, marks one like a team would, and then locks it in.
   const cpuGuessRef = useRef<() => void>(() => {});
   const cpuGuessing = withCpus && phase === "spy-guess" && isSoloCpu(teams[spyTeamIdx]?.id ?? "");
   useEffect(() => {
     if (!cpuGuessing) return;
-    const t = setTimeout(() => cpuGuessRef.current(), 2500);
+    const t = setTimeout(() => cpuGuessRef.current(), spyGuess === null ? 3000 : 2500);
     return () => clearTimeout(t);
-  }, [cpuGuessing]);
+  }, [cpuGuessing, spyGuess]);
 
   const round = questions[ri] as SpyRound | undefined;
   if (!round) {
@@ -558,11 +563,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const spyGuessOptions = seededShuffle(topicPool, ri);
 
   useEffect(() => {
+    guessOptionsRef.current = spyGuessOptions;
     cpuGuessRef.current = () => {
+      if (spyGuess !== null) { resolveSpyGuess(spyGuess); return; }
       const wrong = spyGuessOptions.filter(o => o !== round.crewmateTopic && o !== round.spyTopic);
       const guess = Math.random() < SELF_RIVALS[level].guess || !wrong.length ? round.crewmateTopic! : wrong[Math.floor(Math.random() * wrong.length)];
       setSpyGuess(guess);
-      resolveSpyGuess(guess);
     };
   });
 
@@ -746,22 +752,19 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     const text = talks?.[isSpy(team.id) ? 3 : crew.findIndex(t => t.id === team.id)];
     return text ? { team, text, voice } : null;
   };
-  // The computer players vote too. A student alone who is the spy and used words the others also used is harder to find.
-  const votesWithCpus = () => {
-    if (!withCpus) return votes;
+  // How a computer player votes. A student alone who is the spy and used words the others also used is harder to find.
+  const cpuVote = (t: Team) => {
     const { vote } = SELF_RIVALS[level];
     const heard = new Set((talks ?? []).slice(0, 3).flatMap(bigWords));
     const blendsIn = isSpy(selfMe) && bigWords(selfTalk).some(w => heard.has(w));
     // In class nobody can check what a team said, so there the level alone decides.
     const chance = !selfPlay || !isSpy(selfMe) ? vote : blendsIn ? vote * 0.6 : selfTalk ? vote : 0.9;
-    const all: Record<string | number, string | number> = { ...votes };
-    cpus.forEach(t => {
-      const others = teams.filter(o => o.id !== t.id && !isSpy(o.id));
-      all[t.id] = !isSpy(t.id) && Math.random() < chance ? spyTeam.id : others[Math.floor(Math.random() * others.length)].id;
-    });
-    setVotes(all);
+    const others = teams.filter(o => o.id !== t.id && !isSpy(o.id));
+    return !isSpy(t.id) && Math.random() < chance ? spyTeam.id : others[Math.floor(Math.random() * others.length)].id;
+  };
+  const countVotes = () => {
     if (selfPlay && !isSpy(selfMe)) selfPlay.onAnswer({ type: "spy vote", question: `One player had a different topic: “${talks?.[3] ?? ""}”`, answer: round.explanation ?? "", sourceTopic: round.sourceTopic }, votes[selfMe] === spyTeam.id);
-    return all;
+    resolveVotes(votes);
   };
   const selfTask = { kind: "open" as const, prompt: "", needs: [], min: 8 };
   const selfQuestion: QuestionData = { ...round, type: "speaking task", question: (isSpy(selfMe) ? round.spyPrompt : round.crewmatePrompt) ?? "", answer: isSpy(selfMe) ? round.talks?.[3] : round.talks?.[0] };
@@ -776,7 +779,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     else setPhase("vote");
   };
 
+  // The computer players vote one by one in front of everybody, after all the people. From the first computer vote on,
+  // the people's votes are fixed, so nobody can copy the computer.
+  const peopleVoted = people.every((team) => votes[team.id] !== undefined);
+  const votesFixed = cpus.some(t => votes[t.id] !== undefined);
   const castVote = (voterId: string | number, suspectId: string | number) => {
+    if (votesFixed && !isSoloCpu(voterId)) return;
     setVotes((current) => ({ ...current, [voterId]: suspectId }));
   };
   // Mirrored into a ref so the phone-vote broadcast listener (set up above, before castVote is
@@ -785,7 +793,17 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const castVoteRef = useRef(castVote);
   useEffect(() => { castVoteRef.current = castVote; });
 
-  const allVoted = people.every((team) => votes[team.id] !== undefined);
+  const nextCpuVoter = phase === "vote" && peopleVoted ? cpus.find(t => votes[t.id] === undefined) : undefined;
+  const allVoted = peopleVoted && cpus.every(t => votes[t.id] !== undefined);
+  const cpuVoteRef = useRef<() => void>(() => {});
+  useEffect(() => { cpuVoteRef.current = () => { if (nextCpuVoter) castVote(nextCpuVoter.id, cpuVote(nextCpuVoter)); }; });
+  // The first one waits a little longer: time to correct a wrong tap (a new vote starts the wait again).
+  useEffect(() => {
+    if (!nextCpuVoter) return;
+    const t = setTimeout(() => cpuVoteRef.current(), votesFixed ? 1200 : 2500);
+    return () => clearTimeout(t);
+  }, [nextCpuVoter, votes, votesFixed]);
+
   const timerPct = (timeLeft / DISCUSS_SECONDS) * 100;
   const timerColor = timeLeft > 15 ? "#22C55E" : timeLeft > 8 ? "#F59E0B" : "#EF4444";
 
@@ -1429,7 +1447,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               </div>
             )}
             <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "16px" }}>
-              {people.map((voter) => (
+              {[...people, ...cpus].map((voter) => (
                 <div
                   key={voter.id}
                   style={{
@@ -1441,7 +1459,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                   }}
                 >
                   <div style={{ fontWeight: "800", color: "white", fontSize: "14px", marginBottom: "8px" }}>
-                    <TeamIcon team={voter} /> {voter.name} suspects:
+                    <TeamIcon team={voter} /> {voter.name} suspects:{isSoloCpu(voter.id) && votes[voter.id] === undefined && <span style={{ fontWeight: 700, opacity: 0.8 }}> {peopleVoted ? "thinking…" : "votes after everyone else"}</span>}
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     {teams
@@ -1450,6 +1468,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                         <button
                           key={suspect.id}
                           onClick={() => castVote(voter.id, suspect.id)}
+                          disabled={isSoloCpu(voter.id) || votesFixed}
                           className="sau-btn"
                           style={{
                             background: votes[voter.id] === suspect.id ? suspect.color.bg : "rgba(255,255,255,0.06)",
@@ -1460,7 +1479,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                             padding: "6px 14px",
                             fontWeight: "700",
                             fontSize: "13px",
-                            cursor: "pointer",
+                            cursor: isSoloCpu(voter.id) || votesFixed ? "default" : "pointer", opacity: 1,
                           }}
                         >
                           <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="warning" size={12} /> {suspect.name}</span>
@@ -1473,7 +1492,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
             </div>
             <div style={{ textAlign: "center" }}>
               <button
-                onClick={() => resolveVotes(votesWithCpus())}
+                onClick={countVotes}
                 disabled={!allVoted}
                 className="sau-btn"
                 style={{
@@ -1491,20 +1510,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               >
                 <Icon name="warning" size={16} /> Count the votes!
               </button>
-              {!allVoted && !selfPlay && <p style={{ color: "#64748B", fontSize: "13px", marginTop: "6px" }}>Waiting for all teams to vote</p>}
+              {!allVoted && (peopleVoted || !selfPlay) && <p style={{ color: "#94A3B8", fontSize: "13px", marginTop: "6px" }}>{peopleVoted ? "The computer players are voting…" : "Waiting for all teams to vote"}</p>}
             </div>
           </div>
         )}
 
-        {cpuGuessing && (
-          <div role="status" style={{ background: "#7F1D1D", border: "3px solid #1A1A2E", borderRadius: "16px", padding: "24px", color: "white", boxShadow: "5px 5px 0 #1A1A2E", textAlign: "center" }}>
-            <div style={{ marginBottom: "10px" }}><Icon name="search" size={36} /></div>
-            <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "8px" }}>{spyTeam.name} was the spy, and you caught them!</div>
-            <div style={{ fontSize: "15px" }}>{spyTeam.name} can still win points. They are guessing your topic…</div>
-          </div>
-        )}
-
-        {phase === "spy-guess" && !cpuGuessing && (
+        {phase === "spy-guess" && (
           <div style={{ textAlign: "center" }}>
             <div
               style={{
@@ -1518,15 +1529,16 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
               }}
             >
               <div style={{ marginBottom: "10px" }}><Icon name="search" size={36} /></div>
-              <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "8px" }}>{spyTeam.name} - you've been caught!</div>
+              <div style={{ fontWeight: "900", fontSize: "20px", marginBottom: "8px" }}>{cpuGuessing ? `${spyTeam.name} was the spy, and you caught them!` : `${spyTeam.name} - you've been caught!`}</div>
               <div style={{ fontSize: "14px", opacity: 0.85, marginBottom: "16px" }}>
-                But you can still win. Guess the real topic the other teams were using.
+                {cpuGuessing ? (spyGuess ? `${spyTeam.name} chose a topic. Is it the right one?` : `${spyTeam.name} can still win points. They are guessing your topic…`) : "But you can still win. Guess the real topic the other teams were using."}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxWidth: "320px", margin: "0 auto 16px" }}>
                 {spyGuessOptions.map((option) => (
                   <button
                     key={option}
                     onClick={() => setSpyGuess(option)}
+                    disabled={cpuGuessing}
                     className="sau-btn"
                     style={{
                       background: spyGuess === option ? "#38BDF8" : "rgba(255,255,255,0.1)",
@@ -1537,14 +1549,14 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                       padding: "10px 16px",
                       fontWeight: "800",
                       fontSize: "15px",
-                      cursor: "pointer",
+                      cursor: cpuGuessing ? "default" : "pointer", opacity: 1,
                     }}
                   >
                     {option}
                   </button>
                 ))}
               </div>
-              <button
+              {!cpuGuessing && <button
                 onClick={() => resolveSpyGuess(spyGuess)}
                 disabled={!spyGuess}
                 className="sau-btn"
@@ -1561,7 +1573,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
                 }}
               >
                 Lock in my answer!
-              </button>
+              </button>}
             </div>
           </div>
         )}

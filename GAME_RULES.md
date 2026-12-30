@@ -189,6 +189,7 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - The question type follows the **leading** car: 1-15 fix the mistake, 16-30 choose, 31-45 fill in
   the blank, 46-60 speaking.
 - A wrong answer locks that team out until the next question; the others can still try.
+- A teleport jumps up to 10 spaces forward or back, and never into the last 10 spaces.
 - Special spaces (boost, shortcut, mud, trap, teleport, shield, coin, lucky, question). Coins buy
   help in the Shop: Rocket 15, Swap 20, Shield 10, Double Roll 20, Banana Trap 10.
 - Finish points 300 / 195 / 120 / 60 / 30. One student alone races a clock (45, 30 or 18 seconds).
@@ -267,6 +268,8 @@ It never changes a score. Used by every solo game with a free sentence, not by t
   (`data/spyTalks.ts`) and vote. On Hard their sentences are not shown again at the vote. One team is the spy exactly once, never in
   round 1; with two teams, a team is the spy about half of the rounds.
 - The computer players can't hear students, so when a team is the spy, how often they vote for it depends only on their level.
+- The computer players vote one by one after all the people have voted, and everybody sees it (screen and phones). From then on
+  the people's votes are fixed. A caught computer spy shows which topic it chooses before the answer comes.
 - The teacher can play in the place of one computer player, with one team or two: reads a card, speaks, votes and can be the spy.
 - There is always a vote. The old way for two players (guess each other's topic) was removed on 27 Dec 2026.
 - With one team on the big screen, its card stays on the screen, unless the teacher plays too.

@@ -40,6 +40,14 @@ export const POWERUPS: { id: string; label: string; icon: IconName; desc: string
 export type TrackSpace = { type: SpaceId | "start" | "finish"; color: string; icon?: IconName | null; banana?: boolean };
 export type FxRing = { idx: number; color: string; icon: IconName | null; key: number };
 
+// A teleport jumps up to 10 spaces forward or back. It never lands in the last 10 spaces, and a car that is
+// already there can only go back: a teleport must not decide the race.
+export function teleportFrom(pos: number): number {
+  const from = Math.max(1, pos - 10), to = Math.min(TOTAL - 11, pos + 10);
+  const spots = Array.from({ length: to - from + 1 }, (_, i) => from + i).filter(i => i !== pos);
+  return spots[Math.floor(Math.random() * spots.length)];
+}
+
 export function buildTrack(): TrackSpace[] {
   const pool: SpaceId[] = [];
   SPACE_DEFS.forEach(s => { for (let w = 0; w < s.weight; w++) pool.push(s.id); });

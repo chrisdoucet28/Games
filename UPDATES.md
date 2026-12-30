@@ -28,6 +28,8 @@ is logged in a new month.
 ### Customer-facing (new features & fixes)
 
 - **(Dec 29) Free worksheets page.** All eight printable grammar worksheets (PDF, A1 to B1) are now on one page: playclasscade.com/worksheets. No account needed. Page 1 explains the grammar, page 2 is practice and page 3 is the answer key. The matching lessons link to their worksheet too.
+- **(Dec 30) Spy Among Us: see how the computer players vote.** They now vote one by one in front of everybody, on the big screen and on phones. When a computer player is caught, everybody sees the topics and the one it chooses.
+- **(Dec 30) Race Track: fairer teleports.** A teleport now jumps up to 10 spaces forward or back and never into the last 10 spaces, so it can't decide the race.
 - **(Dec 29) Rocket Fuel on phones: skip a word.** Students playing on their phones can now skip a word that is too hard, for free, the same as on the big screen.
 - **(Dec 29) Vault Heist: a better mix for past simple.** Half of the prompts are now normal past simple sentences (regular and irregular verbs), a quarter are negatives and a quarter are questions. Before, about two thirds were negatives or questions.
 - **(Dec 29) Changed your mind about a game?** Every game now has a "Back to games" button at the top. On the start page it goes straight back to the list. In the middle of a game it asks first, and the points from that game don't count. "Surprise Me!" won't pick the same game again right away.

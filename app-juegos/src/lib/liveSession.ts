@@ -150,6 +150,8 @@ export type SpyStatePayload = {
   // computed client-side from this same map.
   votes: Record<string, string | number>;
   reveal: SpyRevealInfo | null;
+  // Only during "spy-guess": the topics the caught spy chooses from and its choice so far, as on the big screen.
+  guessing?: { spyTeamId: string | number; options: string[]; guess: string | null } | null;
   ts: number;
 };
 

@@ -1,5 +1,5 @@
 import type { IconName } from "../components/shared/Icon";
-import { POWERUPS, TOTAL, type TrackSpace } from "./raceTrack";
+import { POWERUPS, teleportFrom, TOTAL, type TrackSpace } from "./raceTrack";
 import type { SoundName } from "./sounds";
 
 // The solo race's rules. Every space does what it does in the classroom game (RaceTrackGame.resolveLanding).
@@ -59,7 +59,7 @@ export function land(r: Racer, at: number, track: TrackSpace[]): Landing {
     case "trap": return r.shields > 0 ? blocked("trap") : go(at - 3, `Trap! ${v("go", "goes")} back 3 spaces!`, "#EF4444", "explosion", "rtTrap");
     case "teleport": {
       if (r.shields > 0) return blocked("teleport");
-      const to = 1 + Math.floor(Math.random() * (TOTAL - 1));
+      const to = teleportFrom(at);
       return go(to, `Teleport! ${v("warp", "warps")} to space ${to}!`, "#06B6D4", "vortex", "rtTeleport");
     }
     case "coin": return go(at, `Coin! ${v("collect", "collects")} 10 coins!`, "#FBBF24", "coin", "rtCoin", { coins: r.coins + 10 });
