@@ -14,7 +14,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const OUT = path.join(ROOT, "public/audio/spy");
 const VOICE_IDS = { Will: "bIHbv24MWmeRgasZH58o", Jessica: "cgSgspJ2msm6clMCkdW9", Chris: "iP95p4xoKVk53GoZ742B" };
 const MODEL = "eleven_flash_v2_5";
-const cost = (text: string) => Math.ceil(text.length / 2); // Flash: half a credit per character
+const cost = (text: string) => text.length * 0.2; // Flash through the API: 0.2 credits per character (measured on 30 Dec 2026)
 // Topics that classes and students really use, most used first.
 const FIRST = ("past_continuous used_to_past present_simple past_simple making_questions so_neither question_tags present_continuous_a1 sports_do_go_play daily_routines_frequency " +
   "superlatives daily_life_a2 house_objects_rooms_there_is_are irregular_verbs introducing_others comparatives_superlatives comparatives conjunctions " +
@@ -68,7 +68,7 @@ async function main() {
     if (full || (limit && spend + price > limit)) { full = true; continue; }
     spend += price; todo.push(...clips); names.push(id);
   }
-  console.log(`Everything that is left: ${total} credits. This run: ${names.length} topics, ${todo.length} clips, ${spend} credits.\n${names.join(", ")}`);
+  console.log(`Everything that is left: ${Math.ceil(total)} credits. This run: ${names.length} topics, ${todo.length} clips, ${Math.ceil(spend)} credits.\n${names.join(", ")}`);
   if (plan) return;
   const key = readFileSync(path.join(ROOT, ".env"), "utf8").match(/^ELEVENLABS_API_KEY=(.*)$/m)?.[1].trim().replace(/^["']|["']$/g, "");
   if (!key) throw new Error("ELEVENLABS_API_KEY is missing in app-juegos/.env");

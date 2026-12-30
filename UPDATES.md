@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 30) Spy Among Us: the computer players have real-sounding voices.** Press Listen and each computer player speaks in its own voice. 103 topics have the new voices (all of A1 and A2, and almost all of B1). The other topics still use the device's own voice.
 - **(Dec 29) Free worksheets page.** All eight printable grammar worksheets (PDF, A1 to B1) are now on one page: playclasscade.com/worksheets. No account needed. Page 1 explains the grammar, page 2 is practice and page 3 is the answer key. The matching lessons link to their worksheet too.
 - **(Dec 30) Spy Among Us: see how the computer players vote.** They now vote one by one in front of everybody, on the big screen and on phones. When a computer player is caught, everybody sees the topics and the one it chooses.
 - **(Dec 30) Race Track: fairer teleports.** A teleport now jumps up to 10 spaces forward or back and never into the last 10 spaces, so it can't decide the race.

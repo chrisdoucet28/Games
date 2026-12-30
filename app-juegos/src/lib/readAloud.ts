@@ -7,6 +7,7 @@ export function playClip(url: string, text: string, voice = 0) {
   stopReading();
   const mine = new Audio(url);
   clip = mine;
+  mine.playbackRate = 0.9; // a little slower for learners, with the same pitch
   const fallBack = () => { if (clip === mine) readAloud(text, voice); };
   mine.onerror = fallBack;
   mine.play().catch(fallBack);
