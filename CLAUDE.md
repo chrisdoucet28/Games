@@ -415,7 +415,9 @@ classroom habit: ask the owner.
   either failure mode.
   **Every round also needs prepared talks** for the solo game: 4 short talks (3 crewmates, then the spy) in `src/data/spyTalks.ts`.
   When you add, reword or rename a round, update its talks and run `npx tsx scripts/check-spy-talks.ts` from `app-juegos/`
-  (it fails if a round has no talks or if talks are left over from an old name).
+  (it fails if a round has no talks or if talks are left over from an old name). Rounds in `src/data/spyClips.ts` have ElevenLabs
+  recordings. A round with changed talks goes back to the device's voice by itself, until it is recorded again
+  (`scripts/generate-spy-voices.ts`, then `scripts/upload-spy-voices.ts`).
 - **`cardTasks` — non-negotiable, check on every single new topic**: every game that reads
   `cardTasks` (`CastleGame.tsx`, `CardShuffleGame.tsx`, `ZombieSiegeGame.tsx`,
   `BattleshipGame.tsx`, `KingOfHillGame.tsx`, `RaceTrackGame.tsx`) renders it as `type: "speaking

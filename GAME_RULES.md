@@ -267,6 +267,8 @@ It never changes a score. Used by every solo game with a free sentence, not by t
 - **1 or 2 teams:** computer players make it four (three or two of them), with the normal rules. They say prepared sentences
   (`data/spyTalks.ts`) and vote. On Hard their sentences are not shown again at the vote. One team is the spy exactly once, never in
   round 1; with two teams, a team is the spy about half of the rounds.
+- **Listen button:** some rounds have recorded voices (`lib/spyVoices.ts`): computer player 1 is always Will, 2 Jessica, 3 Chris. There a computer
+  spy is always the player whose voice has the spy's sentence. Other rounds use the device's own voice, for all the players.
 - The computer players can't hear students, so when a team is the spy, how often they vote for it depends only on their level.
 - The computer players vote one by one after all the people have voted, and everybody sees it (screen and phones). From then on
   the people's votes are fixed. A caught computer spy shows which topic it chooses before the answer comes.

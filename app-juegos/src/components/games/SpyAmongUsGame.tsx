@@ -9,7 +9,8 @@ import { splitPromptExample } from "../../utils/promptExample";
 import { RankBadge } from "../shared/RankBadge";
 import { addRivalScore, isSoloCpu, makeSpyCpuTeams, makeSpyRivals, makeTeacherTeam, startRivals, type Rival } from "../../lib/soloOpponent";
 import { useSelfFinish } from "../../hooks/useSelfFinish";
-import { canReadAloud, readAloud, stopReading } from "../../lib/readAloud";
+import { canReadAloud, playClip, readAloud, stopReading } from "../../lib/readAloud";
+import { clipUrl, recordedSpyVoice } from "../../lib/spyVoices";
 import { plainWords } from "../../lib/answerCheck";
 import { SpeakAnswer } from "../solo/SelfAnswer";
 import { GameTitle, GameSteps, GameChoice, ScreenOrPhones } from "../shared/GameStart";
@@ -168,15 +169,16 @@ function selfSpyOrder(rounds: number): number[] {
   return Array.from({ length: rounds }, (_, i) => (i === mine ? 0 : 1 + Math.floor(Math.random() * 3)));
 }
 
-type Talk = { team: Team; text: string; voice: number };
+// `clip`: the recorded voice, when this round has one.
+type Talk = { team: Team; text: string; voice: number; clip?: string };
 
 function TalkCard({ talk }: { talk: Talk }) {
   return (
     <div style={{ background: "#FFFFFF", color: "#1A1A2E", border: "3px solid #1A1A2E", borderRadius: 14, padding: "10px 12px", textAlign: "left" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
         <span style={{ fontWeight: 900, fontSize: 15, color: talk.team.color.dark }}><TeamIcon team={talk.team} /> {talk.team.name}</span>
-        {talk.voice >= 0 && canReadAloud() && (
-          <button type="button" onClick={() => readAloud(talk.text, talk.voice)} aria-label={`Listen to ${talk.team.name}`} style={{ background: "#E0F2FE", color: "#0369A1", border: "none", borderRadius: 10, minHeight: 36, padding: "6px 12px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name="soundOn" size={14} /> Listen</button>
+        {talk.voice >= 0 && (talk.clip || canReadAloud()) && (
+          <button type="button" onClick={() => (talk.clip ? playClip(talk.clip, talk.text, talk.voice) : readAloud(talk.text, talk.voice))} aria-label={`Listen to ${talk.team.name}`} style={{ background: "#E0F2FE", color: "#0369A1", border: "none", borderRadius: 10, minHeight: 36, padding: "6px 12px", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}><Icon name="soundOn" size={14} /> Listen</button>
         )}
       </div>
       <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.4, overflowWrap: "break-word" }}>“{talk.text}”</div>
@@ -191,7 +193,11 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const realCount = propTeams.length;
   const classCpus = realCount <= 2 && !selfPlay;
   const totalRounds = selfPlay ? Math.min(SELF_ROUNDS, questions.length) : questions.length;
-  const [selfOrder] = useState(() => selfSpyOrder(totalRounds));
+  // In a round with recorded voices, a computer spy is the player whose voice has the spy's sentence (lib/spyVoices.ts).
+  const [selfOrder] = useState(() => selfSpyOrder(totalRounds).map((spy, i) => {
+    const voice = spy === 0 ? -1 : recordedSpyVoice((questions[i] as SpyRound | undefined)?.talks, 3);
+    return voice < 0 ? spy : 1 + voice;
+  }));
   // Read straight from a resumed game's own save: `teams` has to be built before validateSpySnapshot can check the rest.
   const saved = initialGameState as Partial<SpySnapshot> | null | undefined;
   const [mode, setMode] = useState<Mode>(() => (classCpus && saved && (saved.mode ?? (saved.teacherJoining ? "teacher" : "cpu")) === "teacher" ? "teacher" : "cpu"));
@@ -211,6 +217,7 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     import("../../data/spyTalks").then(m => { if (on) setTalkLibrary(m.SPY_TALKS); }, () => { if (on) setTalkLibrary("failed"); });
     return () => { on = false; };
   }, [classCpus]);
+  const talksOf = (r: SpyRound | undefined) => r?.talks ?? (talkLibrary && talkLibrary !== "failed" ? talkLibrary[r?.spySourceTopic ?? ""]?.[r?.crewmateTopic ?? ""] : undefined);
   const teacherTeamRef = useRef(makeTeacherTeam());
   const effectiveTeamCount = realCount + cpus.length + (teacherJoining ? 1 : 0);
   const resumed = useRef(validateSpySnapshot(initialGameState, effectiveTeamCount, questions.length)).current;
@@ -239,7 +246,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   // of the time, and then the one that was the spy less often.
   const pickSpyIdx = (nextRi: number, times: Record<string | number, number>) => {
     if (!classCpus) return randomTeamIndex();
-    const other = realCount + Math.floor(Math.random() * (teams.length - realCount));
+    let other = realCount + Math.floor(Math.random() * (teams.length - realCount));
+    const voice = recordedSpyVoice(talksOf(questions[nextRi] as SpyRound | undefined), cpus.length);
+    if (voice >= 0 && isSoloCpu(teams[other].id)) other = teams.length - cpus.length + voice;
     if (realCount === 1) return nextRi > 0 && !times[propTeams[0].id] && Math.random() < 1 / (totalRounds - nextRi) ? 0 : other;
     const diff = (times[propTeams[0].id] ?? 0) - (times[propTeams[1].id] ?? 0);
     return Math.random() < 0.5 ? other : diff ? (diff < 0 ? 0 : 1) : Math.floor(Math.random() * 2);
@@ -738,9 +747,12 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
     setPhase("reveal");
   };
 
-  // What the computer players say this round (and a student alone). The three crewmate talks go to the computer crewmates in order.
+  // What the computer players say this round (and a student alone). Each computer player has its own crewmate talk, the one that is recorded in its voice.
   const selfMe = propTeams[0]?.id;
-  const talks = round.talks ?? (talkLibrary && talkLibrary !== "failed" ? talkLibrary[round.spySourceTopic ?? ""]?.[round.crewmateTopic ?? ""] : undefined);
+  const talks = talksOf(round);
+  // The recordings are for everybody or for nobody: one player with another kind of voice would look like the spy.
+  const spyVoice = recordedSpyVoice(talks, cpus.length), spyCpu = cpus.findIndex(t => t.id === spyTeam.id);
+  const recorded = spyVoice >= 0 && (spyCpu < 0 || spyCpu === spyVoice);
   // One team on the big screen: nobody has to look away (unless the teacher plays), so its card stays there.
   const cardStays = !!selfPlay || (classCpus && realCount === 1 && !teacherJoining && inputMode === "screen");
   // The players who read a card and vote themselves.
@@ -748,9 +760,9 @@ export function SpyAmongUsGame({ questions, teams: propTeams, onUpdateScore, onE
   const talkOf = (team: Team): Talk | null => {
     const voice = cpus.findIndex(t => t.id === team.id);
     if (!withCpus || voice < 0) return selfTalk ? { team, text: selfTalk, voice } : null;
-    const crew = cpus.filter(t => !isSpy(t.id));
-    const text = talks?.[isSpy(team.id) ? 3 : crew.findIndex(t => t.id === team.id)];
-    return text ? { team, text, voice } : null;
+    const sentence = isSpy(team.id) ? 3 : voice;
+    const text = talks?.[sentence];
+    return talks && text ? { team, text, voice, clip: recorded ? clipUrl(talks, sentence, voice) : undefined } : null;
   };
   // How a computer player votes. A student alone who is the spy and used words the others also used is harder to find.
   const cpuVote = (t: Team) => {

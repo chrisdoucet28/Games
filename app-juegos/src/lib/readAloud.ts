@@ -1,7 +1,21 @@
 // Reads a text with the phone's or computer's own voice: free, and nothing is sent to ClassCade.
 export const canReadAloud = () => typeof window !== "undefined" && "speechSynthesis" in window;
 
+// A recorded clip. If it can't play (no internet), the device's own voice reads the text.
+let clip: HTMLAudioElement | null = null;
+export function playClip(url: string, text: string, voice = 0) {
+  stopReading();
+  const mine = new Audio(url);
+  clip = mine;
+  const fallBack = () => { if (clip === mine) readAloud(text, voice); };
+  mine.onerror = fallBack;
+  mine.play().catch(fallBack);
+}
+
 export function stopReading() {
+  const old = clip;
+  clip = null;
+  old?.pause();
   if (canReadAloud()) window.speechSynthesis.cancel();
 }
 

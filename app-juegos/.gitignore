@@ -32,3 +32,4 @@ dist-ssr
 # scripts/upload-media-to-blob.ts.
 public/music/
 public/audio/real-world/
+public/audio/spy/
