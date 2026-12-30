@@ -183,7 +183,7 @@ export function LessonWorksheet({ topic }: { topic: LearnTopic }) {
       <div style={{ flex: "1 1 240px", minWidth: 0 }}>
         <div style={{ fontWeight: 900, fontSize: "15px", color: NAVY }}>Free worksheet</div>
         <div style={{ color: "#4B5563", fontSize: "12.5px", lineHeight: 1.4, marginTop: "2px" }}>
-          A two-page PDF to print: the rules, then practice.{" "}
+          A PDF to print: the rules, practice and an answer key.{" "}
           <a href="/worksheets" style={{ color: SKY, fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>See all worksheets</a>
         </div>
       </div>

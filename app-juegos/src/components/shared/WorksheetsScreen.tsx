@@ -26,7 +26,7 @@ export function WorksheetsScreen() {
         <Icon name="printer" size={40} color="white" style={{ marginBottom: "8px" }} />
         <h1 style={{ color: "white", fontSize: "28px", fontWeight: "900", margin: 0 }}>{WORKSHEETS_H1}</h1>
         <p style={{ color: "#BAE6FD", fontSize: "15px", maxWidth: "520px", margin: "10px auto 0", lineHeight: 1.6 }}>
-          {WORKSHEETS.length} printable PDFs. Page 1 explains the grammar and page 2 is practice.
+          {WORKSHEETS.length} printable PDFs. Page 1 explains the grammar, page 2 is practice and page 3 is the answer key.
           No account needed.
         </p>
       </div>
@@ -34,6 +34,10 @@ export function WorksheetsScreen() {
       <LearnNavBar />
 
       <div style={{ maxWidth: "760px", margin: "0 auto", padding: "32px 20px 60px" }}>
+        <p style={{ display: "flex", alignItems: "center", gap: "10px", background: "white", border: BORDER, borderRadius: "12px", padding: "12px 16px", margin: "0 0 24px", color: NAVY, fontSize: "14px", lineHeight: 1.5 }}>
+          <Icon name="printer" size={18} color={SKY} />
+          <span><b>Printing for a class?</b> Print pages 1 and 2 for students. Page 3 has the answers.</span>
+        </p>
         {worksheetsByLevel().map(group => (
           <section key={group.level} style={{ marginBottom: "30px" }}>
             <h2 style={{ display: "flex", alignItems: "center", gap: "8px", margin: "0 0 14px" }}>

@@ -39,7 +39,7 @@ export const LEARN_DESCRIPTION =
 export const WORKSHEETS_TITLE = "Free ESL Grammar Worksheets (Printable PDF, A1-B1) | ClassCade";
 export const WORKSHEETS_H1 = "Free ESL Grammar Worksheets";
 export const WORKSHEETS_DESCRIPTION =
-  "Free printable ESL grammar worksheets in PDF: past simple, present perfect, irregular verbs and more. One page of rules, one page of practice. No sign-up.";
+  "Free printable ESL grammar worksheets with answer keys (PDF): past simple, present perfect, irregular verbs and more. Rules, practice and answers. No sign-up.";
 
 export const PRACTICE_TITLE = "Free English Practice Quiz: Grammar & Vocabulary | ClassCade";
 export const PRACTICE_DESCRIPTION =

@@ -4,7 +4,8 @@ import { LESSON_TOPICS, LEVEL_ORDER, type LearnTopic } from "./learnTopics";
 // the "Free worksheet" strip on the matching /learn/<id> lesson, the static HTML Google reads
 // (scripts/prerender.ts) and the page's JSON-LD.
 //
-// To add a worksheet: put <file>.pdf in public/handouts/, its two page pictures (480px wide) in
+// To add a worksheet: put <file>.pdf in public/handouts/ (page 1 rules, page 2 practice,
+// page 3 answer key: the /worksheets page promises this order), its first two page pictures (480px wide) in
 // public/handouts/previews/ as <file>-1.webp and <file>-2.webp, and add a line here.
 export type Worksheet = { file: string; topicId: string; title: string; covers: string };
 
