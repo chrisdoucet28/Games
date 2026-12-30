@@ -22,9 +22,11 @@ import { menuGroups, prevNext, relatedLessons, focusAnchor, focusIndexHref, focu
 import {
   SITE, HOME_TITLE, HOME_H1, homeDescription, homeJsonLd,
   LEARN_TITLE, LEARN_H1, LEARN_DESCRIPTION, learnIndexJsonLd,
+  WORKSHEETS_TITLE, WORKSHEETS_H1, WORKSHEETS_DESCRIPTION, worksheetsJsonLd,
   PRACTICE_TITLE, PRACTICE_DESCRIPTION, PLAY_TITLE, PLAY_DESCRIPTION, ABOUT_TITLE, ABOUT_DESCRIPTION,
   lessonTitle, lessonDescription, lessonJsonLd, lessonPath, kindForFocus,
 } from "../src/lib/seo.ts";
+import { worksheetsByLevel, worksheetPdf, worksheetForTopic } from "../src/data/worksheets.ts";
 import { OUR_STORY, OUR_STORY_HEADING, OUR_STORY_SIGNATURE } from "../src/data/ourStory.ts";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,6 +96,7 @@ function lessonBody(t: LearnTopic): string {
   const l = t.lesson;
   const related = relatedLessons(t, 8);
   const { prev, next } = prevNext(t);
+  const sheet = worksheetForTopic(t.id);
   const sections = l.sections.map(s => `
     <h2>${esc(s.heading)}</h2>
     <ul>${s.body.map(b => `<li>${withBold(b)}</li>`).join("")}</ul>
@@ -105,6 +108,7 @@ function lessonBody(t: LearnTopic): string {
     <p>${esc(l.intro)}</p>
     ${sections}
     ${l.commonMistakes.length ? `<h2>Common mistakes</h2><ul>${l.commonMistakes.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+    ${sheet ? `<p><strong>Free worksheet.</strong> <a href="${worksheetPdf(sheet)}">${esc(sheet.title)} worksheet (PDF)</a> · <a href="/worksheets">All free worksheets</a></p>` : ""}
     <p><strong>Play it as a game.</strong> <a href="/practice?topic=${t.id}">Take a quick quiz on this topic</a> (no account needed), or <a href="/?playTopic=${t.id}">play it with your class</a>. ClassCade turns this exact lesson into a competitive team game. Free to start. <a href="/">Sign up free</a></p>
     ${prev || next ? `<p>${prev ? `<a href="${lessonPath(prev.id)}">‹ Previous: ${esc(prev.lesson.title)}</a>` : ""}${prev && next ? " · " : ""}${next ? `<a href="${lessonPath(next.id)}">Next: ${esc(next.lesson.title)} ›</a>` : ""}</p>` : ""}
     ${related.length ? `<h2>More ${esc(t.meta.level ?? "")} ${esc(kindForFocus(t.meta.focus).toLowerCase())} lessons</h2><ul>${related.map(r => `<li><a href="${lessonPath(r.id)}">${esc(r.lesson.title)}</a></li>`).join("")}</ul>` : ""}
@@ -139,6 +143,15 @@ function learnIndexBody(): string {
     ${groups}`);
 }
 
+function worksheetsBody(): string {
+  return wrap(`
+    ${crumbs([{ name: "ClassCade", href: "/" }, { name: "Free Worksheets" }])}
+    <h1>${esc(WORKSHEETS_H1)}</h1>
+    <p>${esc(WORKSHEETS_DESCRIPTION)}</p>
+    ${worksheetsByLevel().map(g => `<h2>${esc(g.level)} worksheets</h2><ul>${g.items.map(w => `<li><a href="${worksheetPdf(w)}">${esc(w.title)} worksheet (PDF)</a>: ${esc(w.covers)} <a href="${lessonPath(w.topicId)}">Read the ${esc(w.title)} lesson</a></li>`).join("")}</ul>`).join("")}
+    <p><a href="/learn">Browse ${LESSON_TOPICS.length} free ESL lessons</a> · <a href="/">Play these topics as team games</a></p>`);
+}
+
 function homeBody(): string {
   return wrap(`
     <p style="font-weight:900;font-size:22px">ClassCade</p>
@@ -147,7 +160,7 @@ function homeBody(): string {
     <h2>${GAME_MODES.length} competitive team games</h2>
     <ul>${GAME_MODES.map(g => `<li><strong>${esc(g.name)}</strong> — ${esc(g.desc)}</li>`).join("")}</ul>
     <h2>Free lessons and practice</h2>
-    <p><a href="/learn">Browse ${LESSON_TOPICS.length} free ESL lessons (A1–C1)</a> · <a href="/practice">Try the free practice quiz</a> · <a href="/about">Our story</a></p>
+    <p><a href="/learn">Browse ${LESSON_TOPICS.length} free ESL lessons (A1–C1)</a> · <a href="/worksheets">Free printable worksheets</a> · <a href="/practice">Try the free practice quiz</a> · <a href="/about">Our story</a></p>
     <p><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>`);
 }
 
@@ -193,6 +206,7 @@ const simple = (description: string, h1: string) =>
 const pages: Page[] = [
   { route: "/", title: HOME_TITLE, description: homeDescription(), body: homeBody(), jsonLd: homeJsonLd() },
   { route: "/learn", title: LEARN_TITLE, description: LEARN_DESCRIPTION, body: learnIndexBody(), jsonLd: learnIndexJsonLd() },
+  { route: "/worksheets", title: WORKSHEETS_TITLE, description: WORKSHEETS_DESCRIPTION, body: worksheetsBody(), jsonLd: worksheetsJsonLd() },
   { route: "/practice", title: PRACTICE_TITLE, description: PRACTICE_DESCRIPTION, body: practiceBody(), jsonLd: [] },
   { route: "/play", title: PLAY_TITLE, description: PLAY_DESCRIPTION, body: simple(PLAY_DESCRIPTION, "Play English Games on Your Own"), jsonLd: [] },
   { route: "/about", title: ABOUT_TITLE, description: ABOUT_DESCRIPTION, body: aboutBody(), jsonLd: [] },

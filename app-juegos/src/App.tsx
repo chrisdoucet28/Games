@@ -20,6 +20,7 @@ import { PrivacyPolicyScreen } from './components/shared/PrivacyPolicyScreen';
 import { TermsOfServiceScreen } from './components/shared/TermsOfServiceScreen';
 import { OurStoryScreen } from './components/shared/OurStoryScreen';
 import { PublicLearnIndexScreen } from './components/shared/PublicLearnIndexScreen';
+import { WorksheetsScreen } from './components/shared/WorksheetsScreen';
 import { PublicLearnLessonScreen } from './components/shared/PublicLearnLessonScreen';
 import { PracticeScreen } from './components/shared/PracticeScreen';
 import { SoloScreen } from './components/solo/SoloScreen';
@@ -184,6 +185,7 @@ function App() {
   // match (not exact) so it can carry the topic id as the rest of the path; an id that doesn't
   // resolve to a real lesson is handled inside PublicLearnLessonScreen itself (a real "not found"
   // page, not a silent redirect).
+  if (window.location.pathname === '/worksheets') return <><WorksheetsScreen /><Analytics /></>;
   if (window.location.pathname === '/learn') return <PublicLearnIndexScreen />;
   if (window.location.pathname.startsWith('/learn/')) {
     return <PublicLearnLessonScreen topicId={window.location.pathname.slice('/learn/'.length)} />;

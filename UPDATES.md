@@ -27,6 +27,7 @@ is logged in a new month.
 
 ### Customer-facing (new features & fixes)
 
+- **(Dec 29) Free worksheets page.** All eight printable grammar worksheets (PDF, A1 to B1) are now on one page: playclasscade.com/worksheets. No account needed. Page 1 explains the grammar and page 2 is practice. The matching lessons link to their worksheet too.
 - **(Dec 29) Rocket Fuel on phones: skip a word.** Students playing on their phones can now skip a word that is too hard, for free, the same as on the big screen.
 - **(Dec 29) Vault Heist: a better mix for past simple.** Half of the prompts are now normal past simple sentences (regular and irregular verbs), a quarter are negatives and a quarter are questions. Before, about two thirds were negatives or questions.
 - **(Dec 29) Changed your mind about a game?** Every game now has a "Back to games" button at the top. On the start page it goes straight back to the list. In the middle of a game it asks first, and the points from that game don't count. "Surprise Me!" won't pick the same game again right away.

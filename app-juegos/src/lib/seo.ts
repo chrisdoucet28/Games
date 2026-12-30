@@ -5,6 +5,7 @@
 import { GAME_MODES } from "../data/constants";
 import type { LearnTopic } from "../data/learnTopics";
 import { LESSON_DATES } from "../data/lessonDates";
+import { WORKSHEETS, worksheetLevel, worksheetPdf, worksheetPreview } from "../data/worksheets";
 
 export const SITE = "https://www.playclasscade.com";
 
@@ -34,6 +35,11 @@ export const LEARN_TITLE = "Free ESL Lessons: Grammar, Vocabulary & Themes (A1-C
 export const LEARN_H1 = "Free ESL Lessons: Grammar, Vocabulary & Themes";
 export const LEARN_DESCRIPTION =
   "Free ESL lessons on grammar, vocabulary and themes from A1 to C1: clear explanations, examples and common mistakes for every topic in ClassCade's games.";
+
+export const WORKSHEETS_TITLE = "Free ESL Grammar Worksheets (Printable PDF, A1-B1) | ClassCade";
+export const WORKSHEETS_H1 = "Free ESL Grammar Worksheets";
+export const WORKSHEETS_DESCRIPTION =
+  "Free printable ESL grammar worksheets in PDF: past simple, present perfect, irregular verbs and more. One page of rules, one page of practice. No sign-up.";
 
 export const PRACTICE_TITLE = "Free English Practice Quiz: Grammar & Vocabulary | ClassCade";
 export const PRACTICE_DESCRIPTION =
@@ -113,6 +119,20 @@ export function learnIndexJsonLd(): JsonLd[] {
   return [
     breadcrumbs([{ name: "Home", path: "/" }, { name: "Learn", path: "/learn" }]),
     { "@context": "https://schema.org", "@type": "CollectionPage", name: LEARN_H1, description: LEARN_DESCRIPTION, url: `${SITE}/learn`, isPartOf: { "@type": "WebSite", name: "ClassCade", url: SITE } },
+  ];
+}
+
+export function worksheetsJsonLd(): JsonLd[] {
+  return [
+    breadcrumbs([{ name: "Home", path: "/" }, { name: "Free Worksheets", path: "/worksheets" }]),
+    {
+      "@context": "https://schema.org", "@type": "CollectionPage", name: WORKSHEETS_H1, description: WORKSHEETS_DESCRIPTION, url: `${SITE}/worksheets`,
+      isPartOf: { "@type": "WebSite", name: "ClassCade", url: SITE },
+      hasPart: WORKSHEETS.map(w => ({
+        "@type": "LearningResource", name: `${w.title} Worksheet`, description: w.covers, url: `${SITE}${worksheetPdf(w)}`, image: `${SITE}${worksheetPreview(w, 1)}`,
+        encodingFormat: "application/pdf", learningResourceType: "Worksheet", educationalLevel: worksheetLevel(w), inLanguage: "en", isAccessibleForFree: true, provider: org,
+      })),
+    },
   ];
 }
 

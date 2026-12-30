@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LESSON_TOPICS, LEVEL_COLOR, FOCUS_LABEL, matchesTopicSearch, type LearnTopic } from "../../data/learnTopics";
 import { FOCUS_ORDER, focusOf, levelOf, menuGroups, prevNext, relatedLessons, focusIndexHref } from "../../data/learnNav";
+import { worksheetForTopic, worksheetPdf } from "../../data/worksheets";
 import { useStudentSession } from "../../hooks/useStudentSession";
 import { Icon } from "./Icon";
 
@@ -50,9 +51,14 @@ export function LearnNavBar({ currentId }: { currentId?: string }) {
     <div style={{ position: "sticky", top: 0, zIndex: 50, background: "white", borderBottom: "2px solid rgba(3,105,161,0.2)", boxShadow: "0 2px 8px rgba(12,30,61,0.06)" }}>
       <div ref={barRef} style={{ position: "relative", maxWidth: "760px", margin: "0 auto", padding: "8px 12px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
         {/* A row of its own, so leaving never means scrolling to the end of the page. */}
-        <a href={home.href} style={{ flex: "1 0 100%", boxSizing: "border-box", color: NAVY, fontWeight: 800, fontSize: "14px", textDecoration: "none", padding: "8px", display: "flex", alignItems: "center", gap: "7px" }}>
-          <Icon name="back" size={13} color={NAVY} /> {home.label}
-        </a>
+        <div style={{ flex: "1 0 100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <a href={home.href} style={{ color: NAVY, fontWeight: 800, fontSize: "14px", textDecoration: "none", padding: "8px", display: "flex", alignItems: "center", gap: "7px" }}>
+            <Icon name="back" size={13} color={NAVY} /> {home.label}
+          </a>
+          <a href="/worksheets" style={{ color: SKY, fontWeight: 800, fontSize: "13px", textDecoration: "none", padding: "8px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <Icon name="printer" size={14} color={SKY} /> Free worksheets
+          </a>
+        </div>
         <a href="/learn" style={{ color: SKY, fontWeight: 900, fontSize: "13px", textDecoration: "none", padding: "8px 8px", display: "inline-flex", alignItems: "center", gap: "5px" }}>
           <Icon name="learn" size={14} color={SKY} /> Learn
         </a>
@@ -163,6 +169,27 @@ export function PlayAsGameCard({ topic, isTeacher, forStudent = false }: { topic
       {isTeacher
         ? <a href={classGame} style={btn}><Icon name="joystick" size={15} color="white" /> Play with your class</a>
         : <a href={solo} style={btn}><Icon name="play" size={15} color="white" /> Play the quiz</a>}
+    </div>
+  );
+}
+
+// ── Printable worksheet ─────────────────────────────────────────────────────────────────────────
+// Only on lessons that have a PDF in data/worksheets.ts.
+export function LessonWorksheet({ topic }: { topic: LearnTopic }) {
+  const sheet = worksheetForTopic(topic.id);
+  if (!sheet) return null;
+  return (
+    <div style={{ ...CARD, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 16px", padding: "12px 16px", marginTop: "20px" }}>
+      <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+        <div style={{ fontWeight: 900, fontSize: "15px", color: NAVY }}>Free worksheet</div>
+        <div style={{ color: "#4B5563", fontSize: "12.5px", lineHeight: 1.4, marginTop: "2px" }}>
+          A two-page PDF to print: the rules, then practice.{" "}
+          <a href="/worksheets" style={{ color: SKY, fontWeight: 800, fontSize: "12px", textDecoration: "none" }}>See all worksheets</a>
+        </div>
+      </div>
+      <a href={worksheetPdf(sheet)} target="_blank" rel="noopener" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "8px", minHeight: "42px", padding: "9px 20px", flexShrink: 0, borderRadius: "10px", fontSize: "14px", fontWeight: 900, textDecoration: "none", background: SKY, color: "white" }}>
+        <Icon name="printer" size={15} color="white" /> Open PDF
+      </a>
     </div>
   );
 }

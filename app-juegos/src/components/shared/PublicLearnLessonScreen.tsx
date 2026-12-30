@@ -8,7 +8,7 @@ import { getLessonsDone, markLessonDone, unmarkLessonDone } from "../../lib/stud
 import { Icon } from "./Icon";
 import { TopicDiagram } from "./diagrams/GrammarDiagram";
 import { MascotDuo, pickMascotPair } from "./MascotDuo";
-import { LearnNavBar, LearnBreadcrumb, PlayAsGameCard, RelatedLessons, PrevNextButtons } from "./LearnNav";
+import { LearnNavBar, LearnBreadcrumb, PlayAsGameCard, LessonWorksheet, RelatedLessons, PrevNextButtons } from "./LearnNav";
 
 type Props = { topicId: string };
 
@@ -146,6 +146,7 @@ export function PublicLearnLessonScreen({ topicId }: Props) {
         {/* A signed-in student already has their own Practice card just below, so this is for
             everyone else: visitors get the solo quiz, a signed-in teacher gets a class game. */}
         {!isStudent && <PlayAsGameCard topic={topic} isTeacher={loggedIn} forStudent={studentSide} />}
+        <LessonWorksheet topic={topic} />
         <PrevNextButtons topic={topic} />
         <RelatedLessons topic={topic} />
 
