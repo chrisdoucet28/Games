@@ -36,7 +36,7 @@ export function WorksheetsScreen() {
       <div style={{ maxWidth: "760px", margin: "0 auto", padding: "32px 20px 60px" }}>
         <p style={{ display: "flex", alignItems: "center", gap: "10px", background: "white", border: BORDER, borderRadius: "12px", padding: "12px 16px", margin: "0 0 24px", color: NAVY, fontSize: "14px", lineHeight: 1.5 }}>
           <Icon name="printer" size={18} color={SKY} />
-          <span><b>Printing for a class?</b> Print pages 1 and 2 for students. Page 3 has the answers.</span>
+          <span><b>Page 3 has the answers.</b> Print only pages 1 and 2 to try the exercises without them.</span>
         </p>
         {worksheetsByLevel().map(group => (
           <section key={group.level} style={{ marginBottom: "30px" }}>
@@ -53,10 +53,10 @@ export function WorksheetsScreen() {
         {/* Same rule as /learn: never pitched at someone who already has an account. */}
         {!loggedIn && !studentSide && (
           <div style={{ textAlign: "center", background: "white", border: BORDER, borderRadius: "16px", padding: "28px 20px" }}>
-            <div style={{ fontWeight: "900", fontSize: "17px", color: NAVY, marginBottom: "8px" }}>Finish the lesson with a game</div>
+            <div style={{ fontWeight: "900", fontSize: "17px", color: NAVY, marginBottom: "8px" }}>Practice it with a game</div>
             <p style={{ color: "#4B5563", fontSize: "14px", margin: "0 0 16px", lineHeight: 1.5 }}>
-              Every worksheet here has a matching team game on ClassCade, ready to play on your classroom
-              screen. Free to start, no credit card needed.
+              Every worksheet topic is also a game on ClassCade. Play it with a class or on your own.
+              Free to start, no credit card needed.
             </p>
             <a href="/" style={{ display: "inline-block", background: "linear-gradient(135deg,#F59E0B,#D97706)", color: "white", borderRadius: "12px", padding: "12px 28px", fontSize: "15px", fontWeight: "900", textDecoration: "none" }}>
               Sign Up Free
